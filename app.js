@@ -13,7 +13,10 @@ function showToast(message){
   window.setTimeout(()=>toast.classList.remove('show'),5000);
 }
 
+let lastSearchResults=[];
+
 function renderPlayers(results){
+  lastSearchResults=results;
   moduleContent.replaceChildren();
   if(!results.length){
     const empty=document.createElement('div');
@@ -62,7 +65,12 @@ function renderPlayers(results){
     const rank=document.createElement('span');
     rank.textContent='MILITARY RANK '+(player.militaryRank ?? '—');
     stats.append(level,rank);
-    card.append(identity,stats);
+    const viewButton=document.createElement('button');
+    viewButton.className='view-player-button';
+    viewButton.type='button';
+    viewButton.textContent='VIEW PROFILE';
+    viewButton.addEventListener('click',()=>loadPlayerProfile(player.id));
+    card.append(identity,stats,viewButton);
     list.append(card);
   });
   moduleContent.append(list);
@@ -115,3 +123,94 @@ async function loadGameAssets(){
   }
 }
 loadGameAssets();
+
+async function loadPlayerProfile(userId){
+  moduleContent.innerHTML='<div class="empty-state"><strong>Loading player profile…</strong><span>Fetching public profile and equipped items.</span></div>';
+  try{
+    const response=await fetch('/api/player-profile?id='+encodeURIComponent(userId),{headers:{Accept:'application/json'}});
+    const data=await response.json();
+    if(!response.ok)throw new Error(data.error || 'Could not load player profile.');
+    renderPlayerProfile(data.profile);
+  }catch(error){
+    showToast(error.message || 'Could not load player profile.');
+    renderPlayers(lastSearchResults);
+  }
+}
+
+function renderPlayerProfile(profile){
+  moduleContent.replaceChildren();
+  const header=document.createElement('div');
+  header.className='profile-header';
+  const heading=document.createElement('div');
+  const title=document.createElement('h3');
+  title.textContent=profile.username || 'Player profile';
+  const subtitle=document.createElement('span');
+  subtitle.textContent='LEVEL '+(profile.level ?? '—')+' · MILITARY RANK '+(profile.militaryRank ?? '—');
+  heading.append(title,subtitle);
+  const back=document.createElement('button');
+  back.className='profile-back-button';
+  back.type='button';
+  back.textContent='← BACK TO RESULTS';
+  back.addEventListener('click',()=>renderPlayers(lastSearchResults));
+  header.append(heading,back);
+  moduleContent.append(header);
+
+  const stats=document.createElement('div');
+  stats.className='profile-stats';
+  const labels={attack:'ATTACK',precision:'PRECISION',armor:'ARMOR',dodge:'DODGE',criticalChance:'CRIT CHANCE',criticalDamages:'CRIT DAMAGE'};
+  Object.entries(labels).forEach(([key,label])=>{
+    const tile=document.createElement('div');
+    tile.className='profile-stat';
+    const value=document.createElement('strong');
+    value.textContent=profile.skills?.[key] ?? '—';
+    const caption=document.createElement('span');
+    caption.textContent=label;
+    tile.append(value,caption);
+    stats.append(tile);
+  });
+  moduleContent.append(stats);
+
+  const equipmentTitle=document.createElement('h4');
+  equipmentTitle.className='profile-section-title';
+  equipmentTitle.textContent='EQUIPPED GEAR';
+  moduleContent.append(equipmentTitle);
+  const equipment=document.createElement('div');
+  equipment.className='profile-equipment';
+  const items=Array.isArray(profile.equipment)?profile.equipment:[];
+  if(!items.length){
+    const empty=document.createElement('p');
+    empty.className='profile-empty';
+    empty.textContent='No equipped items were returned for this profile.';
+    equipment.append(empty);
+  }
+  items.forEach(item=>{
+    const card=document.createElement('div');
+    card.className='profile-equipment-item';
+    if(item.iconUrl && /^https:\/\//i.test(item.iconUrl)){
+      const image=document.createElement('img');
+      image.src=item.iconUrl;
+      image.alt='';
+      image.loading='lazy';
+      card.append(image);
+    }else{
+      const icon=document.createElement('div');
+      icon.className='equipment-code-icon';
+      icon.textContent=(item.code || item.slot || '?').slice(0,3).toUpperCase();
+      card.append(icon);
+    }
+    const info=document.createElement('div');
+    const name=document.createElement('strong');
+    name.textContent=(item.slot || 'ITEM').toUpperCase();
+    const code=document.createElement('span');
+    code.textContent=(item.code || 'Unknown item')+(item.rarity?' · '+item.rarity:'');
+    info.append(name,code);
+    if(typeof item.state==='number' && typeof item.maxState==='number'){
+      const durability=document.createElement('small');
+      durability.textContent='CONDITION '+item.state+' / '+item.maxState;
+      info.append(durability);
+    }
+    card.append(info);
+    equipment.append(card);
+  });
+  moduleContent.append(equipment);
+}

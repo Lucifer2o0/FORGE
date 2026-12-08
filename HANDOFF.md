@@ -16,6 +16,9 @@ The root currently contains:
 - `api/player-search.js` — Vercel-compatible serverless player lookup handler.
 - `api/game-assets.js` — Vercel-compatible handler for official `gameConfig.getGameConfig` item icon URLs.
 - `api/player-profile.js` — Vercel-compatible handler for a selected public player profile and equipped gear.
+- `.github/workflows/ci.yml` — installs dependencies and checks JavaScript syntax on pushes/PRs to `main`.
+- `vercel.json` — Node.js 22 function runtime and baseline security headers.
+- `.gitignore` — excludes local dependencies, Vercel metadata, and environment files.
 
 The current UI sections are Combat, Eco, Player, Wallet, War, and Analyzer.
 
@@ -68,6 +71,10 @@ Endpoint names above are discovery leads, not a guarantee of public access, exac
 - Asset source: WarEra game configuration API; the client SDK response schema includes item icon URLs. See `https://wareraprojects.github.io/api-client-py/reference/resource-game_config/`.
 
 ## Local development and deployment
+
+- Run `npm run check` for JavaScript syntax checks.
+- GitHub Actions now runs dependency installation and syntax checks on pushes and pull requests to `main`.
+- Vercel config selects Node.js 22 for API functions and sets baseline response security headers.
 
 - Node.js 20+ is required by the current Vercel CLI.
 - Run `npm install`, then `npm run dev`.

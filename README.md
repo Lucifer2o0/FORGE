@@ -17,9 +17,10 @@ The equipment preview uses the documented game configuration as its asset source
 1. Install Node.js 20 or newer.
 2. Run `npm install`.
 3. Run `npm run dev` to start the Vercel development server.
-4. Open the local URL printed in the terminal.
+4. Run `npm run check` to validate JavaScript syntax.
+5. Open the local URL printed in the terminal.
 
-Deploy by importing the repository into Vercel. Optionally set `WARERA_API_KEY` as a server-side environment variable; never expose it in browser code. Anonymous requests are possible but have stricter upstream limits. The backend routes will not work on static-only hosting such as GitHub Pages without a separate serverless backend.
+Deploy by importing the repository into Vercel. GitHub Actions runs dependency installation and JavaScript syntax checks on pushes and pull requests to `main`. Optionally set `WARERA_API_KEY` as a server-side environment variable; never expose it in browser code. Anonymous requests are possible but have stricter upstream limits. The backend routes will not work on static-only hosting such as GitHub Pages without a separate serverless backend.
 
 ## Project
 - `index.html` — app structure

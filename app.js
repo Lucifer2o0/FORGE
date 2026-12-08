@@ -1,8 +1,163 @@
 const modules={combat:{title:'Combat',sub:'Optimizer',desc:'Compare combat setups and understand your damage potential.',kicker:'COMBAT WORKSPACE',module:'Build overview',symbol:'⚔',empty:'Choose a player to begin',detail:'Player data and combat tools will appear here.'},eco:{title:'Eco',sub:'Overview',desc:'Check current market prices for tradable items.',kicker:'ECONOMY WORKSPACE',module:'Economic overview',symbol:'◈',empty:'Economic tools are being prepared',detail:'Live market prices from the WarEra API.'},player:{title:'Player',sub:'Profile',desc:'Find a public player profile and inspect available stats.',kicker:'PLAYER WORKSPACE',module:'Player profile',symbol:'◎',empty:'Search for a player to load their profile',detail:'Public profile data will appear here.'},war:{title:'War',sub:'Analysis',desc:'Review war-related information and battle context.',kicker:'WAR WORKSPACE',module:'War overview',symbol:'✳',empty:'War analysis is being prepared',detail:'War and battle data will appear here.'},analyzer:{title:'Analyzer',sub:'Tools',desc:'Bring player and game information together for analysis.',kicker:'ANALYSIS WORKSPACE',module:'Analysis overview',symbol:'⌁',empty:'Choose a player to analyze',detail:'Analysis tools will appear here.'}};
 const navItems=[...document.querySelectorAll('.nav-item')];
-function selectTab(key){const m=modules[key];if(!m)return;navItems.forEach(b=>b.classList.toggle('active',b.dataset.tab===key));document.querySelector('#section-name').textContent=m.title.toUpperCase();document.querySelector('#page-title').innerHTML=m.title+' <span>'+m.sub+'</span>';document.querySelector('#page-desc').textContent=m.desc;document.querySelector('#module-kicker').textContent=m.kicker;document.querySelector('#module-title').textContent=m.module;document.querySelector('#module-symbol').textContent=m.symbol;document.querySelector('#module-content').innerHTML='<div class="empty-state"><div class="empty-icon">'+m.symbol+'</div><strong>'+m.empty+'</strong><span>'+m.detail+'</span></div>';if(key==='eco')loadEcoPrices();if(key==='war')loadWarOverview();}
+function selectTab(key){const m=modules[key];if(!m)return;navItems.forEach(b=>b.classList.toggle('active',b.dataset.tab===key));document.querySelector('#section-name').textContent=m.title.toUpperCase();document.querySelector('#page-title').innerHTML=m.title+' <span>'+m.sub+'</span>';document.querySelector('#page-desc').textContent=m.desc;document.querySelector('#module-kicker').textContent=m.kicker;document.querySelector('#module-title').textContent=m.module;document.querySelector('#module-symbol').textContent=m.symbol;document.querySelector('#module-content').innerHTML='<div class="empty-state"><div class="empty-icon">'+m.symbol+'</div><strong>'+m.empty+'</strong><span>'+m.detail+'</span></div>';if(key==='eco')loadEcoPrices();if(key==='war')loadWarOverview();if(key==='combat')renderCombatSearchForm();}
 navItems.forEach(b=>b.addEventListener('click',()=>selectTab(b.dataset.tab)));
 
+
+
+function renderCombatSearchForm(){
+  moduleContent.replaceChildren();
+  const intro=document.createElement('p');
+  intro.className='combat-intro';
+  intro.textContent='Enter a battle ID, or open a battle directly from the War section, to inspect its verified stats and latest hits.';
+  const form=document.createElement('form');
+  form.className='combat-search-form';
+  form.id='combat-battle-form';
+  const label=document.createElement('label');
+  label.htmlFor='combat-battle-id';
+  label.textContent='WARERA BATTLE ID';
+  const row=document.createElement('div');
+  row.className='search-row';
+  const input=document.createElement('input');
+  input.id='combat-battle-id';
+  input.name='battleId';
+  input.placeholder='24-character battle ID';
+  input.autocomplete='off';
+  input.required=true;
+  const button=document.createElement('button');
+  button.type='submit';
+  button.textContent='LOAD BATTLE ↗';
+  row.append(input,button);
+  form.append(label,row);
+  form.addEventListener('submit',event=>{
+    event.preventDefault();
+    const id=input.value.trim();
+    if(id)loadCombatDetails(id);
+  });
+  moduleContent.append(intro,form);
+}
+
+async function loadCombatDetails(battleId){
+  moduleContent.innerHTML='<div class="empty-state"><strong>Loading combat data…</strong><span>Fetching battle, round and latest hit records.</span></div>';
+  try{
+    const response=await fetch('/api/combat-details?id='+encodeURIComponent(battleId),{headers:{Accept:'application/json'}});
+    const data=await response.json();
+    if(!response.ok)throw new Error(data.error || 'Could not load combat data.');
+    renderCombatDetails(data);
+  }catch(error){
+    showToast(error.message || 'Could not load combat data.');
+    renderCombatSearchForm();
+  }
+}
+
+function renderCombatDetails(data){
+  moduleContent.replaceChildren();
+  const battle=data.battle || {};
+  const header=document.createElement('div');
+  header.className='combat-detail-header';
+  const title=document.createElement('strong');
+  title.textContent=(battle.type || 'BATTLE').replaceAll('_',' ').toUpperCase();
+  const state=document.createElement('span');
+  state.className=battle.isActive?'war-live-state':'combat-ended-state';
+  state.textContent=battle.isActive?'ACTIVE':'ENDED';
+  const back=document.createElement('button');
+  back.type='button';
+  back.className='profile-back-button';
+  back.textContent='← CHANGE BATTLE';
+  back.addEventListener('click',renderCombatSearchForm);
+  header.append(title,state,back);
+  moduleContent.append(header);
+
+  const ids=document.createElement('div');
+  ids.className='war-battle-meta';
+  const battleId=document.createElement('span');
+  battleId.textContent='BATTLE · '+(battle.id || '—');
+  const warId=document.createElement('span');
+  warId.textContent='WAR · '+(battle.warId || '—');
+  ids.append(battleId,warId);
+  moduleContent.append(ids);
+
+  const sides=document.createElement('div');
+  sides.className='war-sides';
+  [['ATTACKER',battle.attacker],['DEFENDER',battle.defender]].forEach(([label,side])=>{
+    const panel=document.createElement('div');
+    panel.className='war-side';
+    const name=document.createElement('span');
+    name.textContent=label+' · '+(side?.countryId || 'COUNTRY ID N/A');
+    const damage=document.createElement('strong');
+    damage.textContent=(side?.damages ?? '—')+' TOTAL DAMAGE';
+    const hits=document.createElement('small');
+    hits.textContent=(side?.hitCount ?? '—')+' HITS · '+(side?.wonRounds ?? '—')+' ROUNDS WON';
+    panel.append(name,damage,hits);
+    sides.append(panel);
+  });
+  moduleContent.append(sides);
+
+  if(data.round){
+    const round=document.createElement('section');
+    round.className='combat-round-panel';
+    const heading=document.createElement('h4');
+    heading.textContent='LIVE ROUND';
+    const stats=document.createElement('div');
+    stats.className='combat-round-stats';
+    [['ATTACKER DAMAGE',data.round.attackerDamages],['DEFENDER DAMAGE',data.round.defenderDamages],['ATTACKER POINTS',data.round.attackerPoints],['DEFENDER POINTS',data.round.defenderPoints]].forEach(([label,value])=>{
+      const tile=document.createElement('div');
+      tile.className='profile-stat';
+      const number=document.createElement('strong');
+      number.textContent=value ?? '—';
+      const caption=document.createElement('span');
+      caption.textContent=label;
+      tile.append(number,caption);
+      stats.append(tile);
+    });
+    round.append(heading,stats);
+    if(data.round.nextTickAt){
+      const next=document.createElement('p');
+      next.className='combat-next-tick';
+      next.textContent='NEXT TICK · '+new Date(data.round.nextTickAt).toLocaleString();
+      round.append(next);
+    }
+    moduleContent.append(round);
+  }
+
+  const hitsTitle=document.createElement('h4');
+  hitsTitle.className='profile-section-title';
+  hitsTitle.textContent='LATEST HITS';
+  moduleContent.append(hitsTitle);
+  if(!data.lastHits){
+    const empty=document.createElement('p');
+    empty.className='profile-empty';
+    empty.textContent='Latest hit records are not available for this battle.';
+    moduleContent.append(empty);
+    return;
+  }
+  [['ATTACKER',data.lastHits.attacker],['DEFENDER',data.lastHits.defender]].forEach(([label,hits])=>{
+    const group=document.createElement('section');
+    group.className='combat-hit-group';
+    const groupTitle=document.createElement('h5');
+    groupTitle.textContent=label+' · '+(Array.isArray(hits)?hits.length:0);
+    group.append(groupTitle);
+    (Array.isArray(hits)?hits:[]).slice(0,12).forEach(hit=>{
+      const row=document.createElement('div');
+      row.className='combat-hit-row';
+      const identity=document.createElement('span');
+      identity.textContent=(hit.weapon?.code || hit.ammo || 'HIT')+' · '+(hit.userId || 'PLAYER');
+      const damage=document.createElement('strong');
+      damage.textContent=hit.isMissed?'MISS':(hit.damages ?? '—')+' DMG';
+      const flags=document.createElement('small');
+      flags.textContent=(hit.isCriticalHit?'CRITICAL · ':'')+(hit.hitAt?new Date(hit.hitAt).toLocaleTimeString():'');
+      row.append(identity,damage,flags);
+      group.append(row);
+    });
+    if(!hits?.length){
+      const none=document.createElement('p');
+      none.className='profile-empty';
+      none.textContent='No recent hits returned.';
+      group.append(none);
+    }
+    moduleContent.append(group);
+  });
+}
 
 async function loadWarOverview(){
   moduleContent.innerHTML='<div class="empty-state"><strong>Loading active battles…</strong><span>Fetching current battle and war summaries from WarEra.</span></div>';
@@ -89,6 +244,17 @@ function renderWarOverview(items,fetchedAt){
       sides.append(panel);
     });
     card.append(sides);
+    const combatButton=document.createElement('button');
+    combatButton.type='button';
+    combatButton.className='view-player-button war-open-combat';
+    combatButton.textContent='OPEN COMBAT DETAILS';
+    combatButton.addEventListener('click',()=>{
+      selectTab('combat');
+      const field=document.querySelector('#combat-battle-id');
+      if(field)field.value=battle.id || '';
+      if(battle.id)loadCombatDetails(battle.id);
+    });
+    card.append(combatButton);
     list.append(card);
   });
   moduleContent.append(list);
@@ -271,6 +437,7 @@ async function loadGameAssets(){
   }
 }
 loadGameAssets();
+renderCombatSearchForm();
 
 async function loadPlayerProfile(userId){
   moduleContent.innerHTML='<div class="empty-state"><strong>Loading player profile…</strong><span>Fetching public profile and equipped items.</span></div>';

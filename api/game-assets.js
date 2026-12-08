@@ -5,11 +5,27 @@ const api = createAPIClient({
   timeoutMs: 15000
 });
 
-function safeImageUrl(value) {
-  return typeof value === "string" &&
-    (/^https?:\/\//i.test(value) || (value.startsWith("/") && !value.startsWith("//")))
-    ? value
-    : null;
+const MEDIA_BASE = "https://media.warera.io/images/itemsv2";
+
+const weaponAssets = [
+  { code: "gun", label: "Gun", file: "gun.webp?v=2" },
+  { code: "rifle", label: "Rifle", file: "rifle.webp?v=2" },
+  { code: "sniper", label: "Sniper", file: "sniper.webp?v=2" },
+  { code: "knife", label: "Knife", file: "knife.webp?v=2" },
+  { code: "tank", label: "Tank", file: "tank.webp?v=2" }
+];
+
+async function imageExists(url) {
+  try {
+    const response = await fetch(url, {
+      method: "HEAD",
+      redirect: "error",
+      signal: AbortSignal.timeout(5000)
+    });
+    return response.ok;
+  } catch {
+    return false;
+  }
 }
 
 export default async function handler(req, res) {
@@ -22,31 +38,37 @@ export default async function handler(req, res) {
   try {
     const config = await api.gameConfig.getGameConfig();
     const items = config?.items && typeof config.items === "object" ? config.items : {};
-    const assets = Object.entries(items)
-      .map(([code, item]) => ({
-        code,
-        label: code.replace(/([A-Z])/g, " $1").toUpperCase(),
-        type: typeof item?.type === "string" ? item.type : null,
-        rarity: typeof item?.rarity === "string" ? item.rarity : null,
-        src: safeImageUrl(item?.iconImg)
-      }))
-      .filter(asset => asset.src);
+    const candidates = new Map();
+
+    for (const [code, item] of Object.entries(items)) {
+      const iconFile = item?.iconImg;
+      if (typeof iconFile !== "string" || !/^[a-z0-9_-]+\.webp$/i.test(iconFile)) continue;
+
+      const base = code.replace(/\d+$/, "");
+      if (!["helmet", "chest", "pants", "gloves", "boots", "bread"].includes(base)) continue;
+      const file = iconFile.replace(/\.webp$/i, ".png") + "?v=1";
+      const url = MEDIA_BASE + "/" + file;
+      if (!candidates.has(url)) {
+        candidates.set(url, {
+          code: base,
+          label: base.charAt(0).toUpperCase() + base.slice(1),
+          src: url
+        });
+      }
+    }
+
+    for (const weapon of weaponAssets) {
+      const url = MEDIA_BASE + "/" + weapon.file;
+      candidates.set(url, { code: weapon.code, label: weapon.label, src: url });
+    }
+
+    const checked = await Promise.all(
+      [...candidates.values()].map(async asset => ({ asset, exists: await imageExists(asset.src) }))
+    );
+    const assets = checked.filter(result => result.exists).map(result => result.asset);
 
     res.setHeader("Cache-Control", "public, s-maxage=3600, stale-while-revalidate=86400");
-    const entries = Object.entries(items);
-    const gearCodes = ["helmet1", "chest1", "pants1", "gloves1", "boots1", "bread", "gun", "rifle", "sniper", "knife", "tank"];
-    const sample = gearCodes.map(code => {
-      const item = items[code];
-      return {
-        code,
-        fields: item && typeof item === "object" ? Object.keys(item) : [],
-        iconImgType: typeof item?.iconImg,
-        iconImgLength: typeof item?.iconImg === "string" ? item.iconImg.length : null,
-        iconImgPreview: typeof item?.iconImg === "string" ? item.iconImg.slice(0, 180) : null,
-        iconComponent: item?.IconComponent ?? null
-      };
-    });
-    return res.status(200).json({ assets, count: assets.length, itemCount: entries.length, sample });
+    return res.status(200).json({ assets, count: assets.length });
   } catch (error) {
     console.error("FORGE game asset lookup failed:", error?.message ?? error);
     res.setHeader("Cache-Control", "no-store");

@@ -59,6 +59,7 @@ Design: responsive dark navy / neon blue toolkit, concise information, no fake g
 - Calculates landed hits, misses, sample damage, average landed-hit damage, hit rate, critical hits, and critical rate per side.
 - Every metric is labelled as a sample of the latest returned records (up to 30 per side), not full-round or lifetime totals.
 - Includes median and highest landed hit plus a per-weapon breakdown of recorded/landed/missed hits, sample damage, and critical hits. Missing damage values are excluded from damage averages/median rather than treated as zero.
+- Production JS smoke test confirmed the median/highest/weapon breakdown/damage-record metric code is present.
 - Frontend code is included in the deployed app; perform a browser-level interaction check when convenient.
 
 ### Official game artwork
@@ -73,9 +74,11 @@ Design: responsive dark navy / neon blue toolkit, concise information, no fake g
 - Vercel project: `forge`, team: `FORGE`, repository: `Lucifer2o0/FORGE`, production branch: `main`.
 - Vercel is connected to GitHub and deploys pushes from `main`.
 - Fixed the original invalid runtime override by removing `nodejs22.x` from `vercel.json`; Vercel now uses its default Node runtime.
-- Production deployment reached `READY`; site: https://forge-blue-three.vercel.app
+- Latest production deployment reached `READY` for commit `ade18644e452d0442eae91968ff63d6759e59376`; site: https://forge-blue-three.vercel.app
 - Live-tested HTTP 200 responses: home page, `/api/player-search?q=Dog`, `/api/player-profile?id=690d6b03becd7485dbb33b05`, `/api/eco-prices`, `/api/war-overview`, and `/api/combat-details?id=6b185c3d3fd953e2e44cdcfd`.
 - Asset API returned 11 CDN images after server-side checks.
+- Latest production smoke tests returned HTTP 200 for home, player search, player profile, Eco (24 items), War (country names populated), Combat (country names populated), game assets (11 items), app.js, and styles.css.
+- GitHub Actions run `48149303791` passed dependency installation and JavaScript syntax checks for the country/Analyzer update.
 - GitHub Actions run `48141161435` passed dependency installation and syntax checks before the later War/Combat/Analyzer work. Do not claim that old run validates later commits.
 - The latest Vercel deployment should be checked after any further commits; do not claim a build is READY until Vercel reports `READY`.
 
@@ -91,9 +94,8 @@ Design: responsive dark navy / neon blue toolkit, concise information, no fake g
 
 ## Remaining work
 
-1. Complete visual browser testing on representative desktop and mobile viewports; CSS refinements are in place but no real-device screenshots were captured.
-2. Confirm country name lookups against live WarEra responses after deployment; fall back to country IDs if a country lookup fails.
-3. Verify game-asset CDN display in a real browser and add further official assets only when their URL is confirmed.
+1. Complete visual browser testing on representative desktop and mobile viewports; responsive CSS was refined, but no real-device/browser screenshots were captured.
+2. Verify the 11 official image assets render visually in a real browser; the API/CDN checks pass, but pixel-level browser rendering was not inspected.
 4. Consider further Analyzer metrics only when clearly labelled and supported by returned hit records.
 5. Keep Wallet out of scope.
 

@@ -41,6 +41,8 @@ export default async function handler(req, res) {
         code,
         fields: item && typeof item === "object" ? Object.keys(item) : [],
         iconImgType: typeof item?.iconImg,
+        iconImgLength: typeof item?.iconImg === "string" ? item.iconImg.length : null,
+        iconImgPreview: typeof item?.iconImg === "string" ? item.iconImg.slice(0, 180) : null,
         iconComponent: item?.IconComponent ?? null
       };
     });

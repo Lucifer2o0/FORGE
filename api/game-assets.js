@@ -25,7 +25,7 @@ export default async function handler(req, res) {
     const items = config?.items ?? {};
     const assets = assetSlots.map(slot => {
       const icon = items[slot.code]?.iconImg;
-      const safeIcon = typeof icon === "string" && (/^https?:\/\//i.test(icon) || icon.startsWith("/"))
+      const safeIcon = typeof icon === "string" && (/^https?:\/\//i.test(icon) || (icon.startsWith("/") && !icon.startsWith("//")))
         ? icon
         : null;
 

@@ -1,6 +1,13 @@
-# FORGE — Project Handoff
+# Sheikhdom — Project Handoff
 
-Last reviewed: 2026-12-08  
+Last reviewed: 2026-12-09
+
+## Current brand
+
+- Public site name: **Sheikhdom**.
+- Header logo text, browser title, footer copyright, and package name use Sheikhdom.
+- Mauritania flag remains the logo mark and favicon.
+- GitHub repository slug and Vercel project/hostname remain `FORGE` / `forge` for infrastructure continuity; this does not affect the public-facing brand.  
 Repository: https://github.com/Lucifer2o0/FORGE  
 Branch: `main`
 

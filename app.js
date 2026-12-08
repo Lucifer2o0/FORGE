@@ -1,9 +1,125 @@
 const modules={combat:{title:'Combat',sub:'Optimizer',desc:'Compare combat setups and understand your damage potential.',kicker:'COMBAT WORKSPACE',module:'Build overview',symbol:'⚔',empty:'Choose a player to begin',detail:'Player data and combat tools will appear here.'},eco:{title:'Eco',sub:'Overview',desc:'Check current market prices for tradable items.',kicker:'ECONOMY WORKSPACE',module:'Economic overview',symbol:'◈',empty:'Economic tools are being prepared',detail:'Live market prices from the WarEra API.'},player:{title:'Player',sub:'Profile',desc:'Find a public player profile and inspect available stats.',kicker:'PLAYER WORKSPACE',module:'Player profile',symbol:'◎',empty:'Search for a player to load their profile',detail:'Public profile data will appear here.'},war:{title:'War',sub:'Analysis',desc:'Review war-related information and battle context.',kicker:'WAR WORKSPACE',module:'War overview',symbol:'✳',empty:'War analysis is being prepared',detail:'War and battle data will appear here.'},analyzer:{title:'Analyzer',sub:'Tools',desc:'Bring player and game information together for analysis.',kicker:'ANALYSIS WORKSPACE',module:'Analysis overview',symbol:'⌁',empty:'Choose a player to analyze',detail:'Analysis tools will appear here.'}};
 const navItems=[...document.querySelectorAll('.nav-item')];
-function selectTab(key){const m=modules[key];if(!m)return;navItems.forEach(b=>b.classList.toggle('active',b.dataset.tab===key));document.querySelector('#section-name').textContent=m.title.toUpperCase();document.querySelector('#page-title').innerHTML=m.title+' <span>'+m.sub+'</span>';document.querySelector('#page-desc').textContent=m.desc;document.querySelector('#module-kicker').textContent=m.kicker;document.querySelector('#module-title').textContent=m.module;document.querySelector('#module-symbol').textContent=m.symbol;document.querySelector('#module-content').innerHTML='<div class="empty-state"><div class="empty-icon">'+m.symbol+'</div><strong>'+m.empty+'</strong><span>'+m.detail+'</span></div>';if(key==='eco')loadEcoPrices();if(key==='war')loadWarOverview();if(key==='combat')renderCombatSearchForm();}
+function selectTab(key){const m=modules[key];if(!m)return;navItems.forEach(b=>b.classList.toggle('active',b.dataset.tab===key));document.querySelector('#section-name').textContent=m.title.toUpperCase();document.querySelector('#page-title').innerHTML=m.title+' <span>'+m.sub+'</span>';document.querySelector('#page-desc').textContent=m.desc;document.querySelector('#module-kicker').textContent=m.kicker;document.querySelector('#module-title').textContent=m.module;document.querySelector('#module-symbol').textContent=m.symbol;document.querySelector('#module-content').innerHTML='<div class="empty-state"><div class="empty-icon">'+m.symbol+'</div><strong>'+m.empty+'</strong><span>'+m.detail+'</span></div>';if(key==='eco')loadEcoPrices();if(key==='war')loadWarOverview();if(key==='combat')renderCombatSearchForm();if(key==='analyzer')renderAnalyzerForm();}
 navItems.forEach(b=>b.addEventListener('click',()=>selectTab(b.dataset.tab)));
 
 
+
+
+function renderAnalyzerForm(){
+  moduleContent.replaceChildren();
+  const intro=document.createElement('p');
+  intro.className='combat-intro';
+  intro.textContent='Analyze the latest hit records returned for a battle. Metrics describe this returned sample only, not the full battle history.';
+  const form=document.createElement('form');
+  form.className='combat-search-form';
+  const label=document.createElement('label');
+  label.htmlFor='analyzer-battle-id';
+  label.textContent='WARERA BATTLE ID';
+  const row=document.createElement('div');
+  row.className='search-row';
+  const input=document.createElement('input');
+  input.id='analyzer-battle-id';
+  input.name='battleId';
+  input.placeholder='24-character battle ID';
+  input.autocomplete='off';
+  input.required=true;
+  const button=document.createElement('button');
+  button.type='submit';
+  button.textContent='ANALYZE SAMPLE ↗';
+  row.append(input,button);
+  form.append(label,row);
+  form.addEventListener('submit',event=>{
+    event.preventDefault();
+    const id=input.value.trim();
+    if(id)loadAnalyzer(id);
+  });
+  moduleContent.append(intro,form);
+}
+
+async function loadAnalyzer(battleId){
+  moduleContent.innerHTML='<div class="empty-state"><strong>Analyzing latest hits…</strong><span>Calculating metrics from the records returned by WarEra.</span></div>';
+  try{
+    const response=await fetch('/api/combat-details?id='+encodeURIComponent(battleId),{headers:{Accept:'application/json'}});
+    const data=await response.json();
+    if(!response.ok)throw new Error(data.error || 'Could not load battle data.');
+    renderAnalyzerSummary(data);
+  }catch(error){
+    showToast(error.message || 'Could not analyze battle.');
+    renderAnalyzerForm();
+  }
+}
+
+function renderAnalyzerSummary(data){
+  moduleContent.replaceChildren();
+  const battle=data.battle || {};
+  const header=document.createElement('div');
+  header.className='combat-detail-header';
+  const title=document.createElement('strong');
+  title.textContent='BATTLE SAMPLE ANALYSIS';
+  const back=document.createElement('button');
+  back.type='button';
+  back.className='profile-back-button';
+  back.textContent='← CHANGE BATTLE';
+  back.addEventListener('click',renderAnalyzerForm);
+  header.append(title,back);
+  moduleContent.append(header);
+  const id=document.createElement('p');
+  id.className='combat-next-tick';
+  id.textContent='BATTLE · '+(battle.id || '—')+' · '+(battle.type || 'UNKNOWN').toUpperCase();
+  moduleContent.append(id);
+
+  if(!data.lastHits){
+    const empty=document.createElement('p');
+    empty.className='profile-empty';
+    empty.textContent='WarEra did not return recent hit records for this battle.';
+    moduleContent.append(empty);
+    return;
+  }
+
+  const format=value=>Number(value).toLocaleString(undefined,{maximumFractionDigits:2});
+  const sides=[['ATTACKER',data.lastHits.attacker],['DEFENDER',data.lastHits.defender]];
+  sides.forEach(([label,hits])=>{
+    const sample=Array.isArray(hits)?hits:[];
+    const landed=sample.filter(hit=>!hit.isMissed);
+    const misses=sample.filter(hit=>hit.isMissed).length;
+    const criticals=landed.filter(hit=>hit.isCriticalHit).length;
+    const damage=landed.reduce((sum,hit)=>sum+(Number.isFinite(Number(hit.damages))?Number(hit.damages):0),0);
+    const accuracy=sample.length?landed.length/sample.length*100:null;
+    const critRate=landed.length?criticals/landed.length*100:null;
+    const section=document.createElement('section');
+    section.className='analyzer-side';
+    const heading=document.createElement('h4');
+    heading.textContent=label+' · '+sample.length+' RECORDED HITS';
+    const grid=document.createElement('div');
+    grid.className='combat-round-stats';
+    const metrics=[
+      ['LANDED HITS',format(landed.length)],
+      ['MISSES',format(misses)],
+      ['SAMPLE DAMAGE',format(damage)],
+      ['AVG. LANDED HIT',landed.length?format(damage/landed.length):'—'],
+      ['HIT RATE',accuracy===null?'—':format(accuracy)+'%'],
+      ['CRITICAL HITS',format(criticals)],
+      ['CRIT RATE',critRate===null?'—':format(critRate)+'%']
+    ];
+    metrics.forEach(([captionText,valueText])=>{
+      const tile=document.createElement('div');
+      tile.className='profile-stat';
+      const value=document.createElement('strong');
+      value.textContent=valueText;
+      const caption=document.createElement('span');
+      caption.textContent=captionText;
+      tile.append(value,caption);
+      grid.append(tile);
+    });
+    section.append(heading,grid);
+    moduleContent.append(section);
+  });
+  const note=document.createElement('p');
+  note.className='analyzer-disclaimer';
+  note.textContent='Sample-based metrics only. WarEra returned up to 30 recent hit records per side; these figures are not lifetime or full-round totals.';
+  moduleContent.append(note);
+}
 
 function renderCombatSearchForm(){
   moduleContent.replaceChildren();
@@ -65,7 +181,17 @@ function renderCombatDetails(data){
   back.className='profile-back-button';
   back.textContent='← CHANGE BATTLE';
   back.addEventListener('click',renderCombatSearchForm);
-  header.append(title,state,back);
+  const analyze=document.createElement('button');
+  analyze.type='button';
+  analyze.className='view-player-button';
+  analyze.textContent='ANALYZE SAMPLE';
+  analyze.addEventListener('click',()=>{
+    selectTab('analyzer');
+    const field=document.querySelector('#analyzer-battle-id');
+    if(field)field.value=battle.id || '';
+    if(battle.id)loadAnalyzer(battle.id);
+  });
+  header.append(title,state,back,analyze);
   moduleContent.append(header);
 
   const ids=document.createElement('div');

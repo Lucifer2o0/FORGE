@@ -6,7 +6,7 @@ const api = createAPIClient({
 });
 
 function send(res, status, body) {
-  res.status(status).setHeader("Cache-Control", "no-store");
+  res.status(status).setHeader("Cache-Control", status === 200 ? "public, s-maxage=30, stale-while-revalidate=60" : "no-store");
   return res.json(body);
 }
 

@@ -15,6 +15,7 @@ The root currently contains:
 - `package.json` — Node 20+ project configuration and WarEra API SDK dependency.
 - `api/player-search.js` — Vercel-compatible serverless player lookup handler.
 - `api/game-assets.js` — Vercel-compatible handler for official `gameConfig.getGameConfig` item icon URLs.
+- `api/eco-prices.js` — Vercel-compatible handler for current market prices from `itemTrading.getPrices`.
 - `api/player-profile.js` — Vercel-compatible handler for a selected public player profile and equipped gear.
 - `.github/workflows/ci.yml` — installs dependencies and checks JavaScript syntax on pushes/PRs to `main`.
 - `vercel.json` — Node.js 22 function runtime and baseline security headers.
@@ -26,7 +27,8 @@ The current UI sections are Combat, Eco, Player, Wallet, War, and Analyzer.
 
 - A Vercel-compatible Node serverless route now exists at `api/player-search.js`. It uses `@wareraprojects/api@0.5.0`, calls `search.searchUsers({ searchText })`, then `user.getUserLite({ userId })` for up to five matches. The frontend renders returned player cards. This code is committed but not yet deployed or live-tested; the repository itself cannot prove the host/runtime is configured.
 - Equipment preview now requests selected item `iconImg` values from the documented `gameConfig.getGameConfig` response and displays only safe HTTP(S)/root-relative image URLs. This is code committed but not yet deployed or live-tested. The current selected preview slots are helmet1, chest1, pants1, gloves1, boots1 and bread. Weapon art is still unresolved because the SDK schema exposes `IconComponent` metadata for weapon types rather than a direct `iconImg` field.
-- The six sections are still mostly presentation/empty states; Player lookup/profile and game-asset loading have integration paths, pending deployment and live verification.
+- Eco now has a live market-prices integration path through `itemTrading.getPrices`; prices are cached briefly and rendered as a compact list. This is committed but still requires deployment and live verification.
+- Combat, Player, Wallet, War, and Analyzer remain at their existing implementation stage; do not label them live until their API paths are implemented and tested.
 - The repository now contains a static frontend plus a Vercel-compatible serverless endpoint. It still needs deployment and live testing before the lookup can be called operational.
 
 ## API research and implementation notes
@@ -87,7 +89,7 @@ Endpoint names above are discovery leads, not a guarantee of public access, exac
 Files added/changed in the latest implementation:
 - `package.json` — pins `@wareraprojects/api@0.5.0` and includes Vercel CLI for local development.
 - `api/player-search.js` — serverless GET handler; validates query length, limits results to five unique IDs, fetches lite profiles, and returns only selected public fields.
-- `app.js` — renders player search results using DOM text nodes (no raw API HTML injection).
+- `app.js` — renders player search results and Eco market prices using DOM text nodes (no raw API HTML injection).
 - `styles.css` — styles responsive player result cards.
 
 Deployment requirements:
@@ -98,11 +100,11 @@ Deployment requirements:
 
 ## Next actions
 
-1. Inspect official API docs and verify exact procedure inputs/outputs, auth, limits, and browser access.
-2. Determine whether the player search can be done by public username via search endpoint; do not assume user ID lookup accepts a username.
-3. Identify official/public game asset URLs and permitted reuse terms before adding any artwork.
-4. Design a small backend/serverless API layer only after hosting/runtime requirements are known.
-5. Implement and test one vertical at a time; keep unavailable data clearly labelled rather than fabricated.
+1. Connect the project to Vercel, deploy, then live-test player search, profile, game assets, and Eco market prices.
+2. Implement Wallet using the documented `transaction.getPaginatedTransactions` schema and a clear user-ID input; do not imply it is a private account balance.
+3. Implement War/Combat only after confirming the current Node SDK procedure signatures and response fields.
+4. Keep Analyzer limited to calculations supported by verified API data; do not invent combat formulas.
+5. Identify official/public game asset URLs and permitted reuse terms before adding more artwork.
 
 ## Reference links
 

@@ -11,8 +11,8 @@ https://forge-blue-three.vercel.app
 - **Combat** — inspect a battle by ID, live round stats, and recent hits.
 - **Eco** — current WarEra item market prices.
 - **Player** — search public profiles and inspect available skills/equipment.
-- **War** — active battles and linked war summaries.
-- **Analyzer** — hit-rate, miss, critical, and damage metrics from the latest returned hit sample.
+- **War** — active battles and linked war summaries with official country names where available.
+- **Analyzer** — hit-rate, miss, critical, damage, median/highest hit, and weapon breakdown from the latest returned hit sample.
 
 **Wallet is intentionally excluded** from the product and navigation.
 

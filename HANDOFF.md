@@ -16,9 +16,9 @@ The current UI sections are Combat, Eco, Player, Wallet, War, and Analyzer.
 
 ## Current implementation limits
 
-- The player search submits to `/api/player-search?q=...`, but no server route or backend is present in the repository. Live lookup therefore is not implemented.
+- A Vercel-compatible Node serverless route now exists at `api/player-search.js`. It uses `@wareraprojects/api@0.5.0`, calls `search.searchUsers({ searchText })`, then `user.getUserLite({ userId })` for up to five matches. The frontend renders returned player cards. This code is committed but not yet deployed or live-tested; the repository itself cannot prove the host/runtime is configured.
 - Equipment preview uses neutral placeholder glyphs, not verified WarEra artwork.
-- The six sections are currently presentation/empty states; live data and analysis logic are not implemented.
+- The six sections are still mostly presentation/empty states; only player lookup has an integration path, pending deployment and live verification.
 - The repository is presently a static frontend.
 
 ## API research — preliminary, not yet integrated
@@ -46,6 +46,20 @@ A current API index surfaced these potentially relevant procedure names (verify 
 - Equipment: `inventory.fetchCurrentEquipment`, `upgrade.getUpgradeByTypeAndEntity`
 
 Endpoint names above are discovery leads, not a guarantee of public access, exact parameters, response fields, or suitability. Confirm authentication, rate limits, CORS, terms, and schemas before coding. Never request a player's game password. Never put a private API key in browser code or a public `VITE_` variable.
+
+## Player lookup implementation
+
+Files added/changed in the latest implementation:
+- `package.json` — pins `@wareraprojects/api@0.5.0` and includes Vercel CLI for local development.
+- `api/player-search.js` — serverless GET handler; validates query length, limits results to five unique IDs, fetches lite profiles, and returns only selected public fields.
+- `app.js` — renders player search results using DOM text nodes (no raw API HTML injection).
+- `styles.css` — styles responsive player result cards.
+
+Deployment requirements:
+1. Deploy the repository to Vercel with the project root as the site root.
+2. Optionally add `WARERA_API_KEY` as a Vercel server-side environment variable. Never expose it in frontend code. Anonymous API use is possible but more tightly rate-limited.
+3. Test `/api/player-search?q=Dog` on the deployed domain and confirm search results and player cards. No live request has been run from this coding environment.
+4. The API SDK repository says the game's Terms of Service effective 2026-09-28 restrict procedures to documented endpoints unless the developer has given written permission; it also records the developer's clarification that procedures accepting an API key without a player session may be used. Re-check current WarEra terms and use only procedures permitted for the chosen credential/access mode.
 
 ## Next actions
 

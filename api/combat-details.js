@@ -61,12 +61,15 @@ export default async function handler(req, res) {
     const live = liveResult.status === "fulfilled" ? liveResult.value : null;
     const roundId = live?.round?.roundId ?? (typeof battle.currentRound === "string" ? battle.currentRound : null);
     let lastHits = null;
+    let roundDetails = null;
     if (typeof roundId === "string") {
-      try {
-        lastHits = await api.round.getLastHits({ roundId });
-      } catch (error) {
-        console.warn("FORGE combat last-hit lookup failed:", error?.message ?? error);
-      }
+      const [roundResult, hitsResult] = await Promise.allSettled([
+        api.round.getById({ roundId }),
+        api.round.getLastHits({ roundId })
+      ]);
+      if (roundResult.status === "fulfilled") roundDetails = roundResult.value;
+      if (hitsResult.status === "fulfilled") lastHits = hitsResult.value;
+      else console.warn("FORGE combat last-hit lookup failed:", hitsResult.reason?.message ?? hitsResult.reason);
     }
 
     return send(res, 200, {
@@ -93,7 +96,7 @@ export default async function handler(req, res) {
       },
       round: live?.round ? {
         id: live.round.roundId ?? roundId,
-        number: numberOrNull(battle.currentRound?.number),
+        number: numberOrNull(roundDetails?.number),
         isActive: live.round.isActive === true,
         nextTickAt: live.round.nextTickAt ?? null,
         actualTickPoints: numberOrNull(live.round.actualTickPoints),

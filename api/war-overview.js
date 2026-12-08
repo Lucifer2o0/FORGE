@@ -24,8 +24,19 @@ export default async function handler(req, res) {
     const response = await api.battle.getBattles({ isActive: true, limit: 25 });
     const battles = Array.isArray(response?.items) ? response.items : [];
     const warIds = [...new Set(battles.map(battle => battle?.war).filter(id => typeof id === "string"))].slice(0, 20);
-    const warResults = await Promise.allSettled(warIds.map(warId => api.war.getById({ warId })));
+    const [warResults, countriesResult] = await Promise.all([
+      Promise.allSettled(warIds.map(warId => api.war.getById({ warId }))),
+      Promise.resolve().then(() => api.country.getAllCountries()).then(value => ({ status: "fulfilled", value })).catch(reason => ({ status: "rejected", reason }))
+    ]);
     const wars = new Map();
+    const countries = new Map();
+    if (countriesResult.status === "fulfilled" && Array.isArray(countriesResult.value)) {
+      countriesResult.value.forEach(country => {
+        if (typeof country?._id === "string" && typeof country?.name === "string") {
+          countries.set(country._id, { name: country.name, code: country.code ?? null });
+        }
+      });
+    }
     warResults.forEach((result, index) => {
       if (result.status === "fulfilled" && result.value) wars.set(warIds[index], result.value);
     });
@@ -42,12 +53,16 @@ export default async function handler(req, res) {
         roundsToWin: finite(battle?.roundsToWin),
         attacker: {
           countryId: battle?.attacker?.country ?? null,
+          countryName: countries.get(battle?.attacker?.country)?.name ?? null,
+          countryCode: countries.get(battle?.attacker?.country)?.code ?? null,
           damages: finite(battle?.attacker?.damages),
           hitCount: finite(battle?.attacker?.hitCount),
           wonRounds: finite(battle?.attacker?.wonRoundsCount)
         },
         defender: {
           countryId: battle?.defender?.country ?? null,
+          countryName: countries.get(battle?.defender?.country)?.name ?? null,
+          countryCode: countries.get(battle?.defender?.country)?.code ?? null,
           damages: finite(battle?.defender?.damages),
           hitCount: finite(battle?.defender?.hitCount),
           wonRounds: finite(battle?.defender?.wonRoundsCount)
@@ -57,12 +72,16 @@ export default async function handler(req, res) {
           createdAt: war.createdAt ?? null,
           attacker: {
             countryId: war.attacker?.country ?? null,
+            countryName: countries.get(war.attacker?.country)?.name ?? null,
+            countryCode: countries.get(war.attacker?.country)?.code ?? null,
             damages: finite(war.attacker?.damages),
             wonBattles: finite(war.attacker?.wonBattlesCount),
             wonRounds: finite(war.attacker?.wonRoundsCount)
           },
           defender: {
             countryId: war.defender?.country ?? null,
+            countryName: countries.get(war.defender?.country)?.name ?? null,
+            countryCode: countries.get(war.defender?.country)?.code ?? null,
             damages: finite(war.defender?.damages),
             wonBattles: finite(war.defender?.wonBattlesCount),
             wonRounds: finite(war.defender?.wonRoundsCount)

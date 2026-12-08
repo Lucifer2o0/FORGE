@@ -29,15 +29,19 @@ export default async function handler(req, res) {
 
     const skills = user.skills ?? {};
     const skillTotal = key => skills[key]?.total ?? null;
-    const equipped = Object.entries(equipment ?? {})
+    const equipmentEntries = Array.isArray(equipment)
+      ? equipment.map((item) => [item.slot ?? item.type ?? "item", item])
+      : Object.entries(equipment ?? {});
+    const equipped = equipmentEntries
       .filter(([, item]) => item && typeof item === "object")
       .map(([slot, item]) => {
-        const itemConfig = config?.items?.[item.code] ?? {};
+        const code = item.code ?? item.itemCode ?? null;
+        const itemConfig = config?.items?.[code] ?? {};
         const icon = itemConfig.iconImg;
         return {
           slot,
-          code: item.code ?? null,
-          rarity: itemConfig.rarity ?? null,
+          code,
+          rarity: item.rarity ?? itemConfig.rarity ?? null,
           iconUrl: typeof icon === "string" && /^https?:\/\//i.test(icon) ? icon : null,
           state: item.state ?? null,
           maxState: item.maxState ?? null,

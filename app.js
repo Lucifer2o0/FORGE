@@ -89,3 +89,29 @@ form.addEventListener('submit',async e=>{
     button.innerHTML='SEARCH PLAYER <span>↗</span>';
   }
 });
+
+async function loadGameAssets(){
+  try{
+    const response=await fetch('/api/game-assets',{headers:{Accept:'application/json'}});
+    if(!response.ok)return;
+    const data=await response.json();
+    (Array.isArray(data.assets)?data.assets:[]).forEach(asset=>{
+      if(!asset.src || !/^https?:\/\//i.test(asset.src) && !asset.src.startsWith('/'))return;
+      const slot=document.querySelector('[data-asset-code="'+CSS.escape(asset.code)+'"]');
+      if(!slot)return;
+      const placeholder=slot.querySelector('.asset-placeholder');
+      if(!placeholder)return;
+      const image=document.createElement('img');
+      image.className='game-asset-image';
+      image.src=asset.src;
+      image.alt=asset.label;
+      image.loading='lazy';
+      image.referrerPolicy='no-referrer';
+      image.addEventListener('error',()=>image.replaceWith(placeholder.cloneNode(true)),{once:true});
+      placeholder.replaceWith(image);
+    });
+  }catch(error){
+    console.warn('FORGE game assets could not be loaded:',error?.message ?? error);
+  }
+}
+loadGameAssets();

@@ -15,6 +15,7 @@ The root currently contains:
 - `package.json` — Node 20+ project configuration and WarEra API SDK dependency.
 - `api/player-search.js` — Vercel-compatible serverless player lookup handler.
 - `api/game-assets.js` — Vercel-compatible handler for official `gameConfig.getGameConfig` item icon URLs.
+- `api/player-profile.js` — Vercel-compatible handler for a selected public player profile and equipped gear.
 
 The current UI sections are Combat, Eco, Player, Wallet, War, and Analyzer.
 
@@ -22,7 +23,7 @@ The current UI sections are Combat, Eco, Player, Wallet, War, and Analyzer.
 
 - A Vercel-compatible Node serverless route now exists at `api/player-search.js`. It uses `@wareraprojects/api@0.5.0`, calls `search.searchUsers({ searchText })`, then `user.getUserLite({ userId })` for up to five matches. The frontend renders returned player cards. This code is committed but not yet deployed or live-tested; the repository itself cannot prove the host/runtime is configured.
 - Equipment preview now requests selected item `iconImg` values from the documented `gameConfig.getGameConfig` response and displays only safe HTTP(S)/root-relative image URLs. This is code committed but not yet deployed or live-tested. The current selected preview slots are helmet1, chest1, pants1, gloves1, boots1 and bread. Weapon art is still unresolved because the SDK schema exposes `IconComponent` metadata for weapon types rather than a direct `iconImg` field.
-- The six sections are still mostly presentation/empty states; only player lookup has an integration path, pending deployment and live verification.
+- The six sections are still mostly presentation/empty states; Player lookup/profile and game-asset loading have integration paths, pending deployment and live verification.
 - The repository now contains a static frontend plus a Vercel-compatible serverless endpoint. It still needs deployment and live testing before the lookup can be called operational.
 
 ## API research and implementation notes
@@ -51,6 +52,13 @@ A current API index surfaced these potentially relevant procedure names (verify 
 - Equipment: `inventory.fetchCurrentEquipment`, `upgrade.getUpgradeByTypeAndEntity`
 
 Endpoint names above are discovery leads, not a guarantee of public access, exact parameters, response fields, or suitability. Confirm authentication, rate limits, CORS, terms, and schemas before coding. Never request a player's game password. Never put a private API key in browser code or a public `VITE_` variable.
+
+## Player profile implementation
+
+- Added `api/player-profile.js` using `user.getUserById`, `inventory.fetchCurrentEquipment`, and `gameConfig.getGameConfig`.
+- Clicking VIEW PROFILE on a search result requests the full public profile and equipment, then renders selected skill totals and equipped gear with rarity/condition when returned.
+- The inventory reference confirms the equipped-items procedure and fields such as slot, item code, state, max state and skill bonuses: https://wareraprojects.github.io/api-client-py/reference/resource-inventory/.
+- Not deployed or live-tested yet.
 
 ## Game asset implementation
 

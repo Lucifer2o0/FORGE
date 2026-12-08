@@ -33,7 +33,14 @@ export default async function handler(req, res) {
       .filter(asset => asset.src);
 
     res.setHeader("Cache-Control", "public, s-maxage=3600, stale-while-revalidate=86400");
-    return res.status(200).json({ assets, count: assets.length });
+    const entries = Object.entries(items);
+    const sample = entries.slice(0, 10).map(([code, item]) => ({
+      code,
+      type: typeof item?.type === "string" ? item.type : null,
+      fields: item && typeof item === "object" ? Object.keys(item).slice(0, 12) : [],
+      iconImgType: typeof item?.iconImg
+    }));
+    return res.status(200).json({ assets, count: assets.length, itemCount: entries.length, sample });
   } catch (error) {
     console.error("FORGE game asset lookup failed:", error?.message ?? error);
     res.setHeader("Cache-Control", "no-store");

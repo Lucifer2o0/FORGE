@@ -64,3 +64,27 @@
 .war-side strong{font:600 12px 'DM Mono';color:#9fe3ff}
 .war-side small{font:7px 'DM Mono';line-height:1.5;color:#7892b1;overflow-wrap:anywhere}
 @media(max-width:620px){.war-sides{grid-template-columns:1fr}}
+
+
+/* Combat battle explorer */
+.combat-intro{font-size:10px;line-height:1.6;color:#8299b7;margin:15px 0}
+.combat-search-form{display:grid;gap:8px;max-width:560px}
+.combat-search-form label{font:8px 'DM Mono';letter-spacing:1px;color:#7890ae}
+.combat-search-form input{background:#091323;border:1px solid #2a4568;border-radius:5px;padding:0 13px;min-width:0;flex:1;height:42px;color:white;font:11px 'DM Mono';outline:none}
+.combat-search-form input:focus{border-color:var(--blue);box-shadow:0 0 0 3px #398fff1c}
+.combat-search-form button{border:0;border-radius:5px;background:linear-gradient(110deg,#69dfff,#438fff);color:#071326;padding:0 15px;font:700 9px 'DM Mono';cursor:pointer}
+.combat-detail-header{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:14px 0 6px}
+.combat-detail-header>strong{font:600 11px 'DM Mono';color:#dceeff}
+.combat-ended-state{font:8px 'DM Mono';color:#aabbd0;border:1px solid #52657d;padding:4px 7px;border-radius:4px}
+.combat-detail-header .profile-back-button{margin-left:auto}
+.combat-round-panel{margin-top:18px}
+.combat-round-panel h4,.combat-hit-group h5{font:9px 'DM Mono';letter-spacing:1px;color:#70caff;margin:0 0 10px}
+.combat-round-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.combat-next-tick{font:8px 'DM Mono';color:#7892b1;margin:10px 0 0}
+.combat-hit-group{margin-top:12px;padding:12px;border:1px solid #29415f;background:#0a1526;border-radius:7px}
+.combat-hit-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:10px;padding:8px 0;border-top:1px solid #1d3049}
+.combat-hit-row span{font:8px 'DM Mono';color:#a9c5e2;overflow-wrap:anywhere}
+.combat-hit-row strong{font:600 9px 'DM Mono';color:#9fe3ff;white-space:nowrap}
+.combat-hit-row small{font:7px 'DM Mono';color:#7892b1;white-space:nowrap}
+.war-open-combat{margin-top:10px}
+@media(max-width:620px){.combat-round-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.combat-hit-row{grid-template-columns:minmax(0,1fr) auto}.combat-hit-row small{grid-column:1/-1}}

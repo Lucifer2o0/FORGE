@@ -11,3 +11,7 @@
 .player-result-stats{display:flex;flex-direction:column;align-items:flex-end;gap:5px;white-space:nowrap}
 .player-result-stats span{font:8px 'DM Mono';color:#8dcfff}
 @media(max-width:620px){.player-result{align-items:flex-start;flex-direction:column}.player-result-stats{align-items:flex-start;flex-direction:row;flex-wrap:wrap}}
+
+.game-asset-image{width:100%;height:65px;object-fit:contain;padding:7px;border:1px solid #355474;border-radius:7px;background:radial-gradient(circle,#1c385a,#0d192c)}
+.asset-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:620px){.asset-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}

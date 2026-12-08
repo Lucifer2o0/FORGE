@@ -34,12 +34,16 @@ export default async function handler(req, res) {
 
     res.setHeader("Cache-Control", "public, s-maxage=3600, stale-while-revalidate=86400");
     const entries = Object.entries(items);
-    const sample = entries.slice(0, 10).map(([code, item]) => ({
-      code,
-      type: typeof item?.type === "string" ? item.type : null,
-      fields: item && typeof item === "object" ? Object.keys(item).slice(0, 12) : [],
-      iconImgType: typeof item?.iconImg
-    }));
+    const gearCodes = ["helmet1", "chest1", "pants1", "gloves1", "boots1", "bread", "gun", "rifle", "sniper", "knife", "tank"];
+    const sample = gearCodes.map(code => {
+      const item = items[code];
+      return {
+        code,
+        fields: item && typeof item === "object" ? Object.keys(item) : [],
+        iconImgType: typeof item?.iconImg,
+        iconComponent: item?.IconComponent ?? null
+      };
+    });
     return res.status(200).json({ assets, count: assets.length, itemCount: entries.length, sample });
   } catch (error) {
     console.error("FORGE game asset lookup failed:", error?.message ?? error);

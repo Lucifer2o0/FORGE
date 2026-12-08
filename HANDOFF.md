@@ -7,7 +7,7 @@ Branch: `main`
 ## Verified repository state
 
 The root currently contains:
-- `index.html` — static page structure and six navigation tabs.
+- `index.html` — static page structure and five navigation tabs.
 - `styles.css` — responsive dark navy / neon blue styling, including player result cards.
 - `app.js` — tab switching and player-search UI rendering.
 - `README.md` — project status and setup instructions.
@@ -16,19 +16,20 @@ The root currently contains:
 - `api/player-search.js` — Vercel-compatible serverless player lookup handler.
 - `api/game-assets.js` — Vercel-compatible handler for official `gameConfig.getGameConfig` item icon URLs.
 - `api/eco-prices.js` — Vercel-compatible handler for current market prices from `itemTrading.getPrices`.
+- `api/war-overview.js` — Vercel-compatible handler for active battles and linked war summaries from `battle.getBattles` and `war.getById`.
 - `api/player-profile.js` — Vercel-compatible handler for a selected public player profile and equipped gear.
 - `.github/workflows/ci.yml` — installs dependencies and checks JavaScript syntax on pushes/PRs to `main`.
 - `vercel.json` — Node.js 22 function runtime and baseline security headers.
 - `.gitignore` — excludes local dependencies, Vercel metadata, and environment files.
 
-The current UI sections are Combat, Eco, Player, Wallet, War, and Analyzer.
+The current UI sections are Combat, Eco, Player, War, and Analyzer.
 
 ## Current implementation limits
 
 - A Vercel-compatible Node serverless route now exists at `api/player-search.js`. It uses `@wareraprojects/api@0.5.0`, calls `search.searchUsers({ searchText })`, then `user.getUserLite({ userId })` for up to five matches. The frontend renders returned player cards. This code is committed but not yet deployed or live-tested; the repository itself cannot prove the host/runtime is configured.
 - Equipment preview now requests selected item `iconImg` values from the documented `gameConfig.getGameConfig` response and displays only safe HTTP(S)/root-relative image URLs. This is code committed but not yet deployed or live-tested. The current selected preview slots are helmet1, chest1, pants1, gloves1, boots1 and bread. Weapon art is still unresolved because the SDK schema exposes `IconComponent` metadata for weapon types rather than a direct `iconImg` field.
 - Eco now has a live market-prices integration path through `itemTrading.getPrices`; prices are cached briefly and rendered as a compact list. This is committed but still requires deployment and live verification.
-- Combat, Player, Wallet, War, and Analyzer remain at their existing implementation stage; do not label them live until their API paths are implemented and tested.
+- Combat and Analyzer remain to be implemented. Wallet was removed from scope at the user's request. War overview is implemented and live-tested.
 - The repository now contains a static frontend plus a Vercel-compatible serverless endpoint. It still needs deployment and live testing before the lookup can be called operational.
 
 ## API research and implementation notes
@@ -112,3 +113,21 @@ Deployment requirements:
 - Community API documentation (unofficial): https://github.com/majimawrks/warera-api-docs
 - Community fetch utility (unofficial): https://github.com/majimawrks/warera-fetch
 - WarEra API client docs: https://wareraprojects.github.io/api-client-py/
+
+
+## Deployment and live verification — 2026-12-08
+
+- Vercel project `forge` is linked to `Lucifer2o0/FORGE`, production branch `main`.
+- Fixed invalid function runtime configuration by removing the unsupported `nodejs22.x` function runtime override from `vercel.json`; Vercel now selects its default Node runtime.
+- Production deployment reached `READY`: https://forge-blue-three.vercel.app
+- Live checks returned HTTP 200 for the home page, `/api/eco-prices`, `/api/game-assets`, `/api/player-search?q=Dog`, and `/api/player-profile?id=690d6b03becd7485dbb33b05`.
+- Game asset endpoint currently returns null icon URLs for the six selected slots. Do not fabricate artwork.
+- GitHub Actions run `48141161435` completed successfully for dependency installation and JavaScript syntax checks before the War feature was added.
+
+## War overview implementation
+
+- SDK procedure signatures were cross-checked against WarEraProjects/TRPC: `battle.getBattles({ isActive: true, limit: 25 })` returns an `items` list; `war.getById({ warId })` returns war-side summaries.
+- `api/war-overview.js` returns up to 25 active battles with battle ID, war ID, round, attacker/defender country IDs, damage, hit counts, rounds won, and available war-level totals. War detail failures do not discard the battle list.
+- The frontend loads this route when the War tab is selected and offers manual refresh.
+- Country IDs are displayed as IDs; no country-name lookup has been added yet.
+- Wallet navigation and module were removed; no wallet endpoint will be built.

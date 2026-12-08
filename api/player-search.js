@@ -1,0 +1,57 @@
+import { createAPIClient } from "@wareraprojects/api";
+
+const api = createAPIClient({
+  apiKey: process.env.WARERA_API_KEY,
+  timeoutMs: 15000
+});
+
+function send(res, status, body) {
+  res.status(status).setHeader("Cache-Control", "no-store");
+  return res.json(body);
+}
+
+export default async function handler(req, res) {
+  if (req.method !== "GET") {
+    res.setHeader("Allow", "GET");
+    return send(res, 405, { error: "Method not allowed." });
+  }
+
+  const query = typeof req.query?.q === "string" ? req.query.q.trim() : "";
+  if (query.length < 2 || query.length > 40) {
+    return send(res, 400, { error: "Enter a username between 2 and 40 characters." });
+  }
+
+  try {
+    const ids = await api.search.searchUsers({ searchText: query });
+    const uniqueIds = [...new Set(Array.isArray(ids) ? ids : [])].slice(0, 5);
+
+    if (!uniqueIds.length) {
+      return send(res, 200, { results: [] });
+    }
+
+    const profiles = await Promise.all(
+      uniqueIds.map(userId => api.user.getUserLite({ userId }))
+    );
+
+    const results = profiles
+      .filter(Boolean)
+      .map(user => ({
+        id: user._id,
+        username: user.username,
+        avatarUrl: user.avatarUrl ?? null,
+        country: user.country ?? null,
+        level: user.leveling?.level ?? null,
+        militaryRank: user.militaryRank ?? null,
+        isActive: user.isActive ?? null
+      }));
+
+    return send(res, 200, { results });
+  } catch (error) {
+    const status = Number(error?.data?.httpStatus ?? error?.cause?.status ?? 502);
+    if (status === 429) {
+      return send(res, 429, { error: "WarEra API rate limit reached. Please wait and try again." });
+    }
+    console.error("FORGE player lookup failed:", error?.message ?? error);
+    return send(res, 502, { error: "WarEra profile lookup is temporarily unavailable." });
+  }
+}

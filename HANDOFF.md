@@ -42,13 +42,13 @@ Design: responsive dark navy / neon blue toolkit, concise information, no fake g
 
 ### War
 - `GET /api/war-overview` calls `battle.getBattles({ isActive: true, limit: 25 })` and `war.getById({ warId })`.
-- Returns active battle IDs, war IDs, current round, attacker/defender country IDs, damage, hit counts, rounds won, and available war-level totals.
+- Returns active battle IDs, war IDs, current round, attacker/defender country IDs and official names/codes (from `country.getAllCountries`), damage, hit counts, rounds won, and available war-level totals.
 - Frontend supports refresh and opens a selected battle in Combat.
-- Live-tested successfully. Country names are not resolved yet; display country IDs clearly rather than guessing names.
+- Country lookup uses documented `country.getAllCountries()` and is cached by the route's response cache. If the country lookup is temporarily unavailable, the UI safely falls back to the country ID.
 
 ### Combat
 - `GET /api/combat-details?id=<24-char-battle-id>` validates the ID and calls `battle.getById`, `battle.getLiveBattleData`, `round.getById`, and `round.getLastHits`.
-- Returns battle totals, current-round points/damage/tick timing, and up to 30 recent hits per side.
+- Resolves attacker/defender country names through documented `country.getCountryById({ countryId })`; returns battle totals, current-round points/damage/tick timing, and up to 30 recent hits per side.
 - Hit records include damage, critical/miss state, weapon/ammo code, player ID, and available weapon stats.
 - The War section links directly into Combat.
 - Live-tested successfully against an active WarEra battle.
@@ -58,6 +58,7 @@ Design: responsive dark navy / neon blue toolkit, concise information, no fake g
 - Reuses the verified Combat response for a battle ID.
 - Calculates landed hits, misses, sample damage, average landed-hit damage, hit rate, critical hits, and critical rate per side.
 - Every metric is labelled as a sample of the latest returned records (up to 30 per side), not full-round or lifetime totals.
+- Includes median and highest landed hit plus a per-weapon breakdown of recorded/landed/missed hits, sample damage, and critical hits.
 - Frontend code is included in the deployed app; perform a browser-level interaction check when convenient.
 
 ### Official game artwork
@@ -90,10 +91,10 @@ Design: responsive dark navy / neon blue toolkit, concise information, no fake g
 
 ## Remaining work
 
-1. Browser-test the latest five-section UI on desktop and mobile.
-2. Resolve country IDs to official country names using documented WarEra procedures, with request deduplication/caching.
-3. Verify game-asset CDN display in browser and add further official assets only when their URL is confirmed.
-4. Improve Analyzer only with clearly labelled metrics based on available records.
+1. Complete visual browser testing on representative desktop and mobile viewports; CSS refinements are in place but no real-device screenshots were captured.
+2. Verify country names populate against live WarEra responses; fall back to country IDs if a country lookup fails.
+3. Verify game-asset CDN display in a real browser and add further official assets only when their URL is confirmed.
+4. Consider further Analyzer metrics only when clearly labelled and supported by returned hit records.
 5. Keep Wallet out of scope.
 
 ## References

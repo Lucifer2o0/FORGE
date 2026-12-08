@@ -5,7 +5,7 @@ An independent WarEra companion interface with a dark navy / neon blue visual id
 ## Current status
 - Responsive navigation: Combat, Eco, Player, War, Analyzer.
 - Player username search interface.
-- Live Eco market prices, War active-battle overview, and Combat battle/round hit explorer using documented WarEra API procedures.
+- Live Eco market prices, War active-battle overview, Combat battle/round hit explorer, and sample-based Analyzer metrics using documented WarEra API procedures.
 - Wallet has been intentionally removed from the navigation and project scope.
 - Player lookup backend at `/api/player-search` using the WarEraProjects tRPC client; deployment requires a Node serverless host such as Vercel.
 - Equipment/item preview loads available `iconImg` URLs from the documented WarEra `gameConfig.getGameConfig` response; weapon icon rendering still needs separate verification.

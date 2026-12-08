@@ -135,3 +135,11 @@ Design: responsive dark navy / neon blue toolkit, concise information, no fake g
 - Added restrained hover/focus transitions for navigation, cards, buttons, equipment images, and data rows, plus entrance motion and reduced-motion support.
 - No section, API behavior, or data source was added or removed. Wallet remains out of scope.
 - Pending: verify the new header and CSS in production at desktop/mobile widths after deployment.
+
+
+## Background refinement (2026-12-08)
+
+- Replaced the earlier camouflage-like blobs with a restrained dark battlefield mood: near-black navy/charcoal base, a faint cool steel-blue atmospheric glow, and barely visible diagonal texture.
+- No stock photos, battlefield imagery, weapons, or busy camouflage pattern are used. The background remains secondary to the tools and content.
+- Cards and header are more opaque for legibility; the blue/cyan FORGE accents remain.
+- This is a CSS-only visual change; navigation, API routes, and section behavior are unchanged.

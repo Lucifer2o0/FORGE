@@ -111,3 +111,16 @@ Design: responsive dark navy / neon blue toolkit, concise information, no fake g
 - Official API docs: https://api2.warera.io/docs/
 - WarEra API client docs: https://wareraprojects.github.io/api-client-py/
 - WarEra media CDN: https://media.warera.io/images/itemsv2/
+
+
+## Latest automated browser regression (2026-12-08)
+
+- Chromium Playwright check against production returned HTTP 200 at both 390×844 (mobile-sized) and 1280×800 (desktop-sized) viewports.
+- At both widths, document and body widths matched the viewport exactly (390/390 and 1280/1280), with no horizontal overflow.
+- Clicked all five navigation tabs on the 390px viewport; each switched to the expected section heading: Combat Explorer, Eco Overview, Player Profile, War Analysis, and Analyzer Tools.
+- Eco loaded all 24 live price rows and its REFRESH control.
+- Player search for `Dog` returned five matches and rendered the results.
+- Analyzer loaded battle `6b185c3d3fd953e2e44cdcfd`; both sides rendered hit/miss, sample damage, average, hit/critical rates, Median Hit, Highest Hit, and Weapon Breakdown.
+- All 11 displayed official WarEra item images loaded successfully from the WarEra CDN (bread, helmet, chest, boots, gloves, pants, gun, rifle, sniper, knife, tank).
+- No uncaught page errors or failed HTTP responses were observed during the asset-loading check.
+- These are automated Chromium checks at representative viewport sizes, not physical-device testing.

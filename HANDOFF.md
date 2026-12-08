@@ -20,7 +20,7 @@ The root currently contains:
 - `api/combat-details.js` — Vercel-compatible handler for a battle, live round summary, and latest hit records using `battle.getById`, `battle.getLiveBattleData`, `round.getById`, and `round.getLastHits`.
 - `api/player-profile.js` — Vercel-compatible handler for a selected public player profile and equipped gear.
 - `.github/workflows/ci.yml` — installs dependencies and checks JavaScript syntax on pushes/PRs to `main`.
-- `vercel.json` — Node.js 22 function runtime and baseline security headers.
+- `vercel.json` — Vercel default Node.js function runtime and baseline security headers.
 - `.gitignore` — excludes local dependencies, Vercel metadata, and environment files.
 
 The current UI sections are Combat, Eco, Player, War, and Analyzer.
@@ -79,7 +79,7 @@ Endpoint names above are discovery leads, not a guarantee of public access, exac
 
 - Run `npm run check` for JavaScript syntax checks.
 - GitHub Actions now runs dependency installation and syntax checks on pushes and pull requests to `main`.
-- Vercel config selects Node.js 22 for API functions and sets baseline response security headers.
+- Vercel uses its default Node.js function runtime and the config sets baseline response security headers.
 
 - Node.js 20+ is required by the current Vercel CLI.
 - Run `npm install`, then `npm run dev`.

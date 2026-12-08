@@ -25,10 +25,10 @@ The current UI sections are Combat, Eco, Player, Wallet, War, and Analyzer.
 - The six sections are still mostly presentation/empty states; only player lookup has an integration path, pending deployment and live verification.
 - The repository now contains a static frontend plus a Vercel-compatible serverless endpoint. It still needs deployment and live testing before the lookup can be called operational.
 
-## API research — preliminary, not yet integrated
+## API research and implementation notes
 
 Official API documentation URL: https://api2.warera.io/docs/
-The docs page was reachable but did not expose readable endpoint schemas in this review.
+The official docs list procedures; the WarEraProjects SDK provides typed procedure definitions and request handling. The current implementation uses the documented `gameConfig.getGameConfig` route for game assets. Player search uses the SDK's `search.searchUsers` procedure, which is confirmed in the SDK's own integration tests, and `user.getUserLite` for the profile data.
 
 A community-maintained documentation project describes the API as tRPC at `https://api2.warera.io/trpc/`, with GET requests and optional JSON input; it explicitly warns that its documentation is unofficial and may be incomplete/out of date:
 https://github.com/majimawrks/warera-api-docs
@@ -37,8 +37,9 @@ Additional cross-checks from the WarEra API Client reference (community-maintain
 - `user.getUserById` requires a user ID; the Python wrapper documents `get_by_id(user_id)`.
 - `user.getUserLite` is a lightweight profile-by-ID procedure; it is not, by itself, a username search.
 - `inventory.fetchCurrentEquipment` is documented as returning equipped items by slot, with fields such as item name/code, rarity, type, stats, and durability/state.
-- The client FAQ says anonymous use is possible but subject to stricter rate limits; it gives illustrative limits (100 anonymous vs 500 with an API key). Treat these as client-reported examples, not a guaranteed current quota.
-- The client docs recommend an API key for sustained use. If FORGE ever uses one, keep it server-side and follow WarEra's current terms.
+- The Node SDK repository documents a current rate limit of 100 requests/minute anonymously and 500 with a key (measured November 2026); the SDK adapts to server rate-limit headers. Treat upstream limits as subject to change.
+- The SDK repository notes the game's ToS (effective 2026-09-28) limits use to documented API procedures unless written permission exists, and records the developer's clarification that procedures responding to an API key without a player session may be used. Re-check the current terms and access requirements before public release.
+- Keep any API key server-side. Never put it in frontend code or public build variables.
 
 Useful references: https://wareraprojects.github.io/api-client-py/reference/resource-user/ ; https://wareraprojects.github.io/api-client-py/reference/resource-inventory/ ; https://wareraprojects.github.io/api-client-py/faq/ .
 
@@ -57,6 +58,13 @@ Endpoint names above are discovery leads, not a guarantee of public access, exac
 - Updated the equipment preview in `index.html` to six real item slots and `app.js` to load icons from `/api/game-assets` safely.
 - The SDK schema confirms `iconImg` fields for helmet/chest/pants/gloves/boots. Weapon types currently expose `IconComponent` metadata instead, so weapon art is intentionally not guessed or fabricated.
 - Asset source: WarEra game configuration API; the client SDK response schema includes item icon URLs. See `https://wareraprojects.github.io/api-client-py/reference/resource-game_config/`.
+
+## Local development and deployment
+
+- Node.js 20+ is required by the current Vercel CLI.
+- Run `npm install`, then `npm run dev`.
+- Deploy through Vercel for the included serverless functions. GitHub Pages alone cannot execute the `api/` routes.
+- `vercel@68.7.0` is pinned in `package.json` as of this review.
 
 ## Player lookup implementation
 

@@ -1,0 +1,54 @@
+# FORGE — Project Handoff
+
+Last reviewed: 2026-12-08
+Repository: https://github.com/Lucifer2o0/FORGE
+Branch: `main`
+
+## Verified repository state
+
+The root currently contains only:
+- `index.html` — static page structure and six navigation tabs.
+- `styles.css` — responsive dark navy / neon blue styling.
+- `app.js` — tab switching and a placeholder player-search request.
+- `README.md` — project status and integration cautions.
+
+The current UI sections are Combat, Eco, Player, Wallet, War, and Analyzer.
+
+## Current implementation limits
+
+- The player search submits to `/api/player-search?q=...`, but no server route or backend is present in the repository. Live lookup therefore is not implemented.
+- Equipment preview uses neutral placeholder glyphs, not verified WarEra artwork.
+- The six sections are currently presentation/empty states; live data and analysis logic are not implemented.
+- The repository is presently a static frontend.
+
+## API research — preliminary, not yet integrated
+
+Official API documentation URL: https://api2.warera.io/docs/
+The docs page was reachable but did not expose readable endpoint schemas in this review.
+
+A community-maintained documentation project describes the API as tRPC at `https://api2.warera.io/trpc/`, with GET requests and optional JSON input; it explicitly warns that its documentation is unofficial and may be incomplete/out of date:
+https://github.com/majimawrks/warera-api-docs
+
+A current API index surfaced these potentially relevant procedure names (verify directly against official docs and live responses before implementation):
+- Player: `user.getUserLite`, `user.getUserById`, `search.searchAnything`
+- Combat/war: `battle.getById`, `battle.getLiveBattleData`, `battle.getBattles`, `battleRanking.getRanking`, `battleLootSummary.getByBattleAndUser`
+- Economy: `itemTrading.getPrices`, `tradingOrder.getTopOrders`, `workOffer.getWorkOffersPaginated`
+- Wallet/history: `transaction.getPaginatedTransactions`
+- Equipment: `inventory.fetchCurrentEquipment`, `upgrade.getUpgradeByTypeAndEntity`
+
+Endpoint names above are discovery leads, not a guarantee of public access, exact parameters, response fields, or suitability. Confirm authentication, rate limits, CORS, terms, and schemas before coding. Never request a player's game password. Never put a private API key in browser code or a public `VITE_` variable.
+
+## Next actions
+
+1. Inspect official API docs and verify exact procedure inputs/outputs, auth, limits, and browser access.
+2. Determine whether the player search can be done by public username via search endpoint; do not assume user ID lookup accepts a username.
+3. Identify official/public game asset URLs and permitted reuse terms before adding any artwork.
+4. Design a small backend/serverless API layer only after hosting/runtime requirements are known.
+5. Implement and test one vertical at a time; keep unavailable data clearly labelled rather than fabricated.
+
+## Reference links
+
+- Official API docs: https://api2.warera.io/docs/
+- Community API documentation (unofficial): https://github.com/majimawrks/warera-api-docs
+- Community fetch utility (unofficial): https://github.com/majimawrks/warera-fetch
+- WarEra API client docs: https://wareraprojects.github.io/api-client-py/

@@ -87,6 +87,19 @@ function renderAnalyzerSummary(data){
     const damage=landed.reduce((sum,hit)=>sum+(Number.isFinite(Number(hit.damages))?Number(hit.damages):0),0);
     const accuracy=sample.length?landed.length/sample.length*100:null;
     const critRate=landed.length?criticals/landed.length*100:null;
+    const damages=landed.map(hit=>Number(hit.damages)).filter(value=>Number.isFinite(value));
+    const sortedDamages=[...damages].sort((x,y)=>x-y);
+    const median=sortedDamages.length?(sortedDamages.length%2?sortedDamages[(sortedDamages.length-1)/2]:(sortedDamages[sortedDamages.length/2-1]+sortedDamages[sortedDamages.length/2])/2):null;
+    const highest=sortedDamages.length?sortedDamages[sortedDamages.length-1]:null;
+    const weaponStats=new Map();
+    sample.forEach(hit=>{
+      const weapon=hit.weapon?.code || hit.ammo || 'UNKNOWN';
+      const stat=weaponStats.get(weapon) || {count:0,landed:0,misses:0,damage:0,criticals:0};
+      stat.count++;
+      if(hit.isMissed)stat.misses++;
+      else {stat.landed++;stat.damage+=Number.isFinite(Number(hit.damages))?Number(hit.damages):0;if(hit.isCriticalHit)stat.criticals++;}
+      weaponStats.set(weapon,stat);
+    });
     const section=document.createElement('section');
     section.className='analyzer-side';
     const heading=document.createElement('h4');
@@ -100,7 +113,9 @@ function renderAnalyzerSummary(data){
       ['AVG. LANDED HIT',landed.length?format(damage/landed.length):'—'],
       ['HIT RATE',accuracy===null?'—':format(accuracy)+'%'],
       ['CRITICAL HITS',format(criticals)],
-      ['CRIT RATE',critRate===null?'—':format(critRate)+'%']
+      ['CRIT RATE',critRate===null?'—':format(critRate)+'%'],
+      ['MEDIAN HIT',median===null?'—':format(median)],
+      ['HIGHEST HIT',highest===null?'—':format(highest)]
     ];
     metrics.forEach(([captionText,valueText])=>{
       const tile=document.createElement('div');
@@ -113,6 +128,23 @@ function renderAnalyzerSummary(data){
       grid.append(tile);
     });
     section.append(heading,grid);
+    const weaponTitle=document.createElement('h5');
+    weaponTitle.className='profile-section-title';
+    weaponTitle.textContent='WEAPON BREAKDOWN';
+    section.append(weaponTitle);
+    const weaponList=document.createElement('div');
+    weaponList.className='analyzer-weapon-list';
+    [...weaponStats.entries()].sort((x,y)=>y[1].count-x[1].count).forEach(([weapon,stat])=>{
+      const row=document.createElement('div');
+      row.className='analyzer-weapon-row';
+      const name=document.createElement('strong');
+      name.textContent=weapon.toUpperCase();
+      const details=document.createElement('span');
+      details.textContent=stat.count+' HITS · '+stat.landed+' LANDED · '+stat.misses+' MISSES · '+format(stat.damage)+' DAMAGE · '+stat.criticals+' CRITS';
+      row.append(name,details);
+      weaponList.append(row);
+    });
+    section.append(weaponList);
     moduleContent.append(section);
   });
   const note=document.createElement('p');
@@ -209,7 +241,7 @@ function renderCombatDetails(data){
     const panel=document.createElement('div');
     panel.className='war-side';
     const name=document.createElement('span');
-    name.textContent=label+' · '+(side?.countryId || 'COUNTRY ID N/A');
+    name.textContent=label+' · '+(side?.countryName || side?.countryId || 'COUNTRY N/A');
     const damage=document.createElement('strong');
     damage.textContent=(side?.damages ?? '—')+' TOTAL DAMAGE';
     const hits=document.createElement('small');
@@ -356,7 +388,7 @@ function renderWarOverview(items,fetchedAt){
       const panel=document.createElement('div');
       panel.className='war-side';
       const sideTitle=document.createElement('span');
-      sideTitle.textContent=label+' · '+(side?.countryId || 'COUNTRY ID N/A');
+      sideTitle.textContent=label+' · '+(side?.countryName || side?.countryId || 'COUNTRY N/A');
       const damage=document.createElement('strong');
       damage.textContent=(side?.damages ?? '—')+' DAMAGE';
       const hits=document.createElement('small');

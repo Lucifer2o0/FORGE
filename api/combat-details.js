@@ -58,6 +58,14 @@ export default async function handler(req, res) {
     }
 
     const battle = battleResult.value;
+    const countryIds = [...new Set([battle.attacker?.country, battle.defender?.country].filter(id => typeof id === "string"))];
+    const countryResults = await Promise.allSettled(countryIds.map(countryId => api.country.getCountryById({ countryId })));
+    const countries = new Map();
+    countryResults.forEach((result, index) => {
+      if (result.status === "fulfilled" && result.value) {
+        countries.set(countryIds[index], { name: result.value.name ?? null, code: result.value.code ?? null });
+      }
+    });
     const live = liveResult.status === "fulfilled" ? liveResult.value : null;
     const roundId = live?.round?.roundId ?? (typeof battle.currentRound === "string" ? battle.currentRound : null);
     let lastHits = null;
@@ -83,12 +91,16 @@ export default async function handler(req, res) {
         roundsToWin: numberOrNull(battle.roundsToWin),
         attacker: {
           countryId: battle.attacker?.country ?? null,
+          countryName: countries.get(battle.attacker?.country)?.name ?? null,
+          countryCode: countries.get(battle.attacker?.country)?.code ?? null,
           damages: numberOrNull(battle.attacker?.damages),
           hitCount: numberOrNull(battle.attacker?.hitCount),
           wonRounds: numberOrNull(battle.attacker?.wonRoundsCount)
         },
         defender: {
           countryId: battle.defender?.country ?? null,
+          countryName: countries.get(battle.defender?.country)?.name ?? null,
+          countryCode: countries.get(battle.defender?.country)?.code ?? null,
           damages: numberOrNull(battle.defender?.damages),
           hitCount: numberOrNull(battle.defender?.hitCount),
           wonRounds: numberOrNull(battle.defender?.wonRoundsCount)

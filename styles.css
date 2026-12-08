@@ -49,3 +49,18 @@
 .eco-price-identity span{font:8px 'DM Mono';color:#7892b1;margin-top:4px}
 .eco-price-value{font:600 10px 'DM Mono';color:#9fe3ff;text-align:right;white-space:nowrap}
 @media(max-width:620px){.eco-price-list{grid-template-columns:1fr}}
+
+
+/* Live War overview */
+.war-battle-list{display:grid;gap:10px;padding-top:10px}
+.war-battle-card{padding:13px;border:1px solid #29415f;background:#0a1526;border-radius:8px;min-width:0}
+.war-battle-header{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.war-battle-header strong{font:600 10px 'DM Mono';color:#dceeff}
+.war-live-state{font:8px 'DM Mono';letter-spacing:.7px;color:#72e6c5;border:1px solid #286b61;padding:4px 7px;border-radius:4px}
+.war-battle-meta{display:flex;flex-wrap:wrap;gap:7px 13px;margin:10px 0;color:#7892b1;font:8px 'DM Mono';overflow-wrap:anywhere}
+.war-sides{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.war-side{display:flex;flex-direction:column;gap:5px;min-width:0;padding:10px;border:1px solid #233b58;background:#0e1b2e;border-radius:6px}
+.war-side>span{font:8px 'DM Mono';color:#8fb4d8;overflow-wrap:anywhere}
+.war-side strong{font:600 12px 'DM Mono';color:#9fe3ff}
+.war-side small{font:7px 'DM Mono';line-height:1.5;color:#7892b1;overflow-wrap:anywhere}
+@media(max-width:620px){.war-sides{grid-template-columns:1fr}}

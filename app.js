@@ -1,7 +1,64 @@
-const modules={combat:{title:'Combat',sub:'Optimizer',desc:'Compare combat setups and understand your damage potential.',kicker:'COMBAT WORKSPACE',module:'Build overview',symbol:'⚔',empty:'Choose a player to begin',detail:'Player data and combat tools will appear here.'},eco:{title:'Eco',sub:'Overview',desc:'Explore the economic side of your WarEra profile.',kicker:'ECONOMY WORKSPACE',module:'Economic overview',symbol:'◈',empty:'Economic tools are being prepared',detail:'Market, production and economy data will appear here.'},player:{title:'Player',sub:'Profile',desc:'Find a public player profile and inspect available stats.',kicker:'PLAYER WORKSPACE',module:'Player profile',symbol:'◎',empty:'Search for a player to load their profile',detail:'Public profile data will appear here.'},wallet:{title:'Wallet',sub:'Overview',desc:'Review wallet information and available assets.',kicker:'WALLET WORKSPACE',module:'Wallet overview',symbol:'▤',empty:'Connect or search for a player',detail:'Available wallet data will appear here when the API flow is verified.'},war:{title:'War',sub:'Analysis',desc:'Review war-related information and battle context.',kicker:'WAR WORKSPACE',module:'War overview',symbol:'✳',empty:'War analysis is being prepared',detail:'War and battle data will appear here.'},analyzer:{title:'Analyzer',sub:'Tools',desc:'Bring player and game information together for analysis.',kicker:'ANALYSIS WORKSPACE',module:'Analysis overview',symbol:'⌁',empty:'Choose a player to analyze',detail:'Analysis tools will appear here.'}};
+const modules={combat:{title:'Combat',sub:'Optimizer',desc:'Compare combat setups and understand your damage potential.',kicker:'COMBAT WORKSPACE',module:'Build overview',symbol:'⚔',empty:'Choose a player to begin',detail:'Player data and combat tools will appear here.'},eco:{title:'Eco',sub:'Overview',desc:'Check current market prices for tradable items.',kicker:'ECONOMY WORKSPACE',module:'Economic overview',symbol:'◈',empty:'Economic tools are being prepared',detail:'Live market prices from the WarEra API.'},player:{title:'Player',sub:'Profile',desc:'Find a public player profile and inspect available stats.',kicker:'PLAYER WORKSPACE',module:'Player profile',symbol:'◎',empty:'Search for a player to load their profile',detail:'Public profile data will appear here.'},wallet:{title:'Wallet',sub:'Overview',desc:'Review wallet information and available assets.',kicker:'WALLET WORKSPACE',module:'Wallet overview',symbol:'▤',empty:'Connect or search for a player',detail:'Available wallet data will appear here when the API flow is verified.'},war:{title:'War',sub:'Analysis',desc:'Review war-related information and battle context.',kicker:'WAR WORKSPACE',module:'War overview',symbol:'✳',empty:'War analysis is being prepared',detail:'War and battle data will appear here.'},analyzer:{title:'Analyzer',sub:'Tools',desc:'Bring player and game information together for analysis.',kicker:'ANALYSIS WORKSPACE',module:'Analysis overview',symbol:'⌁',empty:'Choose a player to analyze',detail:'Analysis tools will appear here.'}};
 const navItems=[...document.querySelectorAll('.nav-item')];
-function selectTab(key){const m=modules[key];if(!m)return;navItems.forEach(b=>b.classList.toggle('active',b.dataset.tab===key));document.querySelector('#section-name').textContent=m.title.toUpperCase();document.querySelector('#page-title').innerHTML=m.title+' <span>'+m.sub+'</span>';document.querySelector('#page-desc').textContent=m.desc;document.querySelector('#module-kicker').textContent=m.kicker;document.querySelector('#module-title').textContent=m.module;document.querySelector('#module-symbol').textContent=m.symbol;document.querySelector('#module-content').innerHTML='<div class="empty-state"><div class="empty-icon">'+m.symbol+'</div><strong>'+m.empty+'</strong><span>'+m.detail+'</span></div>';}
+function selectTab(key){const m=modules[key];if(!m)return;navItems.forEach(b=>b.classList.toggle('active',b.dataset.tab===key));document.querySelector('#section-name').textContent=m.title.toUpperCase();document.querySelector('#page-title').innerHTML=m.title+' <span>'+m.sub+'</span>';document.querySelector('#page-desc').textContent=m.desc;document.querySelector('#module-kicker').textContent=m.kicker;document.querySelector('#module-title').textContent=m.module;document.querySelector('#module-symbol').textContent=m.symbol;document.querySelector('#module-content').innerHTML='<div class="empty-state"><div class="empty-icon">'+m.symbol+'</div><strong>'+m.empty+'</strong><span>'+m.detail+'</span></div>';if(key==='eco')loadEcoPrices();}
 navItems.forEach(b=>b.addEventListener('click',()=>selectTab(b.dataset.tab)));
+
+async function loadEcoPrices(){
+  moduleContent.innerHTML='<div class="empty-state"><strong>Loading market prices…</strong><span>Fetching current item prices from WarEra.</span></div>';
+  try{
+    const response=await fetch('/api/eco-prices',{headers:{Accept:'application/json'}});
+    const data=await response.json();
+    if(!response.ok)throw new Error(data.error || 'Could not load market prices.');
+    renderEcoPrices(Array.isArray(data.items)?data.items:[],data.fetchedAt);
+  }catch(error){
+    showToast(error.message || 'Could not load market prices.');
+    moduleContent.innerHTML='<div class="empty-state"><strong>Market prices unavailable</strong><span>Try again in a moment.</span></div>';
+  }
+}
+
+function renderEcoPrices(items,fetchedAt){
+  moduleContent.replaceChildren();
+  if(!items.length){
+    const empty=document.createElement('div');
+    empty.className='empty-state';
+    const title=document.createElement('strong');
+    title.textContent='No market prices returned';
+    const detail=document.createElement('span');
+    detail.textContent='The API did not return any supported item prices.';
+    empty.append(title,detail);
+    moduleContent.append(empty);
+    return;
+  }
+  const toolbar=document.createElement('div');
+  toolbar.className='eco-toolbar';
+  const stamp=document.createElement('span');
+  stamp.textContent=fetchedAt?'API snapshot · '+new Date(fetchedAt).toLocaleString():'Live API snapshot';
+  const refresh=document.createElement('button');
+  refresh.type='button';
+  refresh.className='view-player-button';
+  refresh.textContent='REFRESH';
+  refresh.addEventListener('click',loadEcoPrices);
+  toolbar.append(stamp,refresh);
+  const list=document.createElement('div');
+  list.className='eco-price-list';
+  items.forEach(item=>{
+    const row=document.createElement('div');
+    row.className='eco-price-row';
+    const identity=document.createElement('div');
+    identity.className='eco-price-identity';
+    const name=document.createElement('strong');
+    name.textContent=item.name || item.code;
+    const code=document.createElement('span');
+    code.textContent=item.code;
+    identity.append(name,code);
+    const price=document.createElement('strong');
+    price.className='eco-price-value';
+    price.textContent=Number(item.price).toLocaleString(undefined,{maximumFractionDigits:4})+' coins';
+    row.append(identity,price);
+    list.append(row);
+  });
+  moduleContent.append(toolbar,list);
+}
 
 const form=document.querySelector('#player-search');
 const toast=document.querySelector('#toast');

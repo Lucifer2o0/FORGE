@@ -29,6 +29,15 @@ The docs page was reachable but did not expose readable endpoint schemas in this
 A community-maintained documentation project describes the API as tRPC at `https://api2.warera.io/trpc/`, with GET requests and optional JSON input; it explicitly warns that its documentation is unofficial and may be incomplete/out of date:
 https://github.com/majimawrks/warera-api-docs
 
+Additional cross-checks from the WarEra API Client reference (community-maintained, not official):
+- `user.getUserById` requires a user ID; the Python wrapper documents `get_by_id(user_id)`.
+- `user.getUserLite` is a lightweight profile-by-ID procedure; it is not, by itself, a username search.
+- `inventory.fetchCurrentEquipment` is documented as returning equipped items by slot, with fields such as item name/code, rarity, type, stats, and durability/state.
+- The client FAQ says anonymous use is possible but subject to stricter rate limits; it gives illustrative limits (100 anonymous vs 500 with an API key). Treat these as client-reported examples, not a guaranteed current quota.
+- The client docs recommend an API key for sustained use. If FORGE ever uses one, keep it server-side and follow WarEra's current terms.
+
+Useful references: https://wareraprojects.github.io/api-client-py/reference/resource-user/ ; https://wareraprojects.github.io/api-client-py/reference/resource-inventory/ ; https://wareraprojects.github.io/api-client-py/faq/ .
+
 A current API index surfaced these potentially relevant procedure names (verify directly against official docs and live responses before implementation):
 - Player: `user.getUserLite`, `user.getUserById`, `search.searchAnything`
 - Combat/war: `battle.getById`, `battle.getLiveBattleData`, `battle.getBattles`, `battleRanking.getRanking`, `battleLootSummary.getByBattleAndUser`

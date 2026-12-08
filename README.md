@@ -11,10 +11,15 @@ An independent WarEra companion interface with a dark navy / neon blue visual id
 ## Important integration notes
 The player lookup and game-asset routes are implemented but have not yet been deployed or live-tested. Before public release, verify the current WarEra API procedures, schemas, authentication requirements, rate limits and terms of use. Do not ask users for their WarEra password. Keep any private API credentials server-side.
 
-The equipment slots currently use neutral placeholders, not fabricated official game art. Replace them only with game assets whose source and permitted use have been verified.
+The equipment preview uses the documented game configuration as its asset source. Some slots may remain placeholders when the API does not return a direct image URL. Weapon icons are not yet mapped.
 
-## Run
-This initial commit is a static frontend. Serve the repository root with any static web server. Deploy on Vercel (or adapt the serverless handler to another Node host). Optionally set `WARERA_API_KEY` as a server-side environment variable; never expose it in browser code. Without a key, anonymous requests are subject to stricter upstream limits.
+## Run locally
+1. Install Node.js 20 or newer.
+2. Run `npm install`.
+3. Run `npm run dev` to start the Vercel development server.
+4. Open the local URL printed in the terminal.
+
+Deploy by importing the repository into Vercel. Optionally set `WARERA_API_KEY` as a server-side environment variable; never expose it in browser code. Anonymous requests are possible but have stricter upstream limits. The backend routes will not work on static-only hosting such as GitHub Pages without a separate serverless backend.
 
 ## Project
 - `index.html` — app structure

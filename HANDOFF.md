@@ -67,7 +67,8 @@ Endpoint names above are discovery leads, not a guarantee of public access, exac
 
 - Added `api/game-assets.js`, which calls the documented `gameConfig.getGameConfig` procedure and extracts `iconImg` for selected gear/item codes.
 - Updated the equipment preview in `index.html` to six real item slots and `app.js` to load icons from `/api/game-assets` safely.
-- The SDK schema confirms `iconImg` fields for helmet/chest/pants/gloves/boots. Weapon types currently expose `IconComponent` metadata instead, so weapon art is intentionally not guessed or fabricated.
+- The SDK schema confirms `iconImg` fields for some equipment types. Weapon types currently expose `IconComponent` metadata instead, so weapon art is intentionally not guessed or fabricated.
+- Profile equipment normalization accepts either the raw slot-keyed tRPC object or a list form, and maps `itemCode` as a fallback for item identity. Search success responses are CDN-cached briefly to reduce repeat upstream requests.
 - Asset source: WarEra game configuration API; the client SDK response schema includes item icon URLs. See `https://wareraprojects.github.io/api-client-py/reference/resource-game_config/`.
 
 ## Local development and deployment

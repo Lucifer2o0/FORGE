@@ -84,10 +84,11 @@ function renderAnalyzerSummary(data){
     const landed=sample.filter(hit=>!hit.isMissed);
     const misses=sample.filter(hit=>hit.isMissed).length;
     const criticals=landed.filter(hit=>hit.isCriticalHit).length;
-    const damage=landed.reduce((sum,hit)=>sum+(Number.isFinite(Number(hit.damages))?Number(hit.damages):0),0);
+    const knownDamageHits=landed.filter(hit=>hit.damages!==null && hit.damages!==undefined && Number.isFinite(Number(hit.damages)));
+    const damage=knownDamageHits.reduce((sum,hit)=>sum+Number(hit.damages),0);
     const accuracy=sample.length?landed.length/sample.length*100:null;
     const critRate=landed.length?criticals/landed.length*100:null;
-    const damages=landed.map(hit=>Number(hit.damages)).filter(value=>Number.isFinite(value));
+    const damages=knownDamageHits.map(hit=>Number(hit.damages));
     const sortedDamages=[...damages].sort((x,y)=>x-y);
     const median=sortedDamages.length?(sortedDamages.length%2?sortedDamages[(sortedDamages.length-1)/2]:(sortedDamages[sortedDamages.length/2-1]+sortedDamages[sortedDamages.length/2])/2):null;
     const highest=sortedDamages.length?sortedDamages[sortedDamages.length-1]:null;
@@ -97,7 +98,7 @@ function renderAnalyzerSummary(data){
       const stat=weaponStats.get(weapon) || {count:0,landed:0,misses:0,damage:0,criticals:0};
       stat.count++;
       if(hit.isMissed)stat.misses++;
-      else {stat.landed++;stat.damage+=Number.isFinite(Number(hit.damages))?Number(hit.damages):0;if(hit.isCriticalHit)stat.criticals++;}
+      else {stat.landed++;if(hit.damages!==null && hit.damages!==undefined && Number.isFinite(Number(hit.damages)))stat.damage+=Number(hit.damages);if(hit.isCriticalHit)stat.criticals++;}
       weaponStats.set(weapon,stat);
     });
     const section=document.createElement('section');
@@ -110,7 +111,8 @@ function renderAnalyzerSummary(data){
       ['LANDED HITS',format(landed.length)],
       ['MISSES',format(misses)],
       ['SAMPLE DAMAGE',format(damage)],
-      ['AVG. LANDED HIT',landed.length?format(damage/landed.length):'—'],
+      ['DAMAGE RECORDS',format(knownDamageHits.length)],
+      ['AVG. LANDED HIT',knownDamageHits.length?format(damage/knownDamageHits.length):'—'],
       ['HIT RATE',accuracy===null?'—':format(accuracy)+'%'],
       ['CRITICAL HITS',format(criticals)],
       ['CRIT RATE',critRate===null?'—':format(critRate)+'%'],

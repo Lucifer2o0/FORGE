@@ -8,7 +8,7 @@
   },
   "scripts": {
     "dev": "vercel dev",
-    "check": "node --check app.js && node --check api/player-search.js && node --check api/player-profile.js && node --check api/game-assets.js"
+    "check": "node --check app.js && node --check api/player-search.js && node --check api/player-profile.js && node --check api/game-assets.js && node --check api/eco-prices.js"
   },
   "dependencies": {
     "@wareraprojects/api": "0.5.0"

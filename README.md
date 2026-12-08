@@ -1,30 +1,43 @@
 # FORGE — WarEra Tools
 
-An independent WarEra companion interface with a dark navy / neon blue visual identity.
+An independent, responsive WarEra toolkit with a dark navy / neon blue interface.
 
-## Current status
-- Responsive navigation: Combat, Eco, Player, War, Analyzer.
-- Player username search interface.
-- Live Eco market prices, War active-battle overview, Combat battle/round hit explorer, and sample-based Analyzer metrics using documented WarEra API procedures.
-- Wallet has been intentionally removed from the navigation and project scope.
-- Player lookup backend at `/api/player-search` using the WarEraProjects tRPC client; deployment requires a Node serverless host such as Vercel.
-- Equipment/item preview loads available `iconImg` URLs from the documented WarEra `gameConfig.getGameConfig` response; weapon icon rendering still needs separate verification.
+## Live project
 
-## Important integration notes
-The site is deployed on Vercel. Player lookup, player profile, Eco market prices, and the War overview route have been live-tested. Before public release, verify the current WarEra API procedures, schemas, authentication requirements, rate limits and terms of use. Do not ask users for their WarEra password. Keep any private API credentials server-side.
+https://forge-blue-three.vercel.app
 
-The equipment preview uses the documented game configuration as its asset source. Some slots may remain placeholders when the API does not return a direct image URL. Weapon icons are not yet mapped.
+## Sections
+
+- **Combat** — inspect a battle by ID, live round stats, and recent hits.
+- **Eco** — current WarEra item market prices.
+- **Player** — search public profiles and inspect available skills/equipment.
+- **War** — active battles and linked war summaries.
+- **Analyzer** — hit-rate, miss, critical, and damage metrics from the latest returned hit sample.
+
+**Wallet is intentionally excluded** from the product and navigation.
+
+## Integrations
+
+- WarEra API client: `@wareraprojects/api`
+- Serverless API routes run on Vercel; optional `WARERA_API_KEY` must remain server-side.
+- Official game artwork is resolved from the WarEra media CDN and checked before being returned to the UI.
+- Never ask users for their WarEra password. Do not invent API endpoints, item artwork, or combat formulas.
 
 ## Run locally
+
 1. Install Node.js 20 or newer.
 2. Run `npm install`.
-3. Run `npm run dev` to start the Vercel development server.
+3. Run `npm run dev` to start Vercel's local development server.
 4. Run `npm run check` to validate JavaScript syntax.
 5. Open the local URL printed in the terminal.
 
-Deploy by importing the repository into Vercel. GitHub Actions runs dependency installation and JavaScript syntax checks on pushes and pull requests to `main`. Optionally set `WARERA_API_KEY` as a server-side environment variable; never expose it in browser code. Anonymous requests are possible but have stricter upstream limits. The backend routes will not work on static-only hosting such as GitHub Pages without a separate serverless backend.
+## Deployment
 
-## Project
-- `index.html` — app structure
-- `styles.css` — dark neon blue responsive styling
-- `app.js` — navigation and search UI
+The GitHub repository is connected to Vercel. Pushes to `main` trigger production deployments. GitHub Actions installs dependencies and runs syntax checks. GitHub Pages alone cannot run the `api/` serverless routes.
+
+## Known limits
+
+- War currently displays country IDs; country-name resolution is not yet wired.
+- Analyzer metrics describe only the latest hit records returned by WarEra, not full battle history.
+- Combat is a data explorer, not a predictive damage optimizer; no undocumented formula is used.
+- Some player profiles may return no equipped items.

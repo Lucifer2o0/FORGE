@@ -17,7 +17,7 @@ The root currently contains:
 - `api/game-assets.js` — Vercel-compatible handler for official `gameConfig.getGameConfig` item icon URLs.
 - `api/eco-prices.js` — Vercel-compatible handler for current market prices from `itemTrading.getPrices`.
 - `api/war-overview.js` — Vercel-compatible handler for active battles and linked war summaries from `battle.getBattles` and `war.getById`.
-- `api/combat-details.js` — Vercel-compatible handler for a battle, live round summary, and latest hit records using `battle.getById`, `battle.getLiveBattleData`, and `round.getLastHits`.
+- `api/combat-details.js` — Vercel-compatible handler for a battle, live round summary, and latest hit records using `battle.getById`, `battle.getLiveBattleData`, `round.getById`, and `round.getLastHits`.
 - `api/player-profile.js` — Vercel-compatible handler for a selected public player profile and equipped gear.
 - `.github/workflows/ci.yml` — installs dependencies and checks JavaScript syntax on pushes/PRs to `main`.
 - `vercel.json` — Node.js 22 function runtime and baseline security headers.
@@ -30,7 +30,7 @@ The current UI sections are Combat, Eco, Player, War, and Analyzer.
 - A Vercel-compatible Node serverless route now exists at `api/player-search.js`. It uses `@wareraprojects/api@0.5.0`, calls `search.searchUsers({ searchText })`, then `user.getUserLite({ userId })` for up to five matches. The frontend renders returned player cards. This code is committed but not yet deployed or live-tested; the repository itself cannot prove the host/runtime is configured.
 - Equipment preview now requests selected item `iconImg` values from the documented `gameConfig.getGameConfig` response and displays only safe HTTP(S)/root-relative image URLs. This is code committed but not yet deployed or live-tested. The current selected preview slots are helmet1, chest1, pants1, gloves1, boots1 and bread. Weapon art is still unresolved because the SDK schema exposes `IconComponent` metadata for weapon types rather than a direct `iconImg` field.
 - Eco now has a live market-prices integration path through `itemTrading.getPrices`; prices are cached briefly and rendered as a compact list. This is committed but still requires deployment and live verification.
-- Analyzer remains to be implemented. Combat's battle/round explorer is implemented; a damage optimizer is intentionally not claimed because no verified formula has been added. Wallet was removed from scope at the user's request. War overview is implemented and live-tested.
+- Combat's battle/round explorer is implemented. Analyzer now calculates sample-based hit metrics from the same verified hit records. A predictive damage optimizer is intentionally not claimed because no verified formula has been added. Wallet was removed from scope at the user's request. War overview is implemented and live-tested.
 - The repository now contains a static frontend plus a Vercel-compatible serverless endpoint. It still needs deployment and live testing before the lookup can be called operational.
 
 ## API research and implementation notes
@@ -141,3 +141,11 @@ Deployment requirements:
 - Combat UI accepts a battle ID or opens one directly from the War overview.
 - This is a data explorer, not a damage prediction/optimizer. No undocumented formula is used.
 - Live deployment verification is pending for this latest Combat commit.
+
+
+## Analyzer implementation
+
+- Analyzer reuses the verified `/api/combat-details` response for a supplied battle ID.
+- It calculates landed hits, misses, sample damage, average landed-hit damage, hit rate, critical hits, and critical rate separately for attacker and defender.
+- All metrics are explicitly labelled as based on the latest records returned (up to 30 per side), not complete battle/lifetime totals.
+- Live verification of the final Analyzer commit is pending.

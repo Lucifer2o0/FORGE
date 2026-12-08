@@ -155,3 +155,13 @@ Design: responsive dark navy / neon blue toolkit, concise information, no fake g
 - The country list/flag mapping is not hardcoded to a small set of nations: any valid two-letter country code returned by WarEra resolves to its corresponding flag image. Country flags are fetched from FlagCDN rather than bundled locally.
 - API data checked before implementation included Belgium/France, Morocco/France, Egypt/Iraq, and other current active matchups. In some active battles the API reports zero battle damage while war aggregate damage is available; UI labels this distinction rather than misrepresenting aggregate values as battle-only damage.
 - Pending: verify card rendering, flag image loading, auto-refresh, and mobile layout in production after deployment.
+
+
+### Live verification results (2026-12-09)
+
+- Production deployment for code commit `a5c9f095425367c1f335e5263c77d7654a00b003` reached READY; final documentation commit `19ea972a22d4a53b7e1d3a78c65e2e35e79d0a54` also reached READY.
+- Chromium browser checks on production at 390px and 1280px widths both returned HTTP 200 and showed 21 active-war cards.
+- All 8 sampled flag images loaded successfully, including Belgium, France, Andorra, Morocco, Trinidad and Tobago, and Portugal.
+- All 21 damage bars rendered; no battle/war IDs appeared in visible card text; no horizontal overflow at either width; no uncaught page errors.
+- First displayed matchup rendered Belgium vs France with compact WAR DAMAGE values and a 52% / 48% bar.
+- Browser checks confirm layout and flag rendering. The 30-second auto-refresh is implemented; its full 30-second refresh cycle was not waited out during this smoke test.

@@ -402,7 +402,7 @@ function renderWarOverview(items,fetchedAt){
   items.forEach(battle=>{
     const attacker=battle.attacker||{},defender=battle.defender||{};
     const wa=battle.war?.attacker,wd=battle.war?.defender;
-    const hasWarDamage=wa?.damages!==null&&wa?.damages!==undefined&&wd?.damages!==null&&wd?.damages!==undefined&&Number.isFinite(Number(wa.damages))&&Number.isFinite(Number(wd.damages));
+    const hasWarDamage=wa?.damages!==null&&wa?.damages!==undefined&&wd?.damages!==null&&wd?.damages!==undefined&&Number.isFinite(Number(wa.damages))&&Number.isFinite(Number(wd.damages))&&(Number(wa.damages)+Number(wd.damages)>0);
     const leftDamage=hasWarDamage?Number(wa.damages):Number(attacker.damages)||0;
     const rightDamage=hasWarDamage?Number(wd.damages):Number(defender.damages)||0;
     const total=leftDamage+rightDamage;

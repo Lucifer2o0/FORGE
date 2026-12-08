@@ -124,3 +124,14 @@ Design: responsive dark navy / neon blue toolkit, concise information, no fake g
 - All 11 displayed official WarEra item images loaded successfully from the WarEra CDN (bread, helmet, chest, boots, gloves, pants, gun, rifle, sniper, knife, tank).
 - No uncaught page errors or failed HTTP responses were observed during the asset-loading check.
 - These are automated Chromium checks at representative viewport sizes, not physical-device testing.
+
+
+
+## Visual refresh — camouflage + top navigation (2026-12-08)
+
+- Replaced the fixed left sidebar with a single responsive header containing the FORGE wordmark, five section tabs (Combat, Eco, Player, War, Analyzer), and the WarEra external link.
+- Added a restrained blue-grey camouflage-inspired atmosphere using layered CSS gradients and a subtle fabric-like texture. This is an original CSS treatment inspired by the user's reference image; the watermarked stock image itself is not embedded.
+- Shifted cards and surfaces to translucent slate/navy glass panels to retain contrast and readability over the textured background.
+- Added restrained hover/focus transitions for navigation, cards, buttons, equipment images, and data rows, plus entrance motion and reduced-motion support.
+- No section, API behavior, or data source was added or removed. Wallet remains out of scope.
+- Pending: verify the new header and CSS in production at desktop/mobile widths after deployment.

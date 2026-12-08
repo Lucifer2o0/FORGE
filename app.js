@@ -543,21 +543,31 @@ async function loadGameAssets(){
     const response=await fetch('/api/game-assets',{headers:{Accept:'application/json'}});
     if(!response.ok)return;
     const data=await response.json();
+    const grid=document.querySelector('.asset-grid');
+    if(!grid)return;
+    grid.replaceChildren();
     (Array.isArray(data.assets)?data.assets:[]).forEach(asset=>{
-      if(!asset.src || !/^https?:\/\//i.test(asset.src) && !asset.src.startsWith('/'))return;
-      const slot=document.querySelector('[data-asset-code="'+CSS.escape(asset.code)+'"]');
-      if(!slot)return;
-      const placeholder=slot.querySelector('.asset-placeholder');
-      if(!placeholder)return;
+      if(!asset.src || !/^https:\/\//i.test(asset.src))return;
+      const slot=document.createElement('div');
+      slot.className='asset-slot';
       const image=document.createElement('img');
       image.className='game-asset-image';
       image.src=asset.src;
-      image.alt=asset.label;
+      image.alt=asset.label || asset.code;
       image.loading='lazy';
       image.referrerPolicy='no-referrer';
-      image.addEventListener('error',()=>image.replaceWith(placeholder.cloneNode(true)),{once:true});
-      placeholder.replaceWith(image);
+      const label=document.createElement('span');
+      label.textContent=(asset.label || asset.code || 'ITEM').toUpperCase();
+      image.addEventListener('error',()=>slot.remove(),{once:true});
+      slot.append(image,label);
+      grid.append(slot);
     });
+    if(!grid.children.length){
+      const empty=document.createElement('p');
+      empty.className='asset-note';
+      empty.textContent='Official item artwork is not currently available from the WarEra media service.';
+      grid.append(empty);
+    }
   }catch(error){
     console.warn('FORGE game assets could not be loaded:',error?.message ?? error);
   }

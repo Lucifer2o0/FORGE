@@ -5,7 +5,7 @@ An independent WarEra companion interface with a dark navy / neon blue visual id
 ## Current status
 - Responsive navigation: Combat, Eco, Player, Wallet, War, Analyzer.
 - Player username search interface.
-- API request placeholder at `/api/player-search`.
+- Player lookup backend at `/api/player-search` using the WarEraProjects tRPC client; deployment requires a Node serverless host such as Vercel.
 - Equipment asset slots prepared for verified official game artwork.
 
 ## Important integration notes
@@ -14,7 +14,7 @@ Live player lookup is not implemented yet. Before connecting it, verify the curr
 The equipment slots currently use neutral placeholders, not fabricated official game art. Replace them only with game assets whose source and permitted use have been verified.
 
 ## Run
-This initial commit is a static frontend. Serve the repository root with any static web server. The API route must be added to a server before username search can return live player data.
+This initial commit is a static frontend. Serve the repository root with any static web server. Deploy on Vercel (or adapt the serverless handler to another Node host). Optionally set `WARERA_API_KEY` as a server-side environment variable; never expose it in browser code. Without a key, anonymous requests are subject to stricter upstream limits.
 
 ## Project
 - `index.html` — app structure

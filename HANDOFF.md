@@ -143,3 +143,15 @@ Design: responsive dark navy / neon blue toolkit, concise information, no fake g
 - No stock photos, battlefield imagery, weapons, or busy camouflage pattern are used. The background remains secondary to the tools and content.
 - Cards and header are more opaque for legibility; the blue/cyan FORGE accents remain.
 - This is a CSS-only visual change; navigation, API routes, and section behavior are unchanged.
+
+
+## War cards redesign (2026-12-09)
+
+- Replaced the active War list's ID-heavy attacker/defender text panels with compact matchup cards.
+- Each side now shows the country flag (FlagCDN image generated from the WarEra country ISO-style code) and country name. WarEra's `uk` code is normalized to `gb` for the UK flag; unknown/non-two-letter codes show a short fallback label. No country IDs or battle/war IDs are displayed in the cards.
+- Each card shows a restrained battle type/live marker, both flags/names, a split damage bar, compact damage values, and a short round indicator.
+- The split bar is calculated from actual API damage values: war aggregate damage when non-zero; otherwise the current battle damage values. The label identifies which source is displayed. If both sources report zero, the card does not invent damage.
+- Damage bar widths animate on render and the War view refreshes from the API every 30 seconds while selected; manual refresh remains available.
+- The country list/flag mapping is not hardcoded to a small set of nations: any valid two-letter country code returned by WarEra resolves to its corresponding flag image. Country flags are fetched from FlagCDN rather than bundled locally.
+- API data checked before implementation included Belgium/France, Morocco/France, Egypt/Iraq, and other current active matchups. In some active battles the API reports zero battle damage while war aggregate damage is available; UI labels this distinction rather than misrepresenting aggregate values as battle-only damage.
+- Pending: verify card rendering, flag image loading, auto-refresh, and mobile layout in production after deployment.

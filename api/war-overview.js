@@ -11,7 +11,7 @@ function send(res, status, body) {
 }
 
 function finite(value) {
-  return Number.isFinite(Number(value)) ? Number(value) : null;
+  return value !== null && value !== undefined && value !== "" && Number.isFinite(Number(value)) ? Number(value) : null;
 }
 
 export default async function handler(req, res) {

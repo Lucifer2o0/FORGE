@@ -1,7 +1,98 @@
-const modules={combat:{title:'Combat',sub:'Optimizer',desc:'Compare combat setups and understand your damage potential.',kicker:'COMBAT WORKSPACE',module:'Build overview',symbol:'⚔',empty:'Choose a player to begin',detail:'Player data and combat tools will appear here.'},eco:{title:'Eco',sub:'Overview',desc:'Check current market prices for tradable items.',kicker:'ECONOMY WORKSPACE',module:'Economic overview',symbol:'◈',empty:'Economic tools are being prepared',detail:'Live market prices from the WarEra API.'},player:{title:'Player',sub:'Profile',desc:'Find a public player profile and inspect available stats.',kicker:'PLAYER WORKSPACE',module:'Player profile',symbol:'◎',empty:'Search for a player to load their profile',detail:'Public profile data will appear here.'},wallet:{title:'Wallet',sub:'Overview',desc:'Review wallet information and available assets.',kicker:'WALLET WORKSPACE',module:'Wallet overview',symbol:'▤',empty:'Connect or search for a player',detail:'Available wallet data will appear here when the API flow is verified.'},war:{title:'War',sub:'Analysis',desc:'Review war-related information and battle context.',kicker:'WAR WORKSPACE',module:'War overview',symbol:'✳',empty:'War analysis is being prepared',detail:'War and battle data will appear here.'},analyzer:{title:'Analyzer',sub:'Tools',desc:'Bring player and game information together for analysis.',kicker:'ANALYSIS WORKSPACE',module:'Analysis overview',symbol:'⌁',empty:'Choose a player to analyze',detail:'Analysis tools will appear here.'}};
+const modules={combat:{title:'Combat',sub:'Optimizer',desc:'Compare combat setups and understand your damage potential.',kicker:'COMBAT WORKSPACE',module:'Build overview',symbol:'⚔',empty:'Choose a player to begin',detail:'Player data and combat tools will appear here.'},eco:{title:'Eco',sub:'Overview',desc:'Check current market prices for tradable items.',kicker:'ECONOMY WORKSPACE',module:'Economic overview',symbol:'◈',empty:'Economic tools are being prepared',detail:'Live market prices from the WarEra API.'},player:{title:'Player',sub:'Profile',desc:'Find a public player profile and inspect available stats.',kicker:'PLAYER WORKSPACE',module:'Player profile',symbol:'◎',empty:'Search for a player to load their profile',detail:'Public profile data will appear here.'},war:{title:'War',sub:'Analysis',desc:'Review war-related information and battle context.',kicker:'WAR WORKSPACE',module:'War overview',symbol:'✳',empty:'War analysis is being prepared',detail:'War and battle data will appear here.'},analyzer:{title:'Analyzer',sub:'Tools',desc:'Bring player and game information together for analysis.',kicker:'ANALYSIS WORKSPACE',module:'Analysis overview',symbol:'⌁',empty:'Choose a player to analyze',detail:'Analysis tools will appear here.'}};
 const navItems=[...document.querySelectorAll('.nav-item')];
-function selectTab(key){const m=modules[key];if(!m)return;navItems.forEach(b=>b.classList.toggle('active',b.dataset.tab===key));document.querySelector('#section-name').textContent=m.title.toUpperCase();document.querySelector('#page-title').innerHTML=m.title+' <span>'+m.sub+'</span>';document.querySelector('#page-desc').textContent=m.desc;document.querySelector('#module-kicker').textContent=m.kicker;document.querySelector('#module-title').textContent=m.module;document.querySelector('#module-symbol').textContent=m.symbol;document.querySelector('#module-content').innerHTML='<div class="empty-state"><div class="empty-icon">'+m.symbol+'</div><strong>'+m.empty+'</strong><span>'+m.detail+'</span></div>';if(key==='eco')loadEcoPrices();}
+function selectTab(key){const m=modules[key];if(!m)return;navItems.forEach(b=>b.classList.toggle('active',b.dataset.tab===key));document.querySelector('#section-name').textContent=m.title.toUpperCase();document.querySelector('#page-title').innerHTML=m.title+' <span>'+m.sub+'</span>';document.querySelector('#page-desc').textContent=m.desc;document.querySelector('#module-kicker').textContent=m.kicker;document.querySelector('#module-title').textContent=m.module;document.querySelector('#module-symbol').textContent=m.symbol;document.querySelector('#module-content').innerHTML='<div class="empty-state"><div class="empty-icon">'+m.symbol+'</div><strong>'+m.empty+'</strong><span>'+m.detail+'</span></div>';if(key==='eco')loadEcoPrices();if(key==='war')loadWarOverview();}
 navItems.forEach(b=>b.addEventListener('click',()=>selectTab(b.dataset.tab)));
+
+
+async function loadWarOverview(){
+  moduleContent.innerHTML='<div class="empty-state"><strong>Loading active battles…</strong><span>Fetching current battle and war summaries from WarEra.</span></div>';
+  try{
+    const response=await fetch('/api/war-overview',{headers:{Accept:'application/json'}});
+    const data=await response.json();
+    if(!response.ok)throw new Error(data.error || 'Could not load war data.');
+    renderWarOverview(Array.isArray(data.items)?data.items:[],data.fetchedAt);
+  }catch(error){
+    showToast(error.message || 'Could not load war data.');
+    moduleContent.innerHTML='<div class="empty-state"><strong>War data unavailable</strong><span>Try again in a moment.</span></div>';
+  }
+}
+
+function renderWarOverview(items,fetchedAt){
+  moduleContent.replaceChildren();
+  const toolbar=document.createElement('div');
+  toolbar.className='eco-toolbar';
+  const stamp=document.createElement('span');
+  stamp.textContent=fetchedAt?'Live API snapshot · '+new Date(fetchedAt).toLocaleString():'Live WarEra data';
+  const refresh=document.createElement('button');
+  refresh.type='button';
+  refresh.className='view-player-button';
+  refresh.textContent='REFRESH';
+  refresh.addEventListener('click',loadWarOverview);
+  toolbar.append(stamp,refresh);
+  moduleContent.append(toolbar);
+
+  if(!items.length){
+    const empty=document.createElement('div');
+    empty.className='empty-state';
+    const title=document.createElement('strong');
+    title.textContent='No active battles found';
+    const detail=document.createElement('span');
+    detail.textContent='WarEra returned no active battles in the current list.';
+    empty.append(title,detail);
+    moduleContent.append(empty);
+    return;
+  }
+
+  const list=document.createElement('div');
+  list.className='war-battle-list';
+  items.forEach(battle=>{
+    const card=document.createElement('article');
+    card.className='war-battle-card';
+    const header=document.createElement('div');
+    header.className='war-battle-header';
+    const title=document.createElement('strong');
+    title.textContent=(battle.type || 'BATTLE').replaceAll('_',' ').toUpperCase();
+    const state=document.createElement('span');
+    state.className='war-live-state';
+    state.textContent=battle.isActive?'ACTIVE':'ENDED';
+    header.append(title,state);
+    card.append(header);
+
+    const meta=document.createElement('div');
+    meta.className='war-battle-meta';
+    const battleId=document.createElement('span');
+    battleId.textContent='BATTLE · '+(battle.id || '—');
+    const warId=document.createElement('span');
+    warId.textContent='WAR · '+(battle.warId || '—');
+    const round=document.createElement('span');
+    round.textContent='ROUND · '+(battle.currentRound ?? '—')+(battle.roundsToWin?' / '+battle.roundsToWin+' TO WIN':'');
+    meta.append(battleId,warId,round);
+    card.append(meta);
+
+    const sides=document.createElement('div');
+    sides.className='war-sides';
+    [['ATTACKER',battle.attacker,battle.war?.attacker],['DEFENDER',battle.defender,battle.war?.defender]].forEach(([label,side,warSide])=>{
+      const panel=document.createElement('div');
+      panel.className='war-side';
+      const sideTitle=document.createElement('span');
+      sideTitle.textContent=label+' · '+(side?.countryId || 'COUNTRY ID N/A');
+      const damage=document.createElement('strong');
+      damage.textContent=(side?.damages ?? '—')+' DAMAGE';
+      const hits=document.createElement('small');
+      hits.textContent=(side?.hitCount ?? '—')+' HITS · '+(side?.wonRounds ?? '—')+' ROUNDS WON';
+      panel.append(sideTitle,damage,hits);
+      if(warSide){
+        const warStats=document.createElement('small');
+        warStats.textContent='WAR TOTAL · '+(warSide.damages ?? '—')+' DAMAGE · '+(warSide.wonBattles ?? '—')+' BATTLES WON';
+        panel.append(warStats);
+      }
+      sides.append(panel);
+    });
+    card.append(sides);
+    list.append(card);
+  });
+  moduleContent.append(list);
+}
 
 async function loadEcoPrices(){
   moduleContent.innerHTML='<div class="empty-state"><strong>Loading market prices…</strong><span>Fetching current item prices from WarEra.</span></div>';

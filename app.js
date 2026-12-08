@@ -1,6 +1,8 @@
 const modules={combat:{title:'Combat',sub:'Explorer',desc:'Inspect battle stats, live round progress and recent hit records.',kicker:'COMBAT WORKSPACE',module:'Battle explorer',symbol:'⚔',empty:'Choose a player to begin',detail:'Player data and combat tools will appear here.'},eco:{title:'Eco',sub:'Overview',desc:'Check current market prices for tradable items.',kicker:'ECONOMY WORKSPACE',module:'Economic overview',symbol:'◈',empty:'Economic tools are being prepared',detail:'Live market prices from the WarEra API.'},player:{title:'Player',sub:'Profile',desc:'Find a public player profile and inspect available stats.',kicker:'PLAYER WORKSPACE',module:'Player profile',symbol:'◎',empty:'Search for a player to load their profile',detail:'Public profile data will appear here.'},war:{title:'War',sub:'Analysis',desc:'Review war-related information and battle context.',kicker:'WAR WORKSPACE',module:'War overview',symbol:'✳',empty:'War analysis is being prepared',detail:'War and battle data will appear here.'},analyzer:{title:'Analyzer',sub:'Tools',desc:'Bring player and game information together for analysis.',kicker:'ANALYSIS WORKSPACE',module:'Analysis overview',symbol:'⌁',empty:'Choose a player to analyze',detail:'Analysis tools will appear here.'}};
 const navItems=[...document.querySelectorAll('.nav-item')];
-function selectTab(key){const m=modules[key];if(!m)return;navItems.forEach(b=>b.classList.toggle('active',b.dataset.tab===key));document.querySelector('#section-name').textContent=m.title.toUpperCase();document.querySelector('#page-title').innerHTML=m.title+' <span>'+m.sub+'</span>';document.querySelector('#page-desc').textContent=m.desc;document.querySelector('#module-kicker').textContent=m.kicker;document.querySelector('#module-title').textContent=m.module;document.querySelector('#module-symbol').textContent=m.symbol;document.querySelector('#module-content').innerHTML='<div class="empty-state"><div class="empty-icon">'+m.symbol+'</div><strong>'+m.empty+'</strong><span>'+m.detail+'</span></div>';if(key==='eco')loadEcoPrices();if(key==='war')loadWarOverview();if(key==='combat')renderCombatSearchForm();if(key==='analyzer')renderAnalyzerForm();}
+let warRefreshTimer=null;
+function selectTab(key){
+if(warRefreshTimer){clearInterval(warRefreshTimer);warRefreshTimer=null;}const m=modules[key];if(!m)return;navItems.forEach(b=>b.classList.toggle('active',b.dataset.tab===key));document.querySelector('#section-name').textContent=m.title.toUpperCase();document.querySelector('#page-title').innerHTML=m.title+' <span>'+m.sub+'</span>';document.querySelector('#page-desc').textContent=m.desc;document.querySelector('#module-kicker').textContent=m.kicker;document.querySelector('#module-title').textContent=m.module;document.querySelector('#module-symbol').textContent=m.symbol;document.querySelector('#module-content').innerHTML='<div class="empty-state"><div class="empty-icon">'+m.symbol+'</div><strong>'+m.empty+'</strong><span>'+m.detail+'</span></div>';if(key==='eco')loadEcoPrices();if(key==='war'){loadWarOverview();warRefreshTimer=setInterval(()=>{if(document.querySelector('[data-tab="war"]')?.classList.contains('active'))loadWarOverview();},30000);}if(key==='combat')renderCombatSearchForm();if(key==='analyzer')renderAnalyzerForm();}
 navItems.forEach(b=>b.addEventListener('click',()=>selectTab(b.dataset.tab)));
 
 
@@ -332,90 +334,104 @@ async function loadWarOverview(){
   }
 }
 
+function formatWarDamage(value){
+  const n=Number(value);
+  if(!Number.isFinite(n)||n<0)return '—';
+  if(n>=1e9)return (n/1e9).toFixed(n>=10e9?1:2).replace(/\.?0+$/,'')+'B';
+  if(n>=1e6)return (n/1e6).toFixed(n>=10e6?1:2).replace(/\.?0+$/,'')+'M';
+  if(n>=1e3)return (n/1e3).toFixed(n>=10e3?1:2).replace(/\.?0+$/,'')+'K';
+  return Math.round(n).toLocaleString();
+}
+function countryFlagCode(code){
+  const value=String(code||'').trim().toLowerCase();
+  if(!/^[a-z]{2}$/.test(value))return null;
+  return value==='uk'?'gb':value;
+}
+function makeFlagFallback(code){
+  const fallback=document.createElement('span');
+  fallback.className='war-flag-fallback';
+  fallback.textContent=String(code||'--').toUpperCase().slice(0,2);
+  return fallback;
+}
+function makeWarCountry(side,damage,label){
+  const country=document.createElement('div');
+  country.className='war-country';
+  const code=countryFlagCode(side?.countryCode);
+  if(code){
+    const flag=document.createElement('img');
+    flag.className='war-country-flag';
+    flag.src='https://flagcdn.com/w80/'+code+'.png';
+    flag.alt=(side?.countryName||'Country')+' flag';
+    flag.loading='lazy';
+    flag.width=40;flag.height=30;
+    flag.onerror=()=>flag.replaceWith(makeFlagFallback(side?.countryCode));
+    country.append(flag);
+  }else country.append(makeFlagFallback(side?.countryCode));
+  const name=document.createElement('strong');
+  name.textContent=side?.countryName||'Unknown';
+  const amount=document.createElement('span');
+  amount.className='war-country-damage';
+  amount.textContent=formatWarDamage(damage);
+  amount.title=label+' damage recorded';
+  country.append(name,amount);
+  return country;
+}
 function renderWarOverview(items,fetchedAt){
   moduleContent.replaceChildren();
   const toolbar=document.createElement('div');
-  toolbar.className='eco-toolbar';
+  toolbar.className='war-toolbar';
+  const summary=document.createElement('div');
+  summary.className='war-toolbar-copy';
   const stamp=document.createElement('span');
-  stamp.textContent=fetchedAt?'Live API snapshot · '+new Date(fetchedAt).toLocaleString():'Live WarEra data';
+  stamp.textContent=fetchedAt?'UPDATED '+new Date(fetchedAt).toLocaleTimeString():'LIVE WARERA DATA';
+  const sub=document.createElement('small');
+  sub.textContent='Active battles · auto refresh 30s';
+  summary.append(stamp,sub);
   const refresh=document.createElement('button');
-  refresh.type='button';
-  refresh.className='view-player-button';
-  refresh.textContent='REFRESH';
+  refresh.type='button';refresh.className='view-player-button';refresh.textContent='↻ REFRESH';
   refresh.addEventListener('click',loadWarOverview);
-  toolbar.append(stamp,refresh);
+  toolbar.append(summary,refresh);
   moduleContent.append(toolbar);
-
   if(!items.length){
-    const empty=document.createElement('div');
-    empty.className='empty-state';
-    const title=document.createElement('strong');
-    title.textContent='No active battles found';
-    const detail=document.createElement('span');
-    detail.textContent='WarEra returned no active battles in the current list.';
-    empty.append(title,detail);
-    moduleContent.append(empty);
-    return;
+    const empty=document.createElement('div');empty.className='empty-state';
+    const title=document.createElement('strong');title.textContent='No active battles';
+    const detail=document.createElement('span');detail.textContent='WarEra returned no active battles right now.';
+    empty.append(title,detail);moduleContent.append(empty);return;
   }
-
-  const list=document.createElement('div');
-  list.className='war-battle-list';
+  const list=document.createElement('div');list.className='war-front-list';
   items.forEach(battle=>{
-    const card=document.createElement('article');
-    card.className='war-battle-card';
-    const header=document.createElement('div');
-    header.className='war-battle-header';
-    const title=document.createElement('strong');
-    title.textContent=(battle.type || 'BATTLE').replaceAll('_',' ').toUpperCase();
-    const state=document.createElement('span');
-    state.className='war-live-state';
-    state.textContent=battle.isActive?'ACTIVE':'ENDED';
-    header.append(title,state);
-    card.append(header);
-
-    const meta=document.createElement('div');
-    meta.className='war-battle-meta';
-    const battleId=document.createElement('span');
-    battleId.textContent='BATTLE · '+(battle.id || '—');
-    const warId=document.createElement('span');
-    warId.textContent='WAR · '+(battle.warId || '—');
-    const round=document.createElement('span');
-    round.textContent='ROUND · '+(battle.currentRound ?? '—')+(battle.roundsToWin?' / '+battle.roundsToWin+' TO WIN':'');
-    meta.append(battleId,warId,round);
-    card.append(meta);
-
-    const sides=document.createElement('div');
-    sides.className='war-sides';
-    [['ATTACKER',battle.attacker,battle.war?.attacker],['DEFENDER',battle.defender,battle.war?.defender]].forEach(([label,side,warSide])=>{
-      const panel=document.createElement('div');
-      panel.className='war-side';
-      const sideTitle=document.createElement('span');
-      sideTitle.textContent=label+' · '+(side?.countryName || side?.countryId || 'COUNTRY N/A');
-      const damage=document.createElement('strong');
-      damage.textContent=(side?.damages ?? '—')+' DAMAGE';
-      const hits=document.createElement('small');
-      hits.textContent=(side?.hitCount ?? '—')+' HITS · '+(side?.wonRounds ?? '—')+' ROUNDS WON';
-      panel.append(sideTitle,damage,hits);
-      if(warSide){
-        const warStats=document.createElement('small');
-        warStats.textContent='WAR TOTAL · '+(warSide.damages ?? '—')+' DAMAGE · '+(warSide.wonBattles ?? '—')+' BATTLES WON';
-        panel.append(warStats);
-      }
-      sides.append(panel);
-    });
-    card.append(sides);
-    const combatButton=document.createElement('button');
-    combatButton.type='button';
-    combatButton.className='view-player-button war-open-combat';
-    combatButton.textContent='OPEN COMBAT DETAILS';
-    combatButton.addEventListener('click',()=>{
-      selectTab('combat');
-      const field=document.querySelector('#combat-battle-id');
-      if(field)field.value=battle.id || '';
-      if(battle.id)loadCombatDetails(battle.id);
-    });
-    card.append(combatButton);
-    list.append(card);
+    const attacker=battle.attacker||{},defender=battle.defender||{};
+    const wa=battle.war?.attacker,wd=battle.war?.defender;
+    const hasWarDamage=wa?.damages!==null&&wa?.damages!==undefined&&wd?.damages!==null&&wd?.damages!==undefined&&Number.isFinite(Number(wa.damages))&&Number.isFinite(Number(wd.damages));
+    const leftDamage=hasWarDamage?Number(wa.damages):Number(attacker.damages)||0;
+    const rightDamage=hasWarDamage?Number(wd.damages):Number(defender.damages)||0;
+    const total=leftDamage+rightDamage;
+    const leftShare=total>0?Math.max(0,Math.min(100,leftDamage/total*100)):50;
+    const rightShare=100-leftShare;
+    const card=document.createElement('article');card.className='war-front-card';
+    const top=document.createElement('div');top.className='war-front-top';
+    const type=document.createElement('span');type.className='war-front-type';type.textContent=(battle.type||'BATTLE').replaceAll('_',' ').toUpperCase();
+    const live=document.createElement('span');live.className='war-front-live';live.innerHTML='<i></i> LIVE';
+    top.append(type,live);
+    const matchup=document.createElement('div');matchup.className='war-matchup';
+    const vs=document.createElement('span');vs.className='war-vs';vs.textContent='VS';
+    matchup.append(makeWarCountry(attacker,leftDamage,'Attacker'),vs,makeWarCountry(defender,rightDamage,'Defender'));
+    const barWrap=document.createElement('div');barWrap.className='war-damage-wrap';
+    const bar=document.createElement('div');bar.className='war-damage-bar';
+    const left=document.createElement('span');left.className='war-damage-left';left.style.width=leftShare+'%';
+    const right=document.createElement('span');right.className='war-damage-right';right.style.width=rightShare+'%';
+    bar.append(left,right);barWrap.append(bar);
+    const legend=document.createElement('div');legend.className='war-damage-legend';
+    const lp=document.createElement('span');lp.textContent=Math.round(leftShare)+'%';
+    const rp=document.createElement('span');rp.textContent=Math.round(rightShare)+'%';
+    legend.append(lp,rp);
+    const foot=document.createElement('div');foot.className='war-front-foot';
+    const damageLabel=document.createElement('span');damageLabel.textContent=hasWarDamage?'WAR DAMAGE':'BATTLE DAMAGE';
+    const round=document.createElement('span');round.textContent=battle.currentRound?'ROUND '+battle.currentRound+(battle.roundsToWin?' / '+battle.roundsToWin:''):'ACTIVE';
+    foot.append(damageLabel,round);
+    const actions=document.createElement('button');actions.type='button';actions.className='war-front-open';actions.textContent='VIEW BATTLE DETAILS ↗';
+    actions.addEventListener('click',()=>{selectTab('combat');const field=document.querySelector('#combat-battle-id');if(field)field.value=battle.id||'';if(battle.id)loadCombatDetails(battle.id);});
+    card.append(top,matchup,barWrap,legend,foot,actions);list.append(card);
   });
   moduleContent.append(list);
 }

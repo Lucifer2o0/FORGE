@@ -6,11 +6,14 @@ Branch: `main`
 
 ## Verified repository state
 
-The root currently contains only:
+The root currently contains:
 - `index.html` — static page structure and six navigation tabs.
-- `styles.css` — responsive dark navy / neon blue styling.
-- `app.js` — tab switching and a placeholder player-search request.
-- `README.md` — project status and integration cautions.
+- `styles.css` — responsive dark navy / neon blue styling, including player result cards.
+- `app.js` — tab switching and player-search UI rendering.
+- `README.md` — project status and setup instructions.
+- `HANDOFF.md` — this handoff record.
+- `package.json` — Node 20+ project configuration and WarEra API SDK dependency.
+- `api/player-search.js` — Vercel-compatible serverless player lookup handler.
 
 The current UI sections are Combat, Eco, Player, Wallet, War, and Analyzer.
 
@@ -19,7 +22,7 @@ The current UI sections are Combat, Eco, Player, Wallet, War, and Analyzer.
 - A Vercel-compatible Node serverless route now exists at `api/player-search.js`. It uses `@wareraprojects/api@0.5.0`, calls `search.searchUsers({ searchText })`, then `user.getUserLite({ userId })` for up to five matches. The frontend renders returned player cards. This code is committed but not yet deployed or live-tested; the repository itself cannot prove the host/runtime is configured.
 - Equipment preview uses neutral placeholder glyphs, not verified WarEra artwork.
 - The six sections are still mostly presentation/empty states; only player lookup has an integration path, pending deployment and live verification.
-- The repository is presently a static frontend.
+- The repository now contains a static frontend plus a Vercel-compatible serverless endpoint. It still needs deployment and live testing before the lookup can be called operational.
 
 ## API research — preliminary, not yet integrated
 

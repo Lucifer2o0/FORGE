@@ -94,3 +94,37 @@
 .analyzer-side{margin-top:15px}
 .analyzer-side h4{font:9px 'DM Mono';letter-spacing:1px;color:#70caff;margin:0 0 10px}
 .analyzer-disclaimer{font:8px 'DM Mono';line-height:1.6;color:#7892b1;margin:15px 0 0}
+
+
+/* Responsive refinements and Analyzer detail */
+.content-card,.module-content{min-width:0}
+.combat-detail-header .view-player-button{margin-left:0}
+.analyzer-weapon-list{display:grid;gap:6px}
+.analyzer-weapon-row{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:9px 10px;border:1px solid #233b58;background:#0a1526;border-radius:6px;min-width:0}
+.analyzer-weapon-row strong{font:8px 'DM Mono';color:#a9dfff;overflow-wrap:anywhere}
+.analyzer-weapon-row span{font:7px 'DM Mono';line-height:1.5;color:#7892b1;text-align:right}
+@media(max-width:900px){
+  .main{min-width:0}
+  .search-panel{grid-template-columns:1fr;gap:18px}
+  .content-grid{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:620px){
+  .sidebar{overflow:hidden}
+  .side-nav{padding-bottom:2px;scrollbar-width:thin}
+  .nav-item{flex:0 0 auto;min-height:40px}
+  .main{min-width:0;padding:0 12px}
+  .topbar{gap:8px;font-size:8px}
+  .game-link{white-space:nowrap;padding:7px 8px;font-size:8px}
+  .page-heading{gap:10px}
+  .heading-tag{line-height:1.6}
+  .search-row{min-width:0}
+  .search-row input{width:100%;min-height:42px}
+  .search-row button{width:100%;min-height:42px}
+  .content-card{padding:13px}
+  .combat-detail-header{align-items:flex-start}
+  .combat-detail-header .profile-back-button{margin-left:0}
+  .combat-round-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .analyzer-weapon-row{flex-direction:column}
+  .analyzer-weapon-row span{text-align:left}
+  footer{font-size:7px}
+}

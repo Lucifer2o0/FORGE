@@ -1,0 +1,63 @@
+/* Sheikhdom visual identity — restrained charcoal and antique bronze */
+:root{
+  color-scheme:dark;
+  --bg:#080807;
+  --panel:#11100f;
+  --panel2:#171512;
+  --line:#383027;
+  --text:#eee9df;
+  --muted:#a59a88;
+  --blue:#c4a77b;
+  --cyan:#d8c19a;
+  --glow:#b38a4a24;
+}
+body{
+  background:
+    radial-gradient(ellipse at 50% -18%,#3a2b1a38 0,transparent 54%),
+    radial-gradient(ellipse at 100% 78%,#28201925 0,transparent 38%),
+    linear-gradient(145deg,#080807 0%,#0d0c0a 48%,#090908 100%);
+  color:var(--text);
+}
+body:before{
+  content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;opacity:.13;
+  background-image:repeating-linear-gradient(135deg,transparent 0 54px,#a88b6710 55px,#a88b6710 56px,transparent 57px 110px);
+}
+.topbar{border-color:#352d24}
+.logo{gap:12px;padding:0;color:#f0e8da;font-size:16px;letter-spacing:1.2px}
+.logo-mark{
+  width:44px;height:44px;object-fit:contain;display:block;
+  background:#050505;border:1px solid #8f7656;border-radius:50%;
+  box-shadow:0 0 0 3px #8f76561a,0 5px 18px #000a;
+}
+.logo small{color:#a58e6c;letter-spacing:1.5px}
+.top-nav{display:flex;align-items:center;gap:4px}
+.nav-item{color:#a99e8e;border-radius:7px;transition:background .22s ease,color .22s ease,border-color .22s ease,transform .22s ease}
+.nav-item:hover{background:#2a2118;color:#f2dfc2;border-color:#6f583b;transform:translateY(-2px)}
+.nav-item.active{background:linear-gradient(110deg,#3b2b1b,#211a13);border-color:#725a3b;color:#e7c99c;box-shadow:inset 0 -2px #b28a55,0 5px 18px #0005}
+.nav-icon{color:#c1a477}
+.game-link{color:#d7bb91;border-color:#695438;transition:all .2s ease}
+.game-link:hover{background:#2c2116;border-color:#b18b5c;color:#fff0d7;transform:translateY(-1px)}
+.page-heading h1 span{color:#c7a779}
+.eyebrow,.panel-kicker,.card-symbol{color:#c3a477}
+.pulse{background:#c9a775;box-shadow:0 0 9px #c9a775}
+.search-panel,.content-card{
+  background:linear-gradient(145deg,#171512f2,#100f0df5);
+  border-color:#40362a;box-shadow:0 16px 42px #0008, inset 0 1px #ffffff08;
+}
+.search-row input{background:#090908;border-color:#4a3b2a}
+.search-row input:focus{border-color:#b28a55;box-shadow:0 0 0 3px #b28a551c}
+.search-row button{background:linear-gradient(110deg,#d3b88c,#a47b48);color:#17110a;transition:filter .2s ease,transform .2s ease}
+.search-row button:hover{filter:brightness(1.12);transform:translateY(-1px)}
+.card-head{border-color:#3a3025}
+.empty-icon{border-color:#6a5338;background:#21190f;color:#d2b487}
+.asset-count{color:#b99a6d;border-color:#5b4832}
+footer{border-color:#352d24;color:#857968}
+#toast{border-color:#6a5338;background:#1b1711;color:#eddbbc}
+@media(max-width:900px){.topbar{gap:12px}.top-nav{flex-wrap:wrap;justify-content:center}}
+@media(max-width:620px){
+  .topbar{height:auto;min-height:60px;flex-wrap:wrap;padding:10px 0;row-gap:10px}
+  .logo-mark{width:40px;height:40px}
+  .top-nav{width:100%;justify-content:flex-start;overflow-x:auto;flex-wrap:nowrap;padding:2px 0 5px}
+  .nav-item{white-space:nowrap;padding:9px 11px}
+  .game-link{margin-left:auto}
+}

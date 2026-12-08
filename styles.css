@@ -305,3 +305,31 @@ footer{border-color:rgba(151,190,199,.2);color:#91a8ae}
 @media(prefers-reduced-motion:reduce){
   *,*:before,*:after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
+
+
+/* Quiet battlefield-dark background: restrained, image-free, low contrast */
+body{
+  background-color:#080e16;
+  background-image:
+    radial-gradient(ellipse at 50% -18%,rgba(62,91,111,.22),transparent 54%),
+    radial-gradient(ellipse at 100% 78%,rgba(25,55,72,.13),transparent 48%),
+    linear-gradient(155deg,#0b131d 0%,#0a111a 48%,#080e16 100%);
+  background-attachment:fixed;
+}
+body:before{
+  opacity:.16;
+  background-image:
+    repeating-linear-gradient(135deg,rgba(174,199,207,.025) 0 1px,transparent 1px 8px),
+    radial-gradient(ellipse at 50% 45%,transparent 35%,rgba(0,0,0,.38) 100%);
+}
+.search-panel,.content-card{
+  background:linear-gradient(145deg,rgba(19,31,43,.96),rgba(12,21,31,.97));
+  border-color:rgba(137,169,184,.18);
+  backdrop-filter:blur(8px);
+}
+.search-panel:hover,.content-card:hover{
+  border-color:rgba(132,190,207,.3);
+  box-shadow:0 20px 48px rgba(0,0,0,.3),0 0 18px rgba(89,151,176,.045);
+}
+.topbar{background:rgba(8,15,23,.91);border-bottom-color:rgba(143,174,187,.16)}
+@media(max-width:620px){body{background-attachment:scroll}}

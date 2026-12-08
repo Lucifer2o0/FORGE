@@ -9,7 +9,7 @@ An independent WarEra companion interface with a dark navy / neon blue visual id
 - Equipment asset slots prepared for verified official game artwork.
 
 ## Important integration notes
-Live player lookup is not implemented yet. Before connecting it, verify the current WarEra API procedures, schemas, authentication requirements, rate limits and terms of use. Do not ask users for their WarEra password. Keep any private API credentials server-side.
+The player lookup route is implemented but has not yet been deployed or live-tested. Before public release, verify the current WarEra API procedures, schemas, authentication requirements, rate limits and terms of use. Do not ask users for their WarEra password. Keep any private API credentials server-side.
 
 The equipment slots currently use neutral placeholders, not fabricated official game art. Replace them only with game assets whose source and permitted use have been verified.
 

@@ -365,3 +365,9 @@ body:before{
 .war-front-open:hover{color:#d4f2f0;transform:translateX(3px)}
 @media(max-width:760px){.war-front-list{grid-template-columns:1fr}}
 @media(max-width:420px){.war-front-card{padding:12px}.war-country-flag,.war-flag-fallback{width:32px;height:23px;flex-basis:32px}.war-country{gap:7px}.war-country strong{font-size:11px}}
+
+
+/* Mauritania flag brand mark */
+.logo{padding:0;gap:10px}
+.logo-mark{display:block;width:34px;height:34px;object-fit:cover;border-radius:7px;border:1px solid rgba(225,241,231,.32);box-shadow:0 0 16px rgba(24,143,91,.18)}
+.logo:hover .logo-mark{transform:translateY(-1px);box-shadow:0 0 20px rgba(24,170,111,.28)}

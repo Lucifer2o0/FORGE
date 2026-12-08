@@ -58,7 +58,7 @@ Design: responsive dark navy / neon blue toolkit, concise information, no fake g
 - Reuses the verified Combat response for a battle ID.
 - Calculates landed hits, misses, sample damage, average landed-hit damage, hit rate, critical hits, and critical rate per side.
 - Every metric is labelled as a sample of the latest returned records (up to 30 per side), not full-round or lifetime totals.
-- Includes median and highest landed hit plus a per-weapon breakdown of recorded/landed/missed hits, sample damage, and critical hits.
+- Includes median and highest landed hit plus a per-weapon breakdown of recorded/landed/missed hits, sample damage, and critical hits. Missing damage values are excluded from damage averages/median rather than treated as zero.
 - Frontend code is included in the deployed app; perform a browser-level interaction check when convenient.
 
 ### Official game artwork
@@ -92,7 +92,7 @@ Design: responsive dark navy / neon blue toolkit, concise information, no fake g
 ## Remaining work
 
 1. Complete visual browser testing on representative desktop and mobile viewports; CSS refinements are in place but no real-device screenshots were captured.
-2. Verify country names populate against live WarEra responses; fall back to country IDs if a country lookup fails.
+2. Confirm country name lookups against live WarEra responses after deployment; fall back to country IDs if a country lookup fails.
 3. Verify game-asset CDN display in a real browser and add further official assets only when their URL is confirmed.
 4. Consider further Analyzer metrics only when clearly labelled and supported by returned hit records.
 5. Keep Wallet out of scope.

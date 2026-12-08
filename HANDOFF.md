@@ -60,7 +60,7 @@ Design: responsive dark navy / neon blue toolkit, concise information, no fake g
 - Every metric is labelled as a sample of the latest returned records (up to 30 per side), not full-round or lifetime totals.
 - Includes median and highest landed hit plus a per-weapon breakdown of recorded/landed/missed hits, sample damage, and critical hits. Missing damage values are excluded from damage averages/median rather than treated as zero.
 - Production JS smoke test confirmed the median/highest/weapon breakdown/damage-record metric code is present.
-- Frontend code is included in the deployed app; perform a browser-level interaction check when convenient.
+- Browser-tested on the live production site in a narrow/mobile-sized Chromium window: submitted a known battle ID and confirmed Analyzer metrics render, including median hit, highest hit, and weapon breakdown.
 
 ### Official game artwork
 - WarEra `gameConfig.getGameConfig` returns 98 item records. For some equipment, `iconImg` contains filenames such as `helmet.webp`, not complete URLs.
@@ -74,13 +74,13 @@ Design: responsive dark navy / neon blue toolkit, concise information, no fake g
 - Vercel project: `forge`, team: `FORGE`, repository: `Lucifer2o0/FORGE`, production branch: `main`.
 - Vercel is connected to GitHub and deploys pushes from `main`.
 - Fixed the original invalid runtime override by removing `nodejs22.x` from `vercel.json`; Vercel now uses its default Node runtime.
-- Latest production deployment reached `READY` for commit `ade18644e452d0442eae91968ff63d6759e59376`; site: https://forge-blue-three.vercel.app
+- Latest production deployment reached `READY` for commit `bc3dc9ed3ad17fe8004ba694cd261fa0289db829`; site: https://forge-blue-three.vercel.app
 - Live-tested HTTP 200 responses: home page, `/api/player-search?q=Dog`, `/api/player-profile?id=690d6b03becd7485dbb33b05`, `/api/eco-prices`, `/api/war-overview`, and `/api/combat-details?id=6b185c3d3fd953e2e44cdcfd`.
 - Asset API returned 11 CDN images after server-side checks.
 - Latest production smoke tests returned HTTP 200 for home, player search, player profile, Eco (24 items), War (country names populated), Combat (country names populated), game assets (11 items), app.js, and styles.css.
-- GitHub Actions run `48149303791` passed dependency installation and JavaScript syntax checks for the country/Analyzer update.
+- GitHub Actions run `48149710167` passed dependency installation and JavaScript syntax checks for the latest `main` commit.
 - GitHub Actions run `48141161435` passed dependency installation and syntax checks before the later War/Combat/Analyzer work. Do not claim that old run validates later commits.
-- The latest Vercel deployment should be checked after any further commits; do not claim a build is READY until Vercel reports `READY`.
+- The latest production deployment `dpl_8zBxk77p6x9aVjAfh2tVw1fDgw5C` was verified `READY` for commit `bc3dc9ed3ad17fe8004ba694cd261fa0289db829`.
 
 ## Local development and secrets
 
@@ -92,12 +92,19 @@ Design: responsive dark navy / neon blue toolkit, concise information, no fake g
 - Never ask for game passwords.
 - Re-check WarEra API terms, documented-procedure restrictions, authentication requirements, and rate limits before adding endpoints.
 
+## Visual browser verification (2026-12-08)
+
+- Opened the live production site in Chromium at a desktop-sized window and a narrow/mobile-sized window.
+- Confirmed the five-section navigation remains usable at narrow width, the player lookup form stacks vertically, and the page content fits the narrow layout without an obvious horizontal overflow.
+- Navigated to Eco and confirmed the live price list renders with its refresh control and current price rows.
+- Navigated to Analyzer, submitted battle `6b185c3d3fd953e2e44cdcfd`, and confirmed the sample analysis metrics render in the browser, including Median Hit, Highest Hit, and Weapon Breakdown.
+- Visually confirmed official WarEra artwork (bread, helmet, chest, boots, gloves, pants, and weapon images) loads in the equipment preview.
+- This was a browser smoke test using Chromium in a Vercel desktop session, not testing on physical devices or every screen size. Continue broader device/browser coverage if needed.
+
 ## Remaining work
 
-1. Complete visual browser testing on representative desktop and mobile viewports; responsive CSS was refined, but no real-device/browser screenshots were captured.
-2. Verify the 11 official image assets render visually in a real browser; the API/CDN checks pass, but pixel-level browser rendering was not inspected.
-4. Consider further Analyzer metrics only when clearly labelled and supported by returned hit records.
-5. Keep Wallet out of scope.
+1. Consider further Analyzer metrics only when clearly labelled and supported by returned hit records.
+2. Keep Wallet out of scope.
 
 ## References
 

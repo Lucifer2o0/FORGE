@@ -14,13 +14,14 @@ The root currently contains:
 - `HANDOFF.md` — this handoff record.
 - `package.json` — Node 20+ project configuration and WarEra API SDK dependency.
 - `api/player-search.js` — Vercel-compatible serverless player lookup handler.
+- `api/game-assets.js` — Vercel-compatible handler for official `gameConfig.getGameConfig` item icon URLs.
 
 The current UI sections are Combat, Eco, Player, Wallet, War, and Analyzer.
 
 ## Current implementation limits
 
 - A Vercel-compatible Node serverless route now exists at `api/player-search.js`. It uses `@wareraprojects/api@0.5.0`, calls `search.searchUsers({ searchText })`, then `user.getUserLite({ userId })` for up to five matches. The frontend renders returned player cards. This code is committed but not yet deployed or live-tested; the repository itself cannot prove the host/runtime is configured.
-- Equipment preview uses neutral placeholder glyphs, not verified WarEra artwork.
+- Equipment preview now requests selected item `iconImg` values from the documented `gameConfig.getGameConfig` response and displays only safe HTTP(S)/root-relative image URLs. This is code committed but not yet deployed or live-tested. The current selected preview slots are helmet1, chest1, pants1, gloves1, boots1 and bread. Weapon art is still unresolved because the SDK schema exposes `IconComponent` metadata for weapon types rather than a direct `iconImg` field.
 - The six sections are still mostly presentation/empty states; only player lookup has an integration path, pending deployment and live verification.
 - The repository now contains a static frontend plus a Vercel-compatible serverless endpoint. It still needs deployment and live testing before the lookup can be called operational.
 
@@ -49,6 +50,13 @@ A current API index surfaced these potentially relevant procedure names (verify 
 - Equipment: `inventory.fetchCurrentEquipment`, `upgrade.getUpgradeByTypeAndEntity`
 
 Endpoint names above are discovery leads, not a guarantee of public access, exact parameters, response fields, or suitability. Confirm authentication, rate limits, CORS, terms, and schemas before coding. Never request a player's game password. Never put a private API key in browser code or a public `VITE_` variable.
+
+## Game asset implementation
+
+- Added `api/game-assets.js`, which calls the documented `gameConfig.getGameConfig` procedure and extracts `iconImg` for selected gear/item codes.
+- Updated the equipment preview in `index.html` to six real item slots and `app.js` to load icons from `/api/game-assets` safely.
+- The SDK schema confirms `iconImg` fields for helmet/chest/pants/gloves/boots. Weapon types currently expose `IconComponent` metadata instead, so weapon art is intentionally not guessed or fabricated.
+- Asset source: WarEra game configuration API; the client SDK response schema includes item icon URLs. See `https://wareraprojects.github.io/api-client-py/reference/resource-game_config/`.
 
 ## Player lookup implementation
 

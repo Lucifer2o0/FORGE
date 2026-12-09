@@ -499,7 +499,7 @@ const buildSkillMeta=[
   ['criticalDamages','Critical damage','war'],['armor','Armor','war'],['dodge','Dodge','war'],
   ['health','Health','both'],['hunger','Hunger','both'],['lootChance','Loot chance','eco'],
   ['energy','Energy','eco'],['entrepreneurship','Entrepreneurship','eco'],
-  ['production','Production','eco'],['companies','Companies','eco'],['management','Management','eco']
+  ['production','Production','eco'],['companies','Companies','eco']
 ];
 let buildProfile=null;
 function buildSkillPoints(level){return level*(level+1)/2;}
@@ -556,9 +556,9 @@ function renderBuildProfile(){
   head.append(identity,change);moduleContent.append(head);
   const available=buildSkillMeta.filter(([key])=>Number.isFinite(p.skills?.[key]?.level));
   const unknown=buildSkillMeta.filter(([key])=>!Number.isFinite(p.skills?.[key]?.level));
-  const currentBudget=available.reduce((sum,[key])=>sum+buildSkillPoints(p.skills[key].level),0);
+  const investedBudget=available.reduce((sum,[key])=>sum+buildSkillPoints(p.skills[key].level),0);\n  const currentBudget=Number.isFinite(p.leveling?.totalSkillPoints)?p.leveling.totalSkillPoints:investedBudget;
   const stats=document.createElement('div');stats.className='build-stat-strip';
-  [['SKILLS FOUND',available.length+'/'+buildSkillMeta.length],['CURRENT POINT BUDGET',currentBudget.toLocaleString()],['PROFILE LEVEL',p.level??'—']].forEach(([k,v])=>{const tile=document.createElement('div');tile.className='profile-stat';const val=document.createElement('strong');val.textContent=v;const lab=document.createElement('span');lab.textContent=k;tile.append(val,lab);stats.append(tile);});
+  [['SKILLS FOUND',available.length+'/'+buildSkillMeta.length],['TOTAL SKILL POINTS',currentBudget.toLocaleString()],['AVAILABLE POINTS',p.leveling?.availableSkillPoints??'—'],['PROFILE LEVEL',p.level??'—']].forEach(([k,v])=>{const tile=document.createElement('div');tile.className='profile-stat';const val=document.createElement('strong');val.textContent=v;const lab=document.createElement('span');lab.textContent=k;tile.append(val,lab);stats.append(tile);});
   moduleContent.append(stats);
   const picker=document.createElement('section');picker.className='build-mode-panel';
   const title=document.createElement('h3');title.textContent='CHOOSE YOUR BUILD DIRECTION';
@@ -618,7 +618,7 @@ function renderBuildRecommendation(mode){
   section.append(desc);
   const table=document.createElement('div');table.className='build-skill-table';
   const header=document.createElement('div');header.className='build-skill-row build-skill-header';
-  ['SKILL','CURRENT','BUILD','TOTAL VALUE'].forEach(t=>{const cell=document.createElement('span');cell.textContent=t;header.append(cell);});table.append(header);
+  ['SKILL','CURRENT','BUILD','AT LIMIT','TOTAL VALUE'].forEach(t=>{const cell=document.createElement('span');cell.textContent=t;header.append(cell);});table.append(header);
   rows.forEach(([key,label,group])=>{
     const row=document.createElement('div');row.className='build-skill-row';
     const skill=document.createElement('strong');skill.textContent=label;
@@ -629,7 +629,7 @@ function renderBuildRecommendation(mode){
   });
   section.append(table);
   const foot=document.createElement('p');foot.className='build-note';
-  foot.textContent='Planning estimate, not an in-game auto-respec. It redistributes the skill points implied by your current skill levels; confirm changes in WarEra. Total value is your current API value, not a prediction. Country bonuses, equipment, buffs and strategic bonuses can affect actual combat/economy results.';
+  foot.textContent='Planning estimate, not an in-game auto-respec. It redistributes your account's total skill-point budget across the listed skills; it assumes a skill reset is available. Confirm the final allocation in WarEra. Total value is your current API value, not a prediction. Country bonuses, equipment, buffs and strategic bonuses can affect actual combat/economy results.';
   section.append(foot);moduleContent.append(section);
 }
 

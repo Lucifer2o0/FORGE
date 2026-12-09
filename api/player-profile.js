@@ -23,16 +23,15 @@ export default async function handler(req, res) {
   }
 
   try {
-    const [user, skillSheet, equipment, config] = await Promise.all([
+    const [user, equipment, config] = await Promise.all([
       api.user.getUserById({ userId }),
-      api.user.getUserSkills({ userId }),
       api.inventory.fetchCurrentEquipment({ userId }),
       api.gameConfig.getGameConfig()
     ]);
 
     if (!user) return res.status(404).json({ error: "Player profile not found." });
 
-    const rawSkills = skillSheet?.skills ?? user.skills ?? {};
+    const rawSkills = user.skills ?? {};
     const skills = Object.fromEntries(SKILLS.map(key => {
       const skill = rawSkills[key] ?? {};
       return [key, {
@@ -67,7 +66,13 @@ export default async function handler(req, res) {
       profile: {
         id: user._id, username: user.username, avatarUrl: user.avatarUrl ?? null,
         country: user.country ?? null, region: user.region ?? null, mu: user.mu ?? null,
-        isActive: user.isActive ?? null, level: user.leveling?.level ?? skillSheet?.leveling?.level ?? null,
+        isActive: user.isActive ?? null, level: user.leveling?.level ?? null,
+        leveling: {
+          availableSkillPoints: user.leveling?.availableSkillPoints ?? null,
+          spentSkillPoints: user.leveling?.spentSkillPoints ?? null,
+          totalSkillPoints: user.leveling?.totalSkillPoints ?? null,
+          prestige: user.leveling?.prestige ?? 0
+        },
         militaryRank: user.militaryRank ?? null, skills, equipment: equipped
       }
     });

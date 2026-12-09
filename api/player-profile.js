@@ -32,14 +32,15 @@ export default async function handler(req, res) {
     if (!user) return res.status(404).json({ error: "Player profile not found." });
 
     const rawSkills = user.skills ?? {};
-    const numberOrNull = value => typeof value === "number" && Number.isFinite(value) ? value : null;\n    const skills = Object.fromEntries(SKILLS.map(key => {
+    const numberOrNull = value => typeof value === "number" && Number.isFinite(value) ? value : null;
+    const skills = Object.fromEntries(SKILLS.map(key => {
       const skill = rawSkills[key] ?? {};
       return [key, {
-        level: Number.isFinite(Number(skill.level)) ? Number(skill.level) : null,
-        total: Number.isFinite(Number(skill.total)) ? Number(skill.total) : null,
-        value: Number.isFinite(Number(skill.value)) ? Number(skill.value) : null,
-        currentBarValue: Number.isFinite(Number(skill.currentBarValue)) ? Number(skill.currentBarValue) : null,
-        hourlyBarRegen: Number.isFinite(Number(skill.hourlyBarRegen)) ? Number(skill.hourlyBarRegen) : null
+        level: numberOrNull(skill.level),
+        total: numberOrNull(skill.total),
+        value: numberOrNull(skill.value),
+        currentBarValue: numberOrNull(skill.currentBarValue),
+        hourlyBarRegen: numberOrNull(skill.hourlyBarRegen)
       }];
     }));
 

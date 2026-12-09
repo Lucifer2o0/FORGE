@@ -13,7 +13,7 @@ Branch: `main`
 
 ## Product scope
 
-The five sections are **Combat, Eco, Player, War, Analyzer**. Wallet was explicitly removed at the user's request and must not be reintroduced unless requested.
+The six sections are **Combat, Market, Build, Player, War, Analyzer**. The `eco` API route remains the data source for Market. Wallet was explicitly removed at the user's request and must not be reintroduced unless requested.
 
 Design: responsive dark navy / neon blue toolkit, concise information, no fake game imagery.
 

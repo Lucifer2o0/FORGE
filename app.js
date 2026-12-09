@@ -556,7 +556,8 @@ function renderBuildProfile(){
   head.append(identity,change);moduleContent.append(head);
   const available=buildSkillMeta.filter(([key])=>Number.isFinite(p.skills?.[key]?.level));
   const unknown=buildSkillMeta.filter(([key])=>!Number.isFinite(p.skills?.[key]?.level));
-  const investedBudget=available.reduce((sum,[key])=>sum+buildSkillPoints(p.skills[key].level),0);\n  const currentBudget=Number.isFinite(p.leveling?.totalSkillPoints)?p.leveling.totalSkillPoints:investedBudget;
+  const investedBudget=available.reduce((sum,[key])=>sum+buildSkillPoints(p.skills[key].level),0);
+  const currentBudget=Number.isFinite(p.leveling?.totalSkillPoints)?p.leveling.totalSkillPoints:investedBudget;
   const stats=document.createElement('div');stats.className='build-stat-strip';
   [['SKILLS FOUND',available.length+'/'+buildSkillMeta.length],['TOTAL SKILL POINTS',currentBudget.toLocaleString()],['AVAILABLE POINTS',p.leveling?.availableSkillPoints??'—'],['PROFILE LEVEL',p.level??'—']].forEach(([k,v])=>{const tile=document.createElement('div');tile.className='profile-stat';const val=document.createElement('strong');val.textContent=v;const lab=document.createElement('span');lab.textContent=k;tile.append(val,lab);stats.append(tile);});
   moduleContent.append(stats);
@@ -624,8 +625,9 @@ function renderBuildRecommendation(mode){
     const skill=document.createElement('strong');skill.textContent=label;
     const cur=document.createElement('span');cur.textContent=p.skills[key].level;
     const build=document.createElement('b');build.textContent=target[key]??'—';
+    const cap=document.createElement('span');cap.textContent='10';
     const total=document.createElement('span');total.textContent=p.skills[key].total??'—';
-    row.append(skill,cur,build,total);table.append(row);
+    row.append(skill,cur,build,cap,total);table.append(row);
   });
   section.append(table);
   const foot=document.createElement('p');foot.className='build-note';

@@ -631,7 +631,7 @@ function renderBuildRecommendation(mode){
   });
   section.append(table);
   const foot=document.createElement('p');foot.className='build-note';
-  foot.textContent='Planning estimate, not an in-game auto-respec. It redistributes your account's total skill-point budget across the listed skills; it assumes a skill reset is available. Confirm the final allocation in WarEra. Total value is your current API value, not a prediction. Country bonuses, equipment, buffs and strategic bonuses can affect actual combat/economy results.';
+  foot.textContent='Planning estimate, not an in-game auto-respec. It redistributes your total skill-point budget across the listed skills; it assumes a skill reset is available. Confirm the final allocation in WarEra. Total value is your current API value, not a prediction. Country bonuses, equipment, buffs and strategic bonuses can affect actual combat/economy results.';
   section.append(foot);moduleContent.append(section);
 }
 

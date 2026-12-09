@@ -1,8 +1,8 @@
-const modules={combat:{title:'Combat',sub:'Explorer',desc:'Inspect battle stats, live round progress and recent hit records.',kicker:'COMBAT WORKSPACE',module:'Battle explorer',symbol:'⚔',empty:'Choose a player to begin',detail:'Player data and combat tools will appear here.'},eco:{title:'Eco',sub:'Overview',desc:'Check current market prices for tradable items.',kicker:'ECONOMY WORKSPACE',module:'Economic overview',symbol:'◈',empty:'Economic tools are being prepared',detail:'Live market prices from the WarEra API.'},player:{title:'Player',sub:'Profile',desc:'Find a public player profile and inspect available stats.',kicker:'PLAYER WORKSPACE',module:'Player profile',symbol:'◎',empty:'Search for a player to load their profile',detail:'Public profile data will appear here.'},war:{title:'War',sub:'Analysis',desc:'Review war-related information and battle context.',kicker:'WAR WORKSPACE',module:'War overview',symbol:'✳',empty:'War analysis is being prepared',detail:'War and battle data will appear here.'},analyzer:{title:'Analyzer',sub:'Tools',desc:'Bring player and game information together for analysis.',kicker:'ANALYSIS WORKSPACE',module:'Analysis overview',symbol:'⌁',empty:'Choose a player to analyze',detail:'Analysis tools will appear here.'}};
+const modules={combat:{title:'Combat',sub:'Explorer',desc:'Inspect battle stats, live round progress and recent hit records.',kicker:'COMBAT WORKSPACE',module:'Battle explorer',symbol:'⚔',empty:'Choose a player to begin',detail:'Player data and combat tools will appear here.'},market:{title:'Market',sub:'Overview',desc:'Check current market prices for tradable items.',kicker:'MARKET WORKSPACE',module:'Market overview',symbol:'◈',empty:'Market prices are loading',detail:'Live market prices from the WarEra API.'},build:{title:'Build',sub:'Planner',desc:'Create a War or Eco skill build from a real WarEra player profile.',kicker:'BUILD WORKSPACE',module:'Player build planner',symbol:'⌘',empty:'Look up your WarEra username to start',detail:'Choose War or Eco and analyze your skill allocation.'},player:{title:'Player',sub:'Profile',desc:'Find a public player profile and inspect available stats.',kicker:'PLAYER WORKSPACE',module:'Player profile',symbol:'◎',empty:'Search for a player to load their profile',detail:'Public profile data will appear here.'},war:{title:'War',sub:'Analysis',desc:'Review war-related information and battle context.',kicker:'WAR WORKSPACE',module:'War overview',symbol:'✳',empty:'War analysis is being prepared',detail:'War and battle data will appear here.'},analyzer:{title:'Analyzer',sub:'Tools',desc:'Bring player and game information together for analysis.',kicker:'ANALYSIS WORKSPACE',module:'Analysis overview',symbol:'⌁',empty:'Choose a player to analyze',detail:'Analysis tools will appear here.'}};
 const navItems=[...document.querySelectorAll('.nav-item')];
 let warRefreshTimer=null;
 function selectTab(key){
-if(warRefreshTimer){clearInterval(warRefreshTimer);warRefreshTimer=null;}const m=modules[key];if(!m)return;navItems.forEach(b=>b.classList.toggle('active',b.dataset.tab===key));document.querySelector('#section-name').textContent=m.title.toUpperCase();document.querySelector('#page-title').innerHTML=m.title+' <span>'+m.sub+'</span>';document.querySelector('#page-desc').textContent=m.desc;document.querySelector('#module-kicker').textContent=m.kicker;document.querySelector('#module-title').textContent=m.module;document.querySelector('#module-symbol').textContent=m.symbol;document.querySelector('#module-content').innerHTML='<div class="empty-state"><div class="empty-icon">'+m.symbol+'</div><strong>'+m.empty+'</strong><span>'+m.detail+'</span></div>';if(key==='eco')loadEcoPrices();if(key==='war'){loadWarOverview();warRefreshTimer=setInterval(()=>{if(document.querySelector('[data-tab="war"]')?.classList.contains('active'))loadWarOverview();},30000);}if(key==='combat')renderCombatSearchForm();if(key==='analyzer')renderAnalyzerForm();}
+if(warRefreshTimer){clearInterval(warRefreshTimer);warRefreshTimer=null;}const m=modules[key];if(!m)return;navItems.forEach(b=>b.classList.toggle('active',b.dataset.tab===key));document.querySelector('#section-name').textContent=m.title.toUpperCase();document.querySelector('#page-title').innerHTML=m.title+' <span>'+m.sub+'</span>';document.querySelector('#page-desc').textContent=m.desc;document.querySelector('#module-kicker').textContent=m.kicker;document.querySelector('#module-title').textContent=m.module;document.querySelector('#module-symbol').textContent=m.symbol;document.querySelector('#module-content').innerHTML='<div class="empty-state"><div class="empty-icon">'+m.symbol+'</div><strong>'+m.empty+'</strong><span>'+m.detail+'</span></div>';if(key==='market')loadEcoPrices();if(key==='build')renderBuildStart();if(key==='war'){loadWarOverview();warRefreshTimer=setInterval(()=>{if(document.querySelector('[data-tab="war"]')?.classList.contains('active'))loadWarOverview();},30000);}if(key==='combat')renderCombatSearchForm();if(key==='analyzer')renderAnalyzerForm();}
 navItems.forEach(b=>b.addEventListener('click',()=>selectTab(b.dataset.tab)));
 
 
@@ -493,6 +493,146 @@ function renderEcoPrices(items,fetchedAt){
   moduleContent.append(toolbar,list);
 }
 
+
+const buildSkillMeta=[
+  ['attack','Attack','war'],['precision','Precision','war'],['criticalChance','Critical chance','war'],
+  ['criticalDamages','Critical damage','war'],['armor','Armor','war'],['dodge','Dodge','war'],
+  ['health','Health','both'],['hunger','Hunger','both'],['lootChance','Loot chance','eco'],
+  ['energy','Energy','eco'],['entrepreneurship','Entrepreneurship','eco'],
+  ['production','Production','eco'],['companies','Companies','eco'],['management','Management','eco']
+];
+let buildProfile=null;
+function buildSkillPoints(level){return level*(level+1)/2;}
+function renderBuildStart(){
+  buildProfile=null;
+  moduleContent.replaceChildren();
+  const intro=document.createElement('p');intro.className='combat-intro';
+  intro.textContent='Enter your exact WarEra username. We will load your public skill levels and values before recommending a War or Eco allocation.';
+  const form=document.createElement('form');form.className='build-lookup-form';
+  const label=document.createElement('label');label.textContent='WARERA USERNAME';
+  const row=document.createElement('div');row.className='search-row';
+  const input=document.createElement('input');input.id='build-username';input.placeholder='Enter your in-game username';input.autocomplete='off';input.required=true;input.minLength=2;
+  const button=document.createElement('button');button.type='submit';button.textContent='FIND PLAYER ↗';
+  row.append(input,button);form.append(label,row);
+  const results=document.createElement('div');results.id='build-player-results';
+  form.addEventListener('submit',async e=>{
+    e.preventDefault();const query=input.value.trim();if(query.length<2)return;
+    button.disabled=true;button.textContent='SEARCHING…';results.replaceChildren();
+    try{
+      const response=await fetch('/api/player-search?q='+encodeURIComponent(query),{headers:{Accept:'application/json'}});
+      const data=await response.json();if(!response.ok)throw new Error(data.error||'Player search failed.');
+      const matches=Array.isArray(data.results)?data.results:[];
+      if(!matches.length){results.textContent='No matching player found. Check the username and try again.';return;}
+      const exact=matches.find(p=>(p.username||'').toLowerCase()===query.toLowerCase());
+      if(exact){await loadBuildProfile(exact.id);return;}
+      matches.forEach(player=>{
+        const pick=document.createElement('button');pick.type='button';pick.className='build-player-pick';
+        const name=document.createElement('strong');name.textContent=player.username||'Player';
+        const meta=document.createElement('span');meta.textContent='LEVEL '+(player.level??'—')+' · RANK '+(player.militaryRank??'—');
+        pick.append(name,meta);pick.addEventListener('click',()=>loadBuildProfile(player.id));results.append(pick);
+      });
+      const hint=document.createElement('p');hint.className='build-note';hint.textContent='Choose the matching account from the results.';results.prepend(hint);
+    }catch(error){showToast(error.message||'Player search failed.');}
+    finally{button.disabled=false;button.textContent='FIND PLAYER ↗';}
+  });
+  moduleContent.append(intro,form,results);
+}
+async function loadBuildProfile(id){
+  moduleContent.innerHTML='<div class="empty-state"><strong>Loading player skills…</strong><span>Fetching the current WarEra skill sheet.</span></div>';
+  try{
+    const response=await fetch('/api/player-profile?id='+encodeURIComponent(id),{headers:{Accept:'application/json'}});
+    const data=await response.json();if(!response.ok)throw new Error(data.error||'Could not load player skills.');
+    buildProfile=data.profile;renderBuildProfile();
+  }catch(error){showToast(error.message||'Could not load player.');renderBuildStart();}
+}
+function renderBuildProfile(){
+  const p=buildProfile;moduleContent.replaceChildren();
+  const head=document.createElement('div');head.className='build-profile-head';
+  const identity=document.createElement('div');identity.className='build-profile-identity';
+  if(p.avatarUrl&&/^https:\/\//i.test(p.avatarUrl)){const img=document.createElement('img');img.src=p.avatarUrl;img.alt='';img.className='player-avatar';identity.append(img);}
+  const who=document.createElement('div');const name=document.createElement('strong');name.textContent=p.username||'Player';
+  const meta=document.createElement('span');meta.textContent='LEVEL '+(p.level??'—')+' · MILITARY RANK '+(p.militaryRank??'—');who.append(name,meta);identity.append(who);
+  const change=document.createElement('button');change.type='button';change.className='profile-back-button';change.textContent='CHANGE PLAYER';change.addEventListener('click',renderBuildStart);
+  head.append(identity,change);moduleContent.append(head);
+  const available=buildSkillMeta.filter(([key])=>Number.isFinite(p.skills?.[key]?.level));
+  const unknown=buildSkillMeta.filter(([key])=>!Number.isFinite(p.skills?.[key]?.level));
+  const currentBudget=available.reduce((sum,[key])=>sum+buildSkillPoints(p.skills[key].level),0);
+  const stats=document.createElement('div');stats.className='build-stat-strip';
+  [['SKILLS FOUND',available.length+'/'+buildSkillMeta.length],['CURRENT POINT BUDGET',currentBudget.toLocaleString()],['PROFILE LEVEL',p.level??'—']].forEach(([k,v])=>{const tile=document.createElement('div');tile.className='profile-stat';const val=document.createElement('strong');val.textContent=v;const lab=document.createElement('span');lab.textContent=k;tile.append(val,lab);stats.append(tile);});
+  moduleContent.append(stats);
+  const picker=document.createElement('section');picker.className='build-mode-panel';
+  const title=document.createElement('h3');title.textContent='CHOOSE YOUR BUILD DIRECTION';
+  const modes=document.createElement('div');modes.className='build-mode-options';
+  [['war','WAR','Damage-focused combat with balanced survivability.'],['eco','ECO','Production, energy and economic returns first.']].forEach(([value,labelText,desc])=>{
+    const label=document.createElement('label');label.className='build-mode-option';
+    const radio=document.createElement('input');radio.type='radio';radio.name='build-mode';radio.value=value;radio.checked=value==='war';
+    const strong=document.createElement('strong');strong.textContent=labelText;
+    const span=document.createElement('span');span.textContent=desc;
+    label.append(radio,strong,span);modes.append(label);
+  });
+  const analyze=document.createElement('button');analyze.type='button';analyze.className='build-analyze-button';analyze.textContent='ANALYZE BUILD ↗';
+  analyze.disabled=available.length<8;
+  analyze.addEventListener('click',()=>{const mode=moduleContent.querySelector('input[name="build-mode"]:checked')?.value||'war';renderBuildRecommendation(mode);});
+  picker.append(title,modes,analyze);moduleContent.append(picker);
+  const current=document.createElement('h3');current.className='profile-section-title';current.textContent='CURRENT SKILLS & ATTRIBUTES';moduleContent.append(current);
+  const grid=document.createElement('div');grid.className='build-current-grid';
+  buildSkillMeta.forEach(([key,label])=>{
+    const skill=p.skills?.[key]||{};const tile=document.createElement('div');tile.className='build-current-skill';
+    const n=document.createElement('strong');n.textContent=label;
+    const level=document.createElement('b');level.textContent=skill.level??'N/A';
+    const value=document.createElement('span');value.textContent=skill.total!==null&&skill.total!==undefined?'TOTAL '+Number(skill.total).toLocaleString():'TOTAL —';
+    tile.append(n,level,value);grid.append(tile);
+  });
+  moduleContent.append(grid);
+  if(unknown.length){const note=document.createElement('p');note.className='build-note';note.textContent='Some skill levels are not returned by WarEra for this profile. The planner will only use skills with verified levels.';moduleContent.append(note);}
+}
+function renderBuildRecommendation(mode){
+  const p=buildProfile;const rows=buildSkillMeta.filter(([key])=>Number.isFinite(p.skills?.[key]?.level));
+  const budget=rows.reduce((sum,[key])=>sum+buildSkillPoints(p.skills[key].level),0);
+  const weights=mode==='war'
+    ?{attack:10,precision:9,criticalChance:8,criticalDamages:8,armor:6,dodge:6,health:7,hunger:3,lootChance:2,energy:1,entrepreneurship:0,production:0,companies:0,management:0}
+    :{attack:0,precision:0,criticalChance:0,criticalDamages:0,armor:0,dodge:0,health:2,hunger:3,lootChance:3,energy:10,entrepreneurship:8,production:10,companies:8,management:7};
+  const cap=10;const dp=Array(budget+1).fill(null);dp[0]={score:0,levels:{}};
+  rows.forEach(([key])=>{
+    const next=Array(budget+1).fill(null);const current=dp;
+    for(let spent=0;spent<=budget;spent++)if(current[spent]){
+      for(let level=0;level<=cap;level++){
+        const cost=buildSkillPoints(level);if(spent+cost>budget)break;
+        const weight=weights[key]||0;
+        const score=level===0?0:weight*(level-(level*(level-1)*0.035));
+        const total=current[spent].score+score;
+        if(!next[spent+cost]||total>next[spent+cost].score)next[spent+cost]={score:total,levels:{...current[spent].levels,[key]:level}};
+      }
+    }
+    for(let i=0;i<=budget;i++)dp[i]=next[i];
+  });
+  const plan=dp[budget]||dp.filter(Boolean).at(-1);
+  const target=plan?.levels||{};
+  moduleContent.querySelector('.build-recommendation')?.remove();
+  const section=document.createElement('section');section.className='build-recommendation';
+  const heading=document.createElement('div');heading.className='build-result-heading';
+  const title=document.createElement('h3');title.textContent=(mode==='war'?'WAR':'ECO')+' BUILD RECOMMENDATION';
+  const tag=document.createElement('span');tag.textContent='SAME CURRENT SKILL-POINT BUDGET';heading.append(title,tag);section.append(heading);
+  const desc=document.createElement('p');desc.className='build-note';
+  desc.textContent=mode==='war'?'A balanced combat-oriented redistribution prioritizing attack, precision, critical damage and survivability.':'An economy-oriented redistribution prioritizing energy, production, entrepreneurship, companies and management.';
+  section.append(desc);
+  const table=document.createElement('div');table.className='build-skill-table';
+  const header=document.createElement('div');header.className='build-skill-row build-skill-header';
+  ['SKILL','CURRENT','BUILD','TOTAL VALUE'].forEach(t=>{const cell=document.createElement('span');cell.textContent=t;header.append(cell);});table.append(header);
+  rows.forEach(([key,label,group])=>{
+    const row=document.createElement('div');row.className='build-skill-row';
+    const skill=document.createElement('strong');skill.textContent=label;
+    const cur=document.createElement('span');cur.textContent=p.skills[key].level;
+    const build=document.createElement('b');build.textContent=target[key]??'—';
+    const total=document.createElement('span');total.textContent=p.skills[key].total??'—';
+    row.append(skill,cur,build,total);table.append(row);
+  });
+  section.append(table);
+  const foot=document.createElement('p');foot.className='build-note';
+  foot.textContent='Planning estimate, not an in-game auto-respec. It redistributes the skill points implied by your current skill levels; confirm changes in WarEra. Total value is your current API value, not a prediction. Country bonuses, equipment, buffs and strategic bonuses can affect actual combat/economy results.';
+  section.append(foot);moduleContent.append(section);
+}
+
 const form=document.querySelector('#player-search');
 const toast=document.querySelector('#toast');
 const moduleContent=document.querySelector('#module-content');
@@ -545,7 +685,7 @@ function renderPlayers(results){
     name.textContent=player.username || 'Unknown player';
     const id=document.createElement('span');
     id.textContent='ID · '+player.id;
-    nameWrap.append(name,id);
+    nameWrap.append(name);
     identity.append(nameWrap);
 
     const stats=document.createElement('div');

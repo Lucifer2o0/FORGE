@@ -172,3 +172,13 @@ Design: responsive dark navy / neon blue toolkit, concise information, no fake g
 - All 21 damage bars rendered; no battle/war IDs appeared in visible card text; no horizontal overflow at either width; no uncaught page errors.
 - First displayed matchup rendered Belgium vs France with compact WAR DAMAGE values and a 52% / 48% bar.
 - Browser checks confirm layout and flag rendering. The 30-second auto-refresh is implemented; its full 30-second refresh cycle was not waited out during this smoke test.
+
+
+### Market and Build (2026-12-10)
+- Navigation label **Eco** is now **Market**; the underlying `/api/eco-prices` endpoint remains unchanged.
+- New **Build** section looks up a WarEra username via `/api/player-search`, loads public profile skills, then offers **War** or **Eco** allocation planning.
+- `/api/player-profile` now exposes all supported skill levels/total values plus leveling point fields from `user.getUserById`; it does not require an extra undocumented request.
+- Planner allocates the account's documented total skill-point budget across the listed skills using a transparent weighted heuristic, and displays current level, suggested level, level cap, and current API total value.
+- War weights attack/precision/critical stats and survivability; Eco weights energy, production, entrepreneurship, companies, hunger, and loot chance.
+- This is a planning estimate, not an in-game respec, and it does not predict final damage or profit. Current API total values are shown as current values only. Users must confirm allocation and reset availability in WarEra.
+- API reference confirms full user profile carries `skills` and `leveling`, with skill levels/total values and `totalSkillPoints`: https://github.com/WarEraProjects/TRPC/blob/main/src/api/Responses.d.ts

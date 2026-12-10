@@ -67,6 +67,12 @@ export default async function handler(req, res) {
       }
     });
     const live = liveResult.status === "fulfilled" ? liveResult.value : null;
+    const historyIds = Array.isArray(battle.roundsHistory) ? battle.roundsHistory.filter(id => typeof id === "string").slice(-3) : [];
+    const historyResults = await Promise.allSettled(historyIds.map(roundId => api.round.getById({ roundId })));
+    const roundHistory = historyResults.filter(result => result.status === "fulfilled" && result.value).map(result => {
+      const winner = result.value.wonBy ?? null;
+      return { number: numberOrNull(result.value.number), winner: winner === battle.attacker?.country ? "attacker" : winner === battle.defender?.country ? "defender" : null };
+    });
     const roundId = live?.round?.roundId ?? (typeof battle.currentRound === "string" ? battle.currentRound : null);
     let lastHits = null;
     let roundDetails = null;
@@ -106,6 +112,7 @@ export default async function handler(req, res) {
           wonRounds: numberOrNull(battle.defender?.wonRoundsCount)
         }
       },
+      roundHistory,
       round: live?.round ? {
         id: live.round.roundId ?? roundId,
         number: numberOrNull(roundDetails?.number),

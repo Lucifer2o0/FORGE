@@ -17,6 +17,7 @@ if(key==='market')loadEcoPrices();
 if(key==='build')renderBuildStart();
 if(key==='war'){loadWarOverview();warRefreshTimer=setInterval(()=>{if(window.location.pathname==='/war')loadWarOverview();},30000);}
 if(key==='combat')renderCombatSearchForm();
+if(key==='player')renderPlayerPage();
 if(key==='analyzer')renderAnalyzerForm();
 }
 navItems.forEach(link=>link.addEventListener('click',event=>{event.preventDefault();selectTab(link.dataset.tab);}));
@@ -24,6 +25,34 @@ window.addEventListener('popstate',()=>{const key=window.location.pathname.repla
 
 
 
+
+
+function renderPlayerPage(){
+  moduleContent.replaceChildren();
+  const intro=document.createElement('p');intro.className='combat-intro';
+  intro.textContent='Search a public WarEra username to view the player profile and available stats.';
+  const form=document.createElement('form');form.className='combat-search-form';
+  const label=document.createElement('label');label.textContent='WARERA USERNAME';
+  const row=document.createElement('div');row.className='search-row';
+  const input=document.createElement('input');input.placeholder='Enter player username';input.autocomplete='off';input.required=true;input.minLength=2;
+  const button=document.createElement('button');button.type='submit';button.textContent='SEARCH PLAYER ↗';
+  row.append(input,button);form.append(label,row);
+  form.addEventListener('submit',async event=>{
+    event.preventDefault();const query=input.value.trim();if(query.length<2)return;
+    button.disabled=true;button.textContent='SEARCHING…';
+    try{
+      const response=await fetch('/api/player-search?q='+encodeURIComponent(query),{headers:{Accept:'application/json'}});
+      const data=await response.json();if(!response.ok)throw new Error(data.error||'Player search failed.');
+      const matches=Array.isArray(data.results)?data.results:[];
+      const exact=matches.find(player=>(player.username||'').toLowerCase()===query.toLowerCase());
+      if(exact){await loadPlayerProfile(exact.id);return;}
+      if(!matches.length){showToast('No matching player found.');return;}
+      renderPlayers(matches);
+    }catch(error){showToast(error.message||'Player search failed.');}
+    finally{button.disabled=false;button.textContent='SEARCH PLAYER ↗';}
+  });
+  moduleContent.append(intro,form);
+}
 
 function renderAnalyzerForm(){
   moduleContent.replaceChildren();

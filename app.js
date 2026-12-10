@@ -239,21 +239,34 @@ function renderCombatDetails(data){
   ids.append(battleId,warId);
   moduleContent.append(ids);
 
-  const sides=document.createElement('div');
-  sides.className='war-sides';
-  [['ATTACKER',battle.attacker],['DEFENDER',battle.defender]].forEach(([label,side])=>{
-    const panel=document.createElement('div');
-    panel.className='war-side';
-    const name=document.createElement('span');
-    name.textContent=label+' · '+(side?.countryName || side?.countryId || 'COUNTRY N/A');
-    const damage=document.createElement('strong');
-    damage.textContent=(side?.damages ?? '—')+' TOTAL DAMAGE';
-    const hits=document.createElement('small');
-    hits.textContent=(side?.hitCount ?? '—')+' HITS · '+(side?.wonRounds ?? '—')+' ROUNDS WON';
-    panel.append(name,damage,hits);
-    sides.append(panel);
-  });
-  moduleContent.append(sides);
+  const currentAttackerDamage=Number(data.round?.attackerDamages);
+  const currentDefenderDamage=Number(data.round?.defenderDamages);
+  const hasCurrentRound=Number.isFinite(currentAttackerDamage)&&Number.isFinite(currentDefenderDamage);
+  const currentTotal=hasCurrentRound?currentAttackerDamage+currentDefenderDamage:0;
+  const leftShare=currentTotal>0?currentAttackerDamage/currentTotal*100:50;
+  const history=Array.isArray(data.roundHistory)?data.roundHistory:[];
+  const leftWins=history.filter(round=>round.winner==='attacker').length;
+  const rightWins=history.filter(round=>round.winner==='defender').length;
+  const comparison=document.createElement('section');comparison.className='war-front-card war-detail-comparison';
+  const matchup=document.createElement('div');matchup.className='war-matchup';
+  const vs=document.createElement('span');vs.className='war-vs';vs.textContent='VS';
+  matchup.append(makeWarCountry(battle.attacker,currentAttackerDamage,'Current round',leftWins+'–'+rightWins),vs,makeWarCountry(battle.defender,currentDefenderDamage,'Current round',rightWins+'–'+leftWins));
+  const barWrap=document.createElement('div');barWrap.className='war-damage-wrap';
+  const bar=document.createElement('div');bar.className='war-damage-bar';
+  const left=document.createElement('span');left.className='war-damage-left';left.style.width=leftShare+'%';
+  const right=document.createElement('span');right.className='war-damage-right';right.style.width=(100-leftShare)+'%';
+  if(!hasCurrentRound){left.style.opacity='.25';right.style.opacity='.25';}
+  bar.append(left,right);barWrap.append(bar);
+  const legend=document.createElement('div');legend.className='war-damage-legend';
+  const lp=document.createElement('span');lp.textContent=hasCurrentRound?Math.round(leftShare)+'%':'—';
+  const rp=document.createElement('span');rp.textContent=hasCurrentRound?Math.round(100-leftShare)+'%':'—';
+  legend.append(lp,rp);
+  const foot=document.createElement('div');foot.className='war-front-foot';
+  const roundLabel=document.createElement('span');roundLabel.textContent='CURRENT ROUND DAMAGE';
+  const resultLabel=document.createElement('span');resultLabel.textContent='LAST 3 ROUNDS';
+  foot.append(roundLabel,resultLabel);
+  comparison.append(matchup,barWrap,legend,foot);
+  moduleContent.append(comparison);
 
   if(data.round){
     const round=document.createElement('section');
@@ -302,8 +315,16 @@ function renderCombatDetails(data){
     (Array.isArray(hits)?hits:[]).slice(0,12).forEach(hit=>{
       const row=document.createElement('div');
       row.className='combat-hit-row';
+      const weaponCode=String(hit.weapon?.code || hit.ammo || 'HIT').toLowerCase();
+      const weaponBase=['gun','rifle','sniper','knife','tank'].find(code=>weaponCode.startsWith(code));
+      const weaponImage=weaponBase?gameAssetByCode.get(weaponBase):null;
+      if(weaponImage){
+        const image=document.createElement('img');image.className='combat-hit-weapon';
+        image.src=weaponImage;image.alt=weaponCode+' icon';image.loading='lazy';image.referrerPolicy='no-referrer';
+        row.append(image);
+      }
       const identity=document.createElement('span');
-      identity.textContent=(hit.weapon?.code || hit.ammo || 'HIT')+' · '+(hit.userId || 'PLAYER');
+      identity.textContent=weaponCode.toUpperCase()+' · '+(hit.userId || 'PLAYER');
       const damage=document.createElement('strong');
       damage.textContent=hit.isMissed?'MISS':(hit.damages ?? '—')+' DMG';
       const flags=document.createElement('small');

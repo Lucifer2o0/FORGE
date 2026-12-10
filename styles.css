@@ -371,3 +371,20 @@ body:before{
 .logo{padding:0;gap:10px}
 .logo-mark{display:block;width:34px;height:34px;object-fit:cover;border-radius:7px;border:1px solid rgba(225,241,231,.32);box-shadow:0 0 16px rgba(24,143,91,.18)}
 .logo:hover .logo-mark{transform:translateY(-1px);box-shadow:0 0 20px rgba(24,170,111,.28)}
+
+
+/* Logo cleanup: transparent image edges, no CSS frame or background. */
+.logo-mark,
+.footer-brand img,
+.family-hero-emblem img{
+  display:block;
+  object-fit:contain;
+  background:transparent !important;
+  border:0 !important;
+  border-radius:50%;
+  box-shadow:none !important;
+}
+.logo-mark{width:44px;height:44px;flex:0 0 44px}
+.footer-brand img{width:40px;height:40px}
+.family-hero-emblem img{width:100%;height:100%;max-width:360px;object-fit:contain}
+.logo:hover .logo-mark{transform:none;box-shadow:none}

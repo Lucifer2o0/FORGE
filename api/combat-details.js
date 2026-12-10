@@ -71,7 +71,11 @@ export default async function handler(req, res) {
     const historyResults = await Promise.allSettled(historyIds.map(roundId => api.round.getById({ roundId })));
     const roundHistory = historyResults.filter(result => result.status === "fulfilled" && result.value).map(result => {
       const winner = result.value.wonBy ?? null;
-      return { number: numberOrNull(result.value.number), winner: winner === battle.attacker?.country ? "attacker" : winner === battle.defender?.country ? "defender" : null };
+      const winnerSide = winner === battle.attacker?.country || String(winner).toLowerCase() === "attacker" ? "attacker"
+        : winner === battle.defender?.country || String(winner).toLowerCase() === "defender" ? "defender"
+        : numberOrNull(result.value.attacker?.points) !== null && numberOrNull(result.value.defender?.points) !== null && Number(result.value.attacker.points) !== Number(result.value.defender.points)
+          ? (Number(result.value.attacker.points) > Number(result.value.defender.points) ? "attacker" : "defender") : null;
+      return { number: numberOrNull(result.value.number), winner: winnerSide };
     });
     const roundId = live?.round?.roundId ?? (typeof battle.currentRound === "string" ? battle.currentRound : null);
     let lastHits = null;

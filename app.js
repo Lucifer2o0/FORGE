@@ -353,27 +353,24 @@ function makeFlagFallback(code){
   fallback.textContent=String(code||'--').toUpperCase().slice(0,2);
   return fallback;
 }
-function makeWarCountry(side,damage,label){
+function makeWarCountry(side,damage,label,record){
   const country=document.createElement('div');
   country.className='war-country';
   const code=countryFlagCode(side?.countryCode);
+  let flag;
   if(code){
-    const flag=document.createElement('img');
+    flag=document.createElement('img');
     flag.className='war-country-flag';
     flag.src='https://flagcdn.com/w80/'+code+'.png';
     flag.alt=(side?.countryName||'Country')+' flag';
-    flag.loading='lazy';
-    flag.width=40;flag.height=30;
+    flag.loading='lazy';flag.width=40;flag.height=30;
     flag.onerror=()=>flag.replaceWith(makeFlagFallback(side?.countryCode));
-    country.append(flag);
-  }else country.append(makeFlagFallback(side?.countryCode));
-  const name=document.createElement('strong');
-  name.textContent=side?.countryName||'Unknown';
-  const amount=document.createElement('span');
-  amount.className='war-country-damage';
-  amount.textContent=formatWarDamage(damage);
-  amount.title=label+' damage recorded';
-  country.append(name,amount);
+  }else flag=makeFlagFallback(side?.countryCode);
+  const name=document.createElement('strong');name.textContent=side?.countryName||'Unknown';
+  const amount=document.createElement('span');amount.className='war-country-damage';amount.textContent=formatWarDamage(damage);amount.title=label+' damage';
+  const textWrap=document.createElement('div');textWrap.className='war-country-text';textWrap.append(name,amount);
+  if(record){const meta=document.createElement('span');meta.className='war-country-meta';meta.textContent=record+' LAST 3';textWrap.append(meta);}
+  country.append(flag,textWrap);
   return country;
 }
 function renderWarOverview(items,fetchedAt){
@@ -401,13 +398,15 @@ function renderWarOverview(items,fetchedAt){
   const list=document.createElement('div');list.className='war-front-list';
   items.forEach(battle=>{
     const attacker=battle.attacker||{},defender=battle.defender||{};
-    const wa=battle.war?.attacker,wd=battle.war?.defender;
-    const hasWarDamage=wa?.damages!==null&&wa?.damages!==undefined&&wd?.damages!==null&&wd?.damages!==undefined&&Number.isFinite(Number(wa.damages))&&Number.isFinite(Number(wd.damages))&&(Number(wa.damages)+Number(wd.damages)>0);
-    const leftDamage=hasWarDamage?Number(wa.damages):Number(attacker.damages)||0;
-    const rightDamage=hasWarDamage?Number(wd.damages):Number(defender.damages)||0;
-    const total=leftDamage+rightDamage;
+    const leftDamage=Number(battle.roundDamage?.attacker);
+    const rightDamage=Number(battle.roundDamage?.defender);
+    const hasRoundDamage=Number.isFinite(leftDamage)&&Number.isFinite(rightDamage);
+    const total=hasRoundDamage?leftDamage+rightDamage:0;
     const leftShare=total>0?Math.max(0,Math.min(100,leftDamage/total*100)):50;
     const rightShare=100-leftShare;
+    const history=Array.isArray(battle.roundHistory)?battle.roundHistory:[];
+    const leftWins=history.filter(round=>round.winner==='attacker').length;
+    const rightWins=history.filter(round=>round.winner==='defender').length;
     const card=document.createElement('article');card.className='war-front-card';
     const top=document.createElement('div');top.className='war-front-top';
     const type=document.createElement('span');type.className='war-front-type';type.textContent=(battle.type||'BATTLE').replaceAll('_',' ').toUpperCase();
@@ -415,18 +414,19 @@ function renderWarOverview(items,fetchedAt){
     top.append(type,live);
     const matchup=document.createElement('div');matchup.className='war-matchup';
     const vs=document.createElement('span');vs.className='war-vs';vs.textContent='VS';
-    matchup.append(makeWarCountry(attacker,leftDamage,'Attacker'),vs,makeWarCountry(defender,rightDamage,'Defender'));
+    matchup.append(makeWarCountry(attacker,leftDamage,'Current round',leftWins+'–'+rightWins),vs,makeWarCountry(defender,rightDamage,'Current round',rightWins+'–'+leftWins));
     const barWrap=document.createElement('div');barWrap.className='war-damage-wrap';
     const bar=document.createElement('div');bar.className='war-damage-bar';
     const left=document.createElement('span');left.className='war-damage-left';left.style.width=leftShare+'%';
     const right=document.createElement('span');right.className='war-damage-right';right.style.width=rightShare+'%';
+    if(!hasRoundDamage){left.style.opacity='.25';right.style.opacity='.25';}
     bar.append(left,right);barWrap.append(bar);
     const legend=document.createElement('div');legend.className='war-damage-legend';
-    const lp=document.createElement('span');lp.textContent=Math.round(leftShare)+'%';
-    const rp=document.createElement('span');rp.textContent=Math.round(rightShare)+'%';
+    const lp=document.createElement('span');lp.textContent=hasRoundDamage?Math.round(leftShare)+'%':'—';
+    const rp=document.createElement('span');rp.textContent=hasRoundDamage?Math.round(rightShare)+'%':'—';
     legend.append(lp,rp);
     const foot=document.createElement('div');foot.className='war-front-foot';
-    const damageLabel=document.createElement('span');damageLabel.textContent=hasWarDamage?'WAR DAMAGE':'BATTLE DAMAGE';
+    const damageLabel=document.createElement('span');damageLabel.textContent='CURRENT ROUND DAMAGE';
     const round=document.createElement('span');round.textContent=battle.currentRound?'ROUND '+battle.currentRound+(battle.roundsToWin?' / '+battle.roundsToWin:''):'ACTIVE';
     foot.append(damageLabel,round);
     const actions=document.createElement('button');actions.type='button';actions.className='war-front-open';actions.textContent='VIEW BATTLE DETAILS ↗';
@@ -435,7 +435,6 @@ function renderWarOverview(items,fetchedAt){
   });
   moduleContent.append(list);
 }
-
 async function loadEcoPrices(){
   moduleContent.innerHTML='<div class="empty-state"><strong>Loading market prices…</strong><span>Fetching current item prices from WarEra.</span></div>';
   try{
@@ -730,12 +729,14 @@ form.addEventListener('submit',async e=>{
   }
 });
 
+const gameAssetByCode=new Map();
 async function loadGameAssets(){
   try{
     const response=await fetch('/api/game-assets',{headers:{Accept:'application/json'}});
     if(!response.ok)return;
     const data=await response.json();
     const grid=document.querySelector('.asset-grid');
+    (Array.isArray(data.assets)?data.assets:[]).forEach(asset=>{if(asset?.code&&asset?.src&&/^https:\/\//i.test(asset.src))gameAssetByCode.set(String(asset.code).toLowerCase(),asset.src);});
     if(!grid)return;
     grid.replaceChildren();
     (Array.isArray(data.assets)?data.assets:[]).forEach(asset=>{

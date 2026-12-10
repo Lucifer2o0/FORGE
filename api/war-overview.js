@@ -48,11 +48,8 @@ export default async function handler(req, res) {
       const historyIds = Array.isArray(battle?.roundsHistory)
         ? battle.roundsHistory.filter(id => typeof id === "string").slice(-3)
         : [];
-      const [liveResult, historyResults] = await Promise.all([
-        api.battle.getLiveBattleData({ battleId: battle._id }).then(value => ({ status: "fulfilled", value })).catch(reason => ({ status: "rejected", reason })),
-        Promise.allSettled(historyIds.map(roundId => api.round.getById({ roundId })))
-      ]);
-      const liveRound = liveResult.status === "fulfilled" ? liveResult.value?.round : null;
+      const historyResults = await Promise.allSettled(historyIds.map(roundId => api.round.getById({ roundId })));
+      const currentRound = battle?.currentRound && typeof battle.currentRound === "object" ? battle.currentRound : null;
       const roundHistory = historyResults
         .filter(result => result.status === "fulfilled" && result.value)
         .map(result => {
@@ -61,7 +58,6 @@ export default async function handler(req, res) {
           const winnerSide = winner === attackerCountryId ? "attacker" : winner === defenderCountryId ? "defender" : null;
           return { number: finite(round.number), winner: winnerSide };
         });
-      const currentRound = battle?.currentRound && typeof battle.currentRound === "object" ? battle.currentRound : null;
       return {
         id: battle?._id ?? null,
         warId: battle?.war ?? null,
@@ -70,8 +66,8 @@ export default async function handler(req, res) {
         createdAt: battle?.createdAt ?? null,
         currentRound: finite(currentRound?.number),
         roundDamage: {
-          attacker: finite(liveRound?.attackerDamages ?? currentRound?.attacker?.damages),
-          defender: finite(liveRound?.defenderDamages ?? currentRound?.defender?.damages)
+          attacker: finite(currentRound?.attacker?.damages),
+          defender: finite(currentRound?.defender?.damages)
         },
         roundHistory,
         roundsToWin: finite(battle?.roundsToWin),

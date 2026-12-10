@@ -467,7 +467,7 @@ function renderWarOverview(items,fetchedAt){
     const attacker=battle.attacker||{},defender=battle.defender||{};
     const leftDamage=Number(battle.roundDamage?.attacker);
     const rightDamage=Number(battle.roundDamage?.defender);
-    const hasRoundDamage=Number.isFinite(leftDamage)&&Number.isFinite(rightDamage);
+    const hasRoundDamage=battle.roundDamage?.attacker!==null&&battle.roundDamage?.attacker!==undefined&&battle.roundDamage?.defender!==null&&battle.roundDamage?.defender!==undefined&&Number.isFinite(leftDamage)&&Number.isFinite(rightDamage);
     const total=hasRoundDamage?leftDamage+rightDamage:0;
     const leftShare=total>0?Math.max(0,Math.min(100,leftDamage/total*100)):50;
     const rightShare=100-leftShare;

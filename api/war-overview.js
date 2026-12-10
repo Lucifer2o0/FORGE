@@ -45,8 +45,8 @@ export default async function handler(req, res) {
       const war = typeof battle?.war === "string" ? wars.get(battle.war) : null;
       const attackerCountryId = battle?.attacker?.country ?? null;
       const defenderCountryId = battle?.defender?.country ?? null;
-      const historyIds = Array.isArray(battle?.roundsHistory)
-        ? battle.roundsHistory.filter(id => typeof id === "string").slice(-3)
+      const historyIds = Array.isArray(battle?.rounds)
+        ? battle.rounds.filter(id => typeof id === "string").slice(-3)
         : [];
       const historyResults = await Promise.allSettled(historyIds.map(roundId => api.round.getById({ roundId })));
       const currentRound = battle?.currentRound && typeof battle.currentRound === "object" ? battle.currentRound : null;

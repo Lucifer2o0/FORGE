@@ -276,14 +276,10 @@ function renderCombatDetails(data){
   header.append(title,state,back,analyze);
   moduleContent.append(header);
 
-  const ids=document.createElement('div');
-  ids.className='war-battle-meta';
-  const battleId=document.createElement('span');
-  battleId.textContent='BATTLE · '+(battle.id || '—');
-  const warId=document.createElement('span');
-  warId.textContent='WAR · '+(battle.warId || '—');
-  ids.append(battleId,warId);
-  moduleContent.append(ids);
+  const battleMeta=document.createElement('p');
+  battleMeta.className='combat-next-tick';
+  battleMeta.textContent=(battle.type||'BATTLE').replaceAll('_',' ').toUpperCase()+' · '+(battle.isActive?'ACTIVE':'ENDED');
+  moduleContent.append(battleMeta);
 
   const currentAttackerDamage=Number(data.round?.attackerDamages);
   const currentDefenderDamage=Number(data.round?.defenderDamages);
@@ -325,7 +321,7 @@ function renderCombatDetails(data){
       const tile=document.createElement('div');
       tile.className='profile-stat';
       const number=document.createElement('strong');
-      number.textContent=value ?? '—';
+      number.textContent=label.includes('DAMAGE')?formatWarDamage(value):(value===null||value===undefined?'—':Number(value).toLocaleString());
       const caption=document.createElement('span');
       caption.textContent=label;
       tile.append(number,caption);

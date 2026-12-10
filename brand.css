@@ -26,8 +26,8 @@ body:before{
 .logo{gap:12px;padding:0;color:#F0E8DF;font-size:16px;letter-spacing:1.2px}
 .logo-mark{
   width:44px;height:44px;object-fit:contain;display:block;
-  background:#080808;border:1px solid #554E49;border-radius:50%;
-  box-shadow:0 0 0 3px #554E491a,0 5px 18px #000a;
+  background:transparent;border:0;border-radius:0;
+  box-shadow:none;transform:none;
 }
 .logo small{color:#B7AAA0;letter-spacing:1.5px}
 .top-nav{display:flex;align-items:center;gap:4px}
@@ -183,10 +183,10 @@ body:before{display:none!important}
 .family-button-ghost:hover{border-color:var(--accent);color:var(--accent-light)}
 .family-hero-emblem{
   flex:0 1 360px;min-width:0;width:100%;max-width:360px;aspect-ratio:1/1;
-  margin-inline:auto;border:1px solid var(--border);border-radius:50%;overflow:hidden;
-  box-shadow:0 0 90px rgba(200,165,122,.18);
+  margin-inline:auto;border:0;border-radius:0;overflow:visible;
+  box-shadow:none;background:transparent;
 }
-.family-hero-emblem img{display:block;width:100%;height:100%;max-width:100%;object-fit:cover;transform:scale(1.08)}
+.family-hero-emblem img{display:block;width:100%;height:100%;max-width:100%;object-fit:contain;transform:none;background:transparent;border:0;border-radius:0;box-shadow:none}
 .page-heading{
   display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;
   gap:20px;padding:64px 24px 28px;
@@ -249,7 +249,7 @@ footer{
   font-size:14px;letter-spacing:0;
 }
 .footer-brand{display:flex;align-items:center;gap:12px;min-width:0}
-.footer-brand img{width:40px;height:40px;flex:0 0 40px;object-fit:cover;border:1px solid var(--border);border-radius:50%}
+.footer-brand img{width:40px;height:40px;flex:0 0 40px;object-fit:contain;border:0;border-radius:0;background:transparent;box-shadow:none}
 .footer-links{display:flex;flex-wrap:wrap;align-items:center;gap:20px}
 .footer-links a{min-height:44px;display:inline-flex;align-items:center;color:var(--text-muted);font-size:14px;text-decoration:none;transition:color .18s ease}
 .footer-links a:hover{color:var(--accent-light)}

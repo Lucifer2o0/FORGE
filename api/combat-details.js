@@ -113,6 +113,7 @@ export default async function handler(req, res) {
         }
       },
       roundHistory,
+      roundHistory,
       round: live?.round ? {
         id: live.round.roundId ?? roundId,
         number: numberOrNull(roundDetails?.number),

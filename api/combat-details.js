@@ -67,7 +67,9 @@ export default async function handler(req, res) {
       }
     });
     const live = liveResult.status === "fulfilled" ? liveResult.value : null;
-    const historyIds = Array.isArray(battle.rounds) ? battle.rounds.filter(id => typeof id === "string").slice(-3) : [];
+    const historyIds = Array.isArray(battle.rounds)
+      ? battle.rounds.filter(id => typeof id === "string" && (!battle.isActive || id !== battle.currentRound)).slice(-3)
+      : [];
     const historyResults = await Promise.allSettled(historyIds.map(roundId => api.round.getById({ roundId })));
     const roundHistory = historyResults.filter(result => result.status === "fulfilled" && result.value).map(result => {
       const winner = result.value.wonBy ?? null;

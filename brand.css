@@ -377,7 +377,7 @@ button:disabled{opacity:.55;cursor:wait;transform:none!important}
   border-color:rgba(200,165,122,.48);
   box-shadow:0 0 90px rgba(200,165,122,.22),0 0 180px rgba(140,106,63,.12);
 }
-.family-hero-emblem img{transform:scale(1.02)}
+.family-hero-emblem img{transform:scale(1.2)}
 .page-heading{padding-top:64px}
 @media(max-width:1100px){
   .topbar{padding:16px 28px;gap:18px}

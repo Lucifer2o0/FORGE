@@ -55,7 +55,10 @@ export default async function handler(req, res) {
         .map(result => {
           const round = result.value;
           const winner = round.wonBy ?? null;
-          const winnerSide = winner === attackerCountryId ? "attacker" : winner === defenderCountryId ? "defender" : null;
+          const winnerSide = winner === attackerCountryId || String(winner).toLowerCase() === "attacker" ? "attacker"
+            : winner === defenderCountryId || String(winner).toLowerCase() === "defender" ? "defender"
+            : finite(round.attacker?.points) !== null && finite(round.defender?.points) !== null && Number(round.attacker.points) !== Number(round.defender.points)
+              ? (Number(round.attacker.points) > Number(round.defender.points) ? "attacker" : "defender") : null;
           return { number: finite(round.number), winner: winnerSide };
         });
       return {

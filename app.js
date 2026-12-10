@@ -21,7 +21,7 @@ if(key==='player')renderPlayerPage();
 if(key==='analyzer')renderAnalyzerForm();
 }
 navItems.forEach(link=>link.addEventListener('click',event=>{event.preventDefault();selectTab(link.dataset.tab);}));
-window.addEventListener('popstate',()=>{const key=window.location.pathname.replace(/^\\/+|\\/+$/g,'');selectTab(modules[key]?key:'combat',false);});
+window.addEventListener('popstate',()=>{const key=window.location.pathname.split('/').filter(Boolean)[0]||'combat';selectTab(modules[key]?key:'combat',false);});
 
 
 
@@ -833,7 +833,7 @@ async function loadGameAssets(){
   }
 }
 loadGameAssets();
-const initialRoute=window.location.pathname.replace(/^\\/+|\\/+$/g,'');
+const initialRoute=window.location.pathname.split('/').filter(Boolean)[0]||'combat';
 selectTab(modules[initialRoute]?initialRoute:'combat',false);
 
 async function loadPlayerProfile(userId){

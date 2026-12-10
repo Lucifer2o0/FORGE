@@ -1,9 +1,26 @@
 const modules={combat:{title:'Combat',sub:'Explorer',desc:'Inspect battle stats, live round progress and recent hit records.',kicker:'COMBAT WORKSPACE',module:'Battle explorer',symbol:'⚔',empty:'Choose a player to begin',detail:'Player data and combat tools will appear here.'},market:{title:'Market',sub:'Overview',desc:'Check current market prices for tradable items.',kicker:'MARKET WORKSPACE',module:'Market overview',symbol:'◈',empty:'Market prices are loading',detail:'Live market prices from the WarEra API.'},build:{title:'Build',sub:'Planner',desc:'Create a War or Eco skill build from a real WarEra player profile.',kicker:'BUILD WORKSPACE',module:'Player build planner',symbol:'⌘',empty:'Look up your WarEra username to start',detail:'Choose War or Eco and analyze your skill allocation.'},player:{title:'Player',sub:'Profile',desc:'Find a public player profile and inspect available stats.',kicker:'PLAYER WORKSPACE',module:'Player profile',symbol:'◎',empty:'Search for a player to load their profile',detail:'Public profile data will appear here.'},war:{title:'War',sub:'Analysis',desc:'Review war-related information and battle context.',kicker:'WAR WORKSPACE',module:'War overview',symbol:'✳',empty:'War analysis is being prepared',detail:'War and battle data will appear here.'},analyzer:{title:'Analyzer',sub:'Tools',desc:'Bring player and game information together for analysis.',kicker:'ANALYSIS WORKSPACE',module:'Analysis overview',symbol:'⌁',empty:'Choose a player to analyze',detail:'Analysis tools will appear here.'}};
 const navItems=[...document.querySelectorAll('.nav-item')];
 let warRefreshTimer=null;
-function selectTab(key){
-if(warRefreshTimer){clearInterval(warRefreshTimer);warRefreshTimer=null;}const m=modules[key];if(!m)return;navItems.forEach(b=>b.classList.toggle('active',b.dataset.tab===key));document.querySelector('#section-name').textContent=m.title.toUpperCase();document.querySelector('#page-title').innerHTML=m.title+' <span>'+m.sub+'</span>';document.querySelector('#page-desc').textContent=m.desc;document.querySelector('#module-kicker').textContent=m.kicker;document.querySelector('#module-title').textContent=m.module;document.querySelector('#module-symbol').textContent=m.symbol;document.querySelector('#module-content').innerHTML='<div class="empty-state"><div class="empty-icon">'+m.symbol+'</div><strong>'+m.empty+'</strong><span>'+m.detail+'</span></div>';if(key==='market')loadEcoPrices();if(key==='build')renderBuildStart();if(key==='war'){loadWarOverview();warRefreshTimer=setInterval(()=>{if(document.querySelector('[data-tab="war"]')?.classList.contains('active'))loadWarOverview();},30000);}if(key==='combat')renderCombatSearchForm();if(key==='analyzer')renderAnalyzerForm();}
-navItems.forEach(b=>b.addEventListener('click',()=>selectTab(b.dataset.tab)));
+function selectTab(key,navigate=true){
+if(warRefreshTimer){clearInterval(warRefreshTimer);warRefreshTimer=null;}
+const m=modules[key];if(!m)return;
+if(navigate&&window.location.pathname!=='/'+key)window.history.pushState({tab:key},'', '/'+key);
+navItems.forEach(b=>b.classList.toggle('active',b.dataset.tab===key));
+document.querySelector('#section-name').textContent=m.title.toUpperCase();
+document.querySelector('#page-title').innerHTML=m.title+' <span>'+m.sub+'</span>';
+document.querySelector('#page-desc').textContent=m.desc;
+document.querySelector('#module-kicker').textContent=m.kicker;
+document.querySelector('#module-title').textContent=m.module;
+document.querySelector('#module-symbol').textContent=m.symbol;
+document.querySelector('#module-content').innerHTML='<div class="empty-state"><div class="empty-icon">'+m.symbol+'</div><strong>'+m.empty+'</strong><span>'+m.detail+'</span></div>';
+if(key==='market')loadEcoPrices();
+if(key==='build')renderBuildStart();
+if(key==='war'){loadWarOverview();warRefreshTimer=setInterval(()=>{if(window.location.pathname==='/war')loadWarOverview();},30000);}
+if(key==='combat')renderCombatSearchForm();
+if(key==='analyzer')renderAnalyzerForm();
+}
+navItems.forEach(link=>link.addEventListener('click',event=>{event.preventDefault();selectTab(link.dataset.tab);}));
+window.addEventListener('popstate',()=>{const key=window.location.pathname.replace(/^\\/+|\\/+$/g,'');selectTab(modules[key]?key:'combat',false);});
 
 
 
@@ -787,7 +804,8 @@ async function loadGameAssets(){
   }
 }
 loadGameAssets();
-renderCombatSearchForm();
+const initialRoute=window.location.pathname.replace(/^\\/+|\\/+$/g,'');
+selectTab(modules[initialRoute]?initialRoute:'combat',false);
 
 async function loadPlayerProfile(userId){
   moduleContent.innerHTML='<div class="empty-state"><strong>Loading player profile…</strong><span>Fetching public profile and equipped items.</span></div>';

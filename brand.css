@@ -552,3 +552,7 @@ button:disabled{opacity:.55;cursor:wait;transform:none!important}
  .war-analyzer-embed{padding:14px}
  .war-analyzer-embed .combat-round-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+
+.war-matchup-score{grid-template-columns:minmax(0,1fr) 78px minmax(0,1fr)}
+.war-vs-score{display:flex;place-items:unset;align-items:center;justify-content:center;width:auto;height:auto;padding:0;border:0;border-radius:0;background:transparent;gap:5px;white-space:nowrap}

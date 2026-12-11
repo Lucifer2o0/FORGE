@@ -349,10 +349,15 @@ function renderCombatDetails(data){
   const state=document.createElement('span');
   state.className=battle.isActive?'war-live-state':'combat-ended-state';
   state.textContent=battle.isActive?'ACTIVE':'ENDED';
+  const allWars=document.createElement('button');
+  allWars.type='button';
+  allWars.className='profile-back-button';
+  allWars.textContent='← SEE ALL WARS';
+  allWars.addEventListener('click',()=>{window.history.pushState({tab:'war'},'','/war');selectTab('war',false);});
   const back=document.createElement('button');
   back.type='button';
   back.className='profile-back-button';
-  back.textContent='← CHANGE BATTLE';
+  back.textContent='CHANGE BATTLE';
   back.addEventListener('click',renderCombatSearchForm);
   const analyze=document.createElement('button');
   analyze.type='button';
@@ -362,7 +367,7 @@ function renderCombatDetails(data){
     window.history.pushState({tab:'war'},'','/war?analyze='+encodeURIComponent(battle.id||'')+'#analyzer');
     selectTab('war',false);
   });
-  header.append(title,state,back,analyze);
+  header.append(title,state,allWars,back,analyze);
   moduleContent.append(header);
 
   const battleMeta=document.createElement('p');
@@ -474,6 +479,7 @@ function renderCombatDetails(data){
 }
 
 async function loadWarOverview(selectedBattleId=null){
+  if(selectedBattleId){await loadCombatDetails(selectedBattleId);return;}
   moduleContent.innerHTML='<div class="empty-state"><strong>Loading active battles…</strong><span>Fetching current battle and war summaries from WarEra.</span></div>';
   try{
     const response=await fetch('/api/war-overview',{headers:{Accept:'application/json'}});

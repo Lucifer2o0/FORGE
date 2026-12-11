@@ -1,0 +1,71 @@
+import { createAPIClient } from "@wareraprojects/api";
+import { get, put } from "@vercel/blob";
+
+const api = createAPIClient({ apiKey: process.env.WARERA_API_KEY, timeoutMs: 15000 });
+const HISTORY_PATH = "market/history-v1.json";
+const labels = {
+  ammo:"Ammo", bread:"Bread", case1:"Basic case", case2:"Advanced case", coca:"Coca",
+  cocain:"Cocaine", concrete:"Concrete", cookedFish:"Cooked fish", fish:"Fish", grain:"Grain",
+  heavyAmmo:"Heavy ammo", iron:"Iron", lead:"Lead", lightAmmo:"Light ammo", limestone:"Limestone",
+  livestock:"Livestock", oil:"Oil", paper:"Paper", petroleum:"Petroleum", scraps:"Scraps",
+  steak:"Steak", steel:"Steel", wood:"Wood", woodenCase:"Wooden case"
+};
+
+function send(res,status,body){
+  res.setHeader("Cache-Control",status===200?"public, s-maxage=300, stale-while-revalidate=600":"no-store");
+  return res.status(status).json(body);
+}
+async function readHistory(){
+  const blob=await get(HISTORY_PATH,{access:"private",useCache:false});
+  if(!blob || blob.statusCode!==200)return {snapshots:[]};
+  return await new Response(blob.stream).json();
+}
+async function currentPrices(){
+  const prices=await api.itemTrading.getPrices({});
+  return Object.entries(prices??{})
+    .filter(([code,price])=>Object.hasOwn(labels,code)&&Number.isFinite(Number(price))&&Number(price)>0)
+    .map(([code,price])=>({code,name:labels[code],price:Number(price)}))
+    .sort((a,b)=>a.name.localeCompare(b.name));
+}
+export default async function handler(req,res){
+  if(req.method!=="GET"){res.setHeader("Allow","GET");return send(res,405,{error:"Method not allowed."});}
+  try{
+    const items=await currentPrices();
+    const now=Date.now();
+    if(req.query?.capture==="1"){
+      const auth=req.headers.authorization||"";
+      if(!process.env.CRON_SECRET || auth!=="Bearer "+process.env.CRON_SECRET)return send(res,401,{error:"Unauthorized."});
+      const history=await readHistory();
+      const snapshots=Array.isArray(history.snapshots)?history.snapshots:[];
+      const last=snapshots.at(-1);
+      if(!last || now-Number(last.timestamp)>=50*60*1000){
+        snapshots.push({timestamp:now,prices:Object.fromEntries(items.map(item=>[item.code,item.price]))});
+      }
+      const retained=snapshots.filter(s=>Number(s.timestamp)>=now-8*24*60*60*1000);
+      await put(HISTORY_PATH,JSON.stringify({snapshots:retained}),{
+        access:"private",addRandomSuffix:false,allowOverwrite:true,contentType:"application/json",cacheControlMaxAge:60
+      });
+      return send(res,200,{ok:true,captured:!last||now-Number(last.timestamp)>=50*60*1000,snapshots:retained.length,items:items.length,capturedAt:new Date(now).toISOString()});
+    }
+    const history=await readHistory();
+    const snapshots=Array.isArray(history.snapshots)?history.snapshots:[];
+    const target=now-24*60*60*1000;
+    const baseline=[...snapshots].reverse().find(s=>Number(s.timestamp)<=target);
+    const baselineFresh=baseline && target-Number(baseline.timestamp)<=3*60*60*1000;
+    const enriched=items.map(item=>{
+      const previous=baselineFresh?Number(baseline.prices?.[item.code]):NaN;
+      const change24h=Number.isFinite(previous)&&previous>0?((item.price-previous)/previous)*100:null;
+      return {...item,change24h};
+    });
+    return send(res,200,{
+      items:enriched,
+      fetchedAt:new Date(now).toISOString(),
+      historyReady:Boolean(baselineFresh),
+      baselineAt:baselineFresh?new Date(Number(baseline.timestamp)).toISOString():null,
+      historySamples:snapshots.length
+    });
+  }catch(error){
+    console.error("Market history lookup failed:",error?.message??error);
+    return send(res,502,{error:"WarEra market history is temporarily unavailable."});
+  }
+}

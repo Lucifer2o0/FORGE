@@ -13,18 +13,19 @@ function send(res,status,body) {
 export default async function handler(req,res) {
   if(req.method!=="GET"){res.setHeader("Allow","GET");return send(res,405,{error:"Method not allowed."});}
   try {
-    const results=await Promise.allSettled(UNIT_IDS.map(async muId=>{
+    const [results,rankingResult]=await Promise.all([Promise.allSettled(UNIT_IDS.map(async muId=>{
       const [unitResult,membersResult]=await Promise.allSettled([api.mu.getById({muId}),api.muMember.getByMu({muId})]);
       if(unitResult.status!=="fulfilled"||!unitResult.value)throw unitResult.status==="rejected"?unitResult.reason:new Error("Unit unavailable.");
       const unit=unitResult.value;
       const memberRows=membersResult.status==="fulfilled"?(Array.isArray(membersResult.value)?membersResult.value:Array.isArray(membersResult.value?.items)?membersResult.value.items:[]):[];
       const memberDamage=memberRows.reduce((sum,member)=>sum+(finite(member?.totalDamagesCount)??0),0);
       return {unit,memberRows,memberDamage};
-    }));
+    })),Promise.resolve().then(()=>api.ranking.getRanking({rankingType:"muDamages"})).catch(()=>null)]);
+    const rankingRows=Array.isArray(rankingResult)?rankingResult:Array.isArray(rankingResult?.items)?rankingResult.items:[];
     const units=results.map((result,index)=>result.status==="fulfilled"&&result.value?{
       id:UNIT_IDS[index],
       name:result.value.unit.name??null,
-      damage:finite(result.value.unit.damage??result.value.unit.rankings?.muDamages?.value)??(result.value.memberRows.length?result.value.memberDamage:null),
+      damage:finite(result.value.unit.damage??result.value.unit.rankings?.muDamages?.value)??finite(rankingRows.find(row=>row?.mu===UNIT_IDS[index]||row?._id===UNIT_IDS[index])?.value)??(result.value.memberRows.length?result.value.memberDamage:null),
       members:Array.isArray(result.value.unit.members)?result.value.unit.members.length:(result.value.memberRows.length||null),
       warsFought:finite(result.value.unit.warsFought??result.value.unit.warsCount??result.value.unit.totalWarsFought)??(Array.isArray(result.value.unit.wars)?result.value.unit.wars.length:(Array.isArray(result.value.unit.battles)?new Set(result.value.unit.battles.map(b=>b?.war??b).filter(Boolean)).size:null)),
       availableFields:Object.keys(result.value.unit),

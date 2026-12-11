@@ -20,8 +20,8 @@ async function loadHomeDashboard(){
     if(warsBox){warsBox.replaceChildren();items.slice(0,5).forEach(b=>{
       const card=document.createElement('a');card.className='home-war-card';card.href='/war';
       const names=document.createElement('div');names.className='home-war-names';names.textContent=(b.attacker?.countryName||'Unknown country')+' vs '+(b.defender?.countryName||'Unknown country');
-      const winsA=(b.roundHistory||[]).filter(r=>r.winner==='attacker').length;
-      const winsD=(b.roundHistory||[]).filter(r=>r.winner==='defender').length;
+      const winsA=Number.isFinite(Number(b.attacker?.wonRounds))?Number(b.attacker.wonRounds):(b.roundHistory||[]).filter(r=>r.winner==='attacker').length;
+      const winsD=Number.isFinite(Number(b.defender?.wonRounds))?Number(b.defender.wonRounds):(b.roundHistory||[]).filter(r=>r.winner==='defender').length;
       const score=document.createElement('strong');score.className='home-war-score';score.textContent=(b.roundHistory?.length?winsA+'–'+winsD:'—')+' VS';
       const total=Number(b.roundDamage?.attacker||0)+Number(b.roundDamage?.defender||0);
       const pct=total>0?Number(b.roundDamage.attacker)/total*100:0;

@@ -1,11 +1,62 @@
-const modules={combat:{title:'Combat',sub:'Explorer',desc:'Inspect battle stats, live round progress and recent hit records.',kicker:'COMBAT WORKSPACE',module:'Battle explorer',symbol:'⚔',empty:'Choose a player to begin',detail:'Player data and combat tools will appear here.'},market:{title:'Market',sub:'Overview',desc:'Check current market prices for tradable items.',kicker:'MARKET WORKSPACE',module:'Market overview',symbol:'◈',empty:'Market prices are loading',detail:'Live market prices from the WarEra API.'},build:{title:'Build',sub:'Planner',desc:'Create a War or Eco skill build from a real WarEra player profile.',kicker:'BUILD WORKSPACE',module:'Player build planner',symbol:'⌘',empty:'Look up your WarEra username to start',detail:'Choose War or Eco and analyze your skill allocation.'},player:{title:'Player',sub:'Profile',desc:'Find a public player profile and inspect available stats.',kicker:'PLAYER WORKSPACE',module:'Player profile',symbol:'◎',empty:'Search for a player to load their profile',detail:'Public profile data will appear here.'},war:{title:'War',sub:'Analysis',desc:'Review war-related information and battle context.',kicker:'WAR WORKSPACE',module:'War overview',symbol:'✳',empty:'War analysis is being prepared',detail:'War and battle data will appear here.'},analyzer:{title:'Analyzer',sub:'Tools',desc:'Bring player and game information together for analysis.',kicker:'ANALYSIS WORKSPACE',module:'Analysis overview',symbol:'⌁',empty:'Choose a player to analyze',detail:'Analysis tools will appear here.'}};
+const modules={home:{title:'Home',sub:'Sheikhdom',desc:'WarEra community toolkit.',kicker:'SHEIKHDOM',module:'Home',symbol:'✦',empty:'Welcome to Sheikhdom',detail:'Explore the Family tools and live game data.'},combat:{title:'Combat',sub:'Explorer',desc:'Inspect battle stats, live round progress and recent hit records.',kicker:'COMBAT WORKSPACE',module:'Battle explorer',symbol:'⚔',empty:'Choose a player to begin',detail:'Player data and combat tools will appear here.'},market:{title:'Market',sub:'Overview',desc:'Check current market prices for tradable items.',kicker:'MARKET WORKSPACE',module:'Market overview',symbol:'◈',empty:'Market prices are loading',detail:'Live market prices from the WarEra API.'},build:{title:'Build',sub:'Planner',desc:'Create a War or Eco skill build from a real WarEra player profile.',kicker:'BUILD WORKSPACE',module:'Player build planner',symbol:'⌘',empty:'Look up your WarEra username to start',detail:'Choose War or Eco and analyze your skill allocation.'},player:{title:'Player',sub:'Profile',desc:'Find a public player profile and inspect available stats.',kicker:'PLAYER WORKSPACE',module:'Player profile',symbol:'◎',empty:'Search for a player to load their profile',detail:'Public profile data will appear here.'},war:{title:'War',sub:'Analysis',desc:'Review war-related information and battle context.',kicker:'WAR WORKSPACE',module:'War overview',symbol:'✳',empty:'War analysis is being prepared',detail:'War and battle data will appear here.'},analyzer:{title:'Analyzer',sub:'Tools',desc:'Bring player and game information together for analysis.',kicker:'ANALYSIS WORKSPACE',module:'Analysis overview',symbol:'⌁',empty:'Choose a player to analyze',detail:'Analysis tools will appear here.'}};
 const navItems=[...document.querySelectorAll('.nav-item')];
+async function loadHomeDashboard(){
+  const gameTag=document.querySelector('#home-game-tag');
+  const marketBox=document.querySelector('#home-market-movers');
+  const warsBox=document.querySelector('#home-war-list');
+  if(gameTag)gameTag.textContent='Loading live WarEra data…';
+  if(marketBox)marketBox.innerHTML='<p class="home-muted">Loading market prices…</p>';
+  if(warsBox)warsBox.innerHTML='<p class="home-muted">Loading active battles…</p>';
+  const [warResult,marketResult]=await Promise.allSettled([
+    fetch('/api/war-overview',{headers:{Accept:'application/json'}}).then(async r=>{const d=await r.json();if(!r.ok)throw new Error(d.error||'War data unavailable');return d;}),
+    fetch('/api/market-history',{headers:{Accept:'application/json'}}).then(async r=>{const d=await r.json();if(!r.ok)throw new Error(d.error||'Market data unavailable');return d;})
+  ]);
+  if(warResult.status==='fulfilled'){
+    const d=warResult.value,items=Array.isArray(d.items)?d.items:[];
+    document.querySelector('[data-home-stat="wars"]').textContent=Number(d.activeWars??new Set(items.map(x=>x.warId).filter(Boolean)).size).toLocaleString();
+    document.querySelector('[data-home-stat="battles"]').textContent=items.length.toLocaleString();
+    document.querySelector('[data-home-stat="countries"]').textContent=Number(d.countryCount??0).toLocaleString();
+    if(gameTag)gameTag.textContent='Live · '+new Date(d.fetchedAt||Date.now()).toLocaleTimeString();
+    if(warsBox){warsBox.replaceChildren();items.slice(0,5).forEach(b=>{
+      const card=document.createElement('a');card.className='home-war-card';card.href='/war';
+      const names=document.createElement('div');names.className='home-war-names';names.textContent=(b.attacker?.countryName||'Unknown country')+' vs '+(b.defender?.countryName||'Unknown country');
+      const winsA=(b.roundHistory||[]).filter(r=>r.winner==='attacker').length;
+      const winsD=(b.roundHistory||[]).filter(r=>r.winner==='defender').length;
+      const score=document.createElement('strong');score.className='home-war-score';score.textContent=(b.roundHistory?.length?winsA+'–'+winsD:'—')+' VS';
+      const total=Number(b.roundDamage?.attacker||0)+Number(b.roundDamage?.defender||0);
+      const pct=total>0?Number(b.roundDamage.attacker)/total*100:0;
+      const bar=document.createElement('div');bar.className='home-war-bar';const fill=document.createElement('i');fill.style.width=pct+'%';bar.append(fill);
+      const meta=document.createElement('span');meta.className='home-war-meta';meta.textContent='ROUND '+(b.currentRound??'—')+' · '+(total>0?Math.round(pct)+'% / '+Math.round(100-pct)+'% damage':'Damage unavailable');
+      card.append(names,score,bar,meta);warsBox.append(card);
+    });if(!items.length)warsBox.innerHTML='<p class="home-muted">No active battles were returned by WarEra.</p>';}
+  }else{if(gameTag)gameTag.textContent='Live data unavailable';if(warsBox)warsBox.innerHTML='<p class="home-muted">WarEra battle data is temporarily unavailable.</p>';}
+  if(marketResult.status==='fulfilled'){
+    const items=Array.isArray(marketResult.value.items)?marketResult.value.items:[];
+    const movers=items.filter(x=>Number.isFinite(x.change24h)).sort((a,b)=>Math.abs(b.change24h)-Math.abs(a.change24h)).slice(0,6);
+    if(marketBox){marketBox.replaceChildren();movers.forEach(item=>{
+      const link=document.createElement('a');link.className='home-market-row';link.href='/market';
+      const name=document.createElement('strong');name.textContent=item.name;
+      const price=document.createElement('span');price.textContent=Number(item.price).toLocaleString(undefined,{maximumFractionDigits:4});
+      const change=document.createElement('b');change.className='home-change '+(item.change24h>0?'up':item.change24h<0?'down':'');change.textContent=(item.change24h>0?'+':'')+item.change24h.toFixed(1)+'%';
+      link.append(name,price,change);marketBox.append(link);
+    });if(!movers.length)marketBox.innerHTML='<p class="home-muted">Daily movement is being collected. Percentage changes will appear after 24 hours of price history.</p>';}
+  }else if(marketBox)marketBox.innerHTML='<p class="home-muted">Market prices are temporarily unavailable.</p>';
+}
+
 let warRefreshTimer=null;
 function selectTab(key,navigate=true){
 if(warRefreshTimer){clearInterval(warRefreshTimer);warRefreshTimer=null;}
 const m=modules[key];if(!m)return;
-if(navigate&&window.location.pathname!=='/'+key)window.history.pushState({tab:key},'', '/'+key);
+if(navigate&&window.location.pathname!==(key==='home'?'/':'/'+key))window.history.pushState({tab:key},'', key==='home'?'/':'/'+key);
 navItems.forEach(b=>b.classList.toggle('active',b.dataset.tab===key));
+const home=key==='home';
+document.querySelector('.family-hero').hidden=!home;
+document.querySelector('.home-dashboard').hidden=!home;
+document.querySelector('.page-heading').hidden=home;
+document.querySelector('.search-panel').hidden=home;
+document.querySelector('.content-grid').hidden=home;
+document.querySelector('footer').hidden=false;
+if(home){loadHomeDashboard();return;}
 document.querySelector('#section-name').textContent=m.title.toUpperCase();
 document.querySelector('#page-title').innerHTML=m.title+' <span>'+m.sub+'</span>';
 document.querySelector('#page-desc').textContent=m.desc;
@@ -829,8 +880,8 @@ async function loadGameAssets(){
   }
 }
 loadGameAssets();
-const initialRoute=window.location.pathname.split('/').filter(Boolean)[0]||'combat';
-selectTab(modules[initialRoute]?initialRoute:'combat',false);
+const initialRoute=window.location.pathname.split('/').filter(Boolean)[0]||'home';
+selectTab(modules[initialRoute]?initialRoute:'home',false);
 
 async function loadPlayerProfile(userId){
   moduleContent.innerHTML='<div class="empty-state"><strong>Loading player profile…</strong><span>Fetching public profile and equipped items.</span></div>';

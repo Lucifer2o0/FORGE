@@ -22,7 +22,7 @@ async function loadHomeDashboard(){
       const names=document.createElement('div');names.className='home-war-names';names.textContent=(b.attacker?.countryName||'Unknown country')+' vs '+(b.defender?.countryName||'Unknown country');
       const winsA=Number.isFinite(Number(b.attacker?.wonRounds))?Number(b.attacker.wonRounds):(b.roundHistory||[]).filter(r=>r.winner==='attacker').length;
       const winsD=Number.isFinite(Number(b.defender?.wonRounds))?Number(b.defender.wonRounds):(b.roundHistory||[]).filter(r=>r.winner==='defender').length;
-      const score=document.createElement('strong');score.className='home-war-score';score.textContent=(b.roundHistory?.length?winsA+'–'+winsD:'—')+' VS';
+      const score=document.createElement('strong');score.className='home-war-score';const hasScore=b.attacker?.wonRounds!==null&&b.attacker?.wonRounds!==undefined&&b.defender?.wonRounds!==null&&b.defender?.wonRounds!==undefined;score.textContent=(hasScore?winsA+'–'+winsD:'—')+' VS';
       const total=Number(b.roundDamage?.attacker||0)+Number(b.roundDamage?.defender||0);
       const pct=total>0?Number(b.roundDamage.attacker)/total*100:0;
       const bar=document.createElement('div');bar.className='home-war-bar';const fill=document.createElement('i');fill.style.width=pct+'%';bar.append(fill);

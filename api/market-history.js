@@ -50,10 +50,14 @@ export default async function handler(req,res){
     const history=await readHistory();
     const snapshots=Array.isArray(history.snapshots)?history.snapshots:[];
     const target=now-24*60*60*1000;
-    const baseline=[...snapshots].reverse().find(s=>Number(s.timestamp)<=target);
-    const baselineFresh=baseline && target-Number(baseline.timestamp)<=3*60*60*1000;
+    const baseline=snapshots.reduce((best,s)=>{
+      const distance=Math.abs(Number(s.timestamp)-target);
+      return !best||distance<best.distance?{snapshot:s,distance}:best;
+    },null);
+    const baselineFresh=baseline && baseline.distance<=3*60*60*1000;
+    const baselineSnapshot=baselineFresh?baseline.snapshot:null;
     const enriched=items.map(item=>{
-      const previous=baselineFresh?Number(baseline.prices?.[item.code]):NaN;
+      const previous=baselineFresh?Number(baselineSnapshot.prices?.[item.code]):NaN;
       const change24h=Number.isFinite(previous)&&previous>0?((item.price-previous)/previous)*100:null;
       return {...item,change24h};
     });
@@ -61,7 +65,7 @@ export default async function handler(req,res){
       items:enriched,
       fetchedAt:new Date(now).toISOString(),
       historyReady:Boolean(baselineFresh),
-      baselineAt:baselineFresh?new Date(Number(baseline.timestamp)).toISOString():null,
+      baselineAt:baselineFresh?new Date(Number(baselineSnapshot.timestamp)).toISOString():null,
       historySamples:snapshots.length
     });
   }catch(error){

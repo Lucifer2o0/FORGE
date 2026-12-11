@@ -7,9 +7,10 @@ async function loadHomeDashboard(){
   if(gameTag)gameTag.textContent='Loading live WarEra data…';
   if(marketBox)marketBox.innerHTML='<p class="home-muted">Loading market prices…</p>';
   if(warsBox)warsBox.innerHTML='<p class="home-muted">Loading active battles…</p>';
-  const [warResult,marketResult]=await Promise.allSettled([
+  const [warResult,marketResult,statsResult]=await Promise.allSettled([
     fetch('/api/war-overview',{headers:{Accept:'application/json'}}).then(async r=>{const d=await r.json();if(!r.ok)throw new Error(d.error||'War data unavailable');return d;}),
-    fetch('/api/market-history',{headers:{Accept:'application/json'}}).then(async r=>{const d=await r.json();if(!r.ok)throw new Error(d.error||'Market data unavailable');return d;})
+    fetch('/api/market-history',{headers:{Accept:'application/json'}}).then(async r=>{const d=await r.json();if(!r.ok)throw new Error(d.error||'Market data unavailable');return d;}),
+    fetch('/api/sheikhdom-stats',{headers:{Accept:'application/json'}}).then(async r=>{const d=await r.json();if(!r.ok)throw new Error(d.error||'Unit statistics unavailable');return d;})
   ]);
   if(warResult.status==='fulfilled'){
     const d=warResult.value,items=Array.isArray(d.items)?d.items:[];
@@ -17,37 +18,77 @@ async function loadHomeDashboard(){
     document.querySelector('[data-home-stat="battles"]').textContent=items.length.toLocaleString();
     document.querySelector('[data-home-stat="countries"]').textContent=Number(d.countryCount??0).toLocaleString();
     if(gameTag)gameTag.textContent='Live · '+new Date(d.fetchedAt||Date.now()).toLocaleTimeString();
-    if(warsBox){warsBox.replaceChildren();items.slice(0,5).forEach(b=>{
-      const card=document.createElement('a');card.className='home-war-card';card.href='/war';
-      const names=document.createElement('div');names.className='home-war-names';names.textContent=(b.attacker?.countryName||'Unknown country')+' vs '+(b.defender?.countryName||'Unknown country');
-      const winsA=Number.isFinite(Number(b.attacker?.wonRounds))?Number(b.attacker.wonRounds):(b.roundHistory||[]).filter(r=>r.winner==='attacker').length;
-      const winsD=Number.isFinite(Number(b.defender?.wonRounds))?Number(b.defender.wonRounds):(b.roundHistory||[]).filter(r=>r.winner==='defender').length;
-      const score=document.createElement('strong');score.className='home-war-score';const hasScore=b.attacker?.wonRounds!==null&&b.attacker?.wonRounds!==undefined&&b.defender?.wonRounds!==null&&b.defender?.wonRounds!==undefined;score.textContent=(hasScore?winsA+'–'+winsD:'—')+' VS';
-      const total=Number(b.roundDamage?.attacker||0)+Number(b.roundDamage?.defender||0);
-      const pct=total>0?Number(b.roundDamage.attacker)/total*100:0;
-      const bar=document.createElement('div');bar.className='home-war-bar';const fill=document.createElement('i');fill.style.width=pct+'%';bar.append(fill);
-      const meta=document.createElement('span');meta.className='home-war-meta';meta.textContent='ROUND '+(b.currentRound??'—')+' · '+(total>0?Math.round(pct)+'% / '+Math.round(100-pct)+'% damage':'Damage unavailable');
-      card.append(names,score,bar,meta);warsBox.append(card);
-    });if(!items.length)warsBox.innerHTML='<p class="home-muted">No active battles were returned by WarEra.</p>';}
-  }else{if(gameTag)gameTag.textContent='Live data unavailable';if(warsBox)warsBox.innerHTML='<p class="home-muted">WarEra battle data is temporarily unavailable.</p>';}
+    if(warsBox){
+      warsBox.replaceChildren();
+      items.slice(0,5).forEach(b=>{
+        const card=document.createElement('a');card.className='home-war-card';card.href=b.id?'/war?battle='+encodeURIComponent(b.id):'/war';
+        const top=document.createElement('div');top.className='home-war-top';
+        const type=document.createElement('span');type.textContent=(b.type||'WAR').replaceAll('_',' ').toUpperCase();
+        const live=document.createElement('span');live.className='home-war-live';live.textContent='● LIVE';
+        top.append(type,live);
+        const attacker=b.attacker||{},defender=b.defender||{};
+        const history=Array.isArray(b.roundHistory)?b.roundHistory:[];
+        const leftLast=history.filter(r=>r.winner==='attacker').length;
+        const rightLast=history.filter(r=>r.winner==='defender').length;
+        const leftScore=Number.isFinite(Number(attacker.wonRounds))?Number(attacker.wonRounds):leftLast;
+        const rightScore=Number.isFinite(Number(defender.wonRounds))?Number(defender.wonRounds):rightLast;
+        const matchup=document.createElement('div');matchup.className='home-war-matchup';
+        const versus=document.createElement('span');versus.className='home-war-scoreline';
+        versus.innerHTML='<b></b><span>VS</span><b></b>';
+        versus.children[0].textContent=String(leftScore);
+        versus.children[2].textContent=String(rightScore);
+        matchup.append(makeWarCountry(attacker,b.roundDamage?.attacker,'Current round',leftLast+'–'+rightLast),versus,makeWarCountry(defender,b.roundDamage?.defender,'Current round',rightLast+'–'+leftLast));
+        const total=Number(b.roundDamage?.attacker||0)+Number(b.roundDamage?.defender||0);
+        const pct=total>0?Number(b.roundDamage.attacker)/total*100:0;
+        const bar=document.createElement('div');bar.className='home-war-bar';
+        const fill=document.createElement('i');fill.style.width=pct+'%';bar.append(fill);
+        const percentages=document.createElement('div');percentages.className='home-war-percentages';
+        const lp=document.createElement('span');lp.textContent=total>0?Math.round(pct)+'%':'—';
+        const rp=document.createElement('span');rp.textContent=total>0?Math.round(100-pct)+'%':'—';
+        percentages.append(lp,rp);
+        const foot=document.createElement('div');foot.className='home-war-foot';
+        foot.innerHTML='<span>CURRENT ROUND DAMAGE</span><span></span>';
+        foot.children[1].textContent=b.currentRound?'ROUND '+b.currentRound+(b.roundsToWin?' / '+b.roundsToWin:''):'LIVE';
+        const open=document.createElement('span');open.className='home-war-open';open.textContent='VIEW WAR DETAILS ↗';
+        card.append(top,matchup,bar,percentages,foot,open);warsBox.append(card);
+      });
+      if(!items.length)warsBox.innerHTML='<p class="home-muted">No active battles were returned by WarEra.</p>';
+    }
+  }else{
+    if(gameTag)gameTag.textContent='Live data unavailable';
+    if(warsBox)warsBox.innerHTML='<p class="home-muted">WarEra battle data is temporarily unavailable.</p>';
+  }
   if(marketResult.status==='fulfilled'){
     const items=Array.isArray(marketResult.value.items)?marketResult.value.items:[];
     const movers=items.filter(x=>Number.isFinite(x.change24h)).sort((a,b)=>Math.abs(b.change24h)-Math.abs(a.change24h)).slice(0,6);
-    if(marketBox){marketBox.replaceChildren();movers.forEach(item=>{
-      const link=document.createElement('a');link.className='home-market-row';link.href='/market';
-      const name=document.createElement('strong');name.textContent=item.name;
-      const price=document.createElement('span');price.textContent=Number(item.price).toLocaleString(undefined,{maximumFractionDigits:4});
-      const change=document.createElement('b');change.className='home-change '+(item.change24h>0?'up':item.change24h<0?'down':'');change.textContent=(item.change24h>0?'+':'')+item.change24h.toFixed(1)+'%';
-      link.append(name,price,change);marketBox.append(link);
-    });if(!movers.length)marketBox.innerHTML='<p class="home-muted">Daily movement is being collected. Percentage changes will appear after 24 hours of price history.</p>';}
+    if(marketBox){
+      marketBox.replaceChildren();
+      movers.forEach(item=>{
+        const link=document.createElement('a');link.className='home-market-row';link.href='/market';
+        const name=document.createElement('strong');name.textContent=item.name;
+        const price=document.createElement('span');price.textContent=Number(item.price).toLocaleString(undefined,{maximumFractionDigits:4});
+        const change=document.createElement('b');change.className='home-change '+(item.change24h>0?'up':item.change24h<0?'down':'');change.textContent=(item.change24h>0?'+':'')+item.change24h.toFixed(1)+'%';
+        link.append(name,price,change);marketBox.append(link);
+      });
+      if(!movers.length)marketBox.innerHTML='<p class="home-muted">Price history is updating in the background. Daily movement will appear as soon as the 24-hour baseline is ready.</p>';
+    }
   }else if(marketBox)marketBox.innerHTML='<p class="home-muted">Market prices are temporarily unavailable.</p>';
+  if(statsResult.status==='fulfilled'){
+    const d=statsResult.value;
+    const damage=document.querySelector('#home-total-damage');
+    const wars=document.querySelector('#home-wars-together');
+    if(damage)damage.textContent=d.totalDamage===null?'—':formatWarDamage(d.totalDamage);
+    if(wars)wars.textContent=d.warsFoughtTogether===null?'—':Number(d.warsFoughtTogether).toLocaleString();
+  }
 }
 
 let warRefreshTimer=null;
 function selectTab(key,navigate=true){
+if(key==='analyzer')key='war';
 if(warRefreshTimer){clearInterval(warRefreshTimer);warRefreshTimer=null;}
 const m=modules[key];if(!m)return;
-if(navigate&&window.location.pathname!==(key==='home'?'/':'/'+key))window.history.pushState({tab:key},'', key==='home'?'/':'/'+key);
+const targetPath=key==='home'?'/':'/'+key;
+if(navigate&&(window.location.pathname!==targetPath||(key==='war'&&window.location.search)))window.history.pushState({tab:key},'',targetPath);
 navItems.forEach(b=>b.classList.toggle('active',b.dataset.tab===key));
 const home=key==='home';
 document.querySelector('.family-hero').hidden=!home;
@@ -66,13 +107,13 @@ document.querySelector('#module-symbol').textContent=m.symbol;
 document.querySelector('#module-content').innerHTML='<div class="empty-state"><div class="empty-icon">'+m.symbol+'</div><strong>'+m.empty+'</strong><span>'+m.detail+'</span></div>';
 if(key==='market')loadEcoPrices();
 if(key==='build')renderBuildStart();
-if(key==='war'){loadWarOverview();warRefreshTimer=setInterval(()=>{if(window.location.pathname==='/war')loadWarOverview();},30000);}
+if(key==='war'){loadWarOverview(new URLSearchParams(window.location.search).get('battle'));warRefreshTimer=setInterval(()=>{if(window.location.pathname==='/war')loadWarOverview(new URLSearchParams(window.location.search).get('battle'));},30000);}
 if(key==='combat')renderCombatSearchForm();
 if(key==='player')renderPlayerPage();
 if(key==='analyzer')renderAnalyzerForm();
 }
 navItems.forEach(link=>link.addEventListener('click',event=>{event.preventDefault();selectTab(link.dataset.tab);}));
-window.addEventListener('popstate',()=>{const key=window.location.pathname.split('/').filter(Boolean)[0]||'home';selectTab(modules[key]?key:'combat',false);});
+window.addEventListener('popstate',()=>{const key=window.location.pathname.split('/').filter(Boolean)[0]||'home';selectTab(modules[key]?key:'home',false);});
 
 
 
@@ -105,8 +146,8 @@ function renderPlayerPage(){
   moduleContent.append(intro,form);
 }
 
-function renderAnalyzerForm(){
-  moduleContent.replaceChildren();
+function renderAnalyzerForm(target=moduleContent){
+  const host=target;host.replaceChildren();
   const intro=document.createElement('p');
   intro.className='combat-intro';
   intro.textContent='Analyze the latest hit records returned for a battle. Metrics describe this returned sample only, not the full battle history.';
@@ -133,24 +174,24 @@ function renderAnalyzerForm(){
     const id=input.value.trim();
     if(id)loadAnalyzer(id);
   });
-  moduleContent.append(intro,form);
+  host.append(intro,form);
 }
 
-async function loadAnalyzer(battleId){
-  moduleContent.innerHTML='<div class="empty-state"><strong>Analyzing latest hits…</strong><span>Calculating metrics from the records returned by WarEra.</span></div>';
+async function loadAnalyzer(battleId,target=moduleContent){
+  const host=target;host.innerHTML='<div class="empty-state"><strong>Analyzing latest hits…</strong><span>Calculating metrics from the records returned by WarEra.</span></div>';
   try{
     const response=await fetch('/api/combat-details?id='+encodeURIComponent(battleId),{headers:{Accept:'application/json'}});
     const data=await response.json();
     if(!response.ok)throw new Error(data.error || 'Could not load battle data.');
-    renderAnalyzerSummary(data);
+    renderAnalyzerSummary(data,host);
   }catch(error){
     showToast(error.message || 'Could not analyze battle.');
-    renderAnalyzerForm();
+    renderAnalyzerForm(host);
   }
 }
 
-function renderAnalyzerSummary(data){
-  moduleContent.replaceChildren();
+function renderAnalyzerSummary(data,target=moduleContent){
+  const host=target;host.replaceChildren();
   const battle=data.battle || {};
   const header=document.createElement('div');
   header.className='combat-detail-header';
@@ -162,7 +203,7 @@ function renderAnalyzerSummary(data){
   back.textContent='← CHANGE BATTLE';
   back.addEventListener('click',renderAnalyzerForm);
   header.append(title,back);
-  moduleContent.append(header);
+  host.append(header);
   const id=document.createElement('p');
   id.className='combat-next-tick';
   id.textContent='BATTLE · '+(battle.id || '—')+' · '+(battle.type || 'UNKNOWN').toUpperCase();
@@ -319,10 +360,8 @@ function renderCombatDetails(data){
   analyze.className='view-player-button';
   analyze.textContent='ANALYZE SAMPLE';
   analyze.addEventListener('click',()=>{
-    selectTab('analyzer');
-    const field=document.querySelector('#analyzer-battle-id');
-    if(field)field.value=battle.id || '';
-    if(battle.id)loadAnalyzer(battle.id);
+    window.history.pushState({tab:'war'},'','/war?analyze='+encodeURIComponent(battle.id||'')+'#analyzer');
+    selectTab('war',false);
   });
   header.append(title,state,back,analyze);
   moduleContent.append(header);
@@ -435,13 +474,13 @@ function renderCombatDetails(data){
   });
 }
 
-async function loadWarOverview(){
+async function loadWarOverview(selectedBattleId=null){
   moduleContent.innerHTML='<div class="empty-state"><strong>Loading active battles…</strong><span>Fetching current battle and war summaries from WarEra.</span></div>';
   try{
     const response=await fetch('/api/war-overview',{headers:{Accept:'application/json'}});
     const data=await response.json();
     if(!response.ok)throw new Error(data.error || 'Could not load war data.');
-    renderWarOverview(Array.isArray(data.items)?data.items:[],data.fetchedAt);
+    renderWarOverview(Array.isArray(data.items)?data.items:[],data.fetchedAt,selectedBattleId);
   }catch(error){
     showToast(error.message || 'Could not load war data.');
     moduleContent.innerHTML='<div class="empty-state"><strong>War data unavailable</strong><span>Try again in a moment.</span></div>';
@@ -487,8 +526,9 @@ function makeWarCountry(side,damage,label,record){
   country.append(flag,textWrap);
   return country;
 }
-function renderWarOverview(items,fetchedAt){
+function renderWarOverview(items,fetchedAt,selectedBattleId=null){
   moduleContent.replaceChildren();
+  const selected=selectedBattleId?items.filter(item=>item.id===selectedBattleId):items;
   const toolbar=document.createElement('div');
   toolbar.className='war-toolbar';
   const summary=document.createElement('div');
@@ -502,15 +542,16 @@ function renderWarOverview(items,fetchedAt){
   refresh.type='button';refresh.className='view-player-button';refresh.textContent='↻ REFRESH';
   refresh.addEventListener('click',loadWarOverview);
   toolbar.append(summary,refresh);
+  if(selectedBattleId){const all=document.createElement('button');all.type='button';all.className='profile-back-button';all.textContent='← SEE ALL WARS';all.addEventListener('click',()=>{window.history.pushState({tab:'war'},'','/war');loadWarOverview();});toolbar.append(all);}
   moduleContent.append(toolbar);
-  if(!items.length){
+  if(!selected.length){
     const empty=document.createElement('div');empty.className='empty-state';
     const title=document.createElement('strong');title.textContent='No active battles';
     const detail=document.createElement('span');detail.textContent='WarEra returned no active battles right now.';
     empty.append(title,detail);moduleContent.append(empty);return;
   }
   const list=document.createElement('div');list.className='war-front-list';
-  items.forEach(battle=>{
+  selected.forEach(battle=>{
     const attacker=battle.attacker||{},defender=battle.defender||{};
     const leftDamage=Number(battle.roundDamage?.attacker);
     const rightDamage=Number(battle.roundDamage?.defender);
@@ -519,8 +560,10 @@ function renderWarOverview(items,fetchedAt){
     const leftShare=total>0?Math.max(0,Math.min(100,leftDamage/total*100)):50;
     const rightShare=100-leftShare;
     const history=Array.isArray(battle.roundHistory)?battle.roundHistory:[];
-    const leftWins=history.filter(round=>round.winner==='attacker').length;
-    const rightWins=history.filter(round=>round.winner==='defender').length;
+    const leftLast=history.filter(round=>round.winner==='attacker').length;
+    const rightLast=history.filter(round=>round.winner==='defender').length;
+    const leftWins=Number.isFinite(Number(attacker.wonRounds))?Number(attacker.wonRounds):leftLast;
+    const rightWins=Number.isFinite(Number(defender.wonRounds))?Number(defender.wonRounds):rightLast;
     const card=document.createElement('article');card.className='war-front-card';
     const top=document.createElement('div');top.className='war-front-top';
     const type=document.createElement('span');type.className='war-front-type';type.textContent=(battle.type||'BATTLE').replaceAll('_',' ').toUpperCase();
@@ -528,7 +571,7 @@ function renderWarOverview(items,fetchedAt){
     top.append(type,live);
     const matchup=document.createElement('div');matchup.className='war-matchup';
     const vs=document.createElement('span');vs.className='war-vs';vs.textContent='VS';
-    matchup.append(makeWarCountry(attacker,leftDamage,'Current round',leftWins+'–'+rightWins),vs,makeWarCountry(defender,rightDamage,'Current round',rightWins+'–'+leftWins));
+    matchup.append(makeWarCountry(attacker,leftDamage,'Current round',leftLast+'–'+rightLast),vs,makeWarCountry(defender,rightDamage,'Current round',rightLast+'–'+leftLast));
     const barWrap=document.createElement('div');barWrap.className='war-damage-wrap';
     const bar=document.createElement('div');bar.className='war-damage-bar';
     const left=document.createElement('span');left.className='war-damage-left';left.style.width=leftShare+'%';
@@ -548,6 +591,16 @@ function renderWarOverview(items,fetchedAt){
     card.append(top,matchup,barWrap,legend,foot,actions);list.append(card);
   });
   moduleContent.append(list);
+  const analyzer=document.createElement('section');analyzer.className='war-analyzer-embed';analyzer.id='analyzer';
+  const analyzerHead=document.createElement('div');analyzerHead.className='war-analyzer-head';
+  const analyzerTitle=document.createElement('h3');analyzerTitle.textContent='BATTLE SAMPLE ANALYZER';
+  const analyzerSub=document.createElement('p');analyzerSub.textContent='Compact hit breakdown · latest records returned by WarEra';
+  analyzerHead.append(analyzerTitle,analyzerSub);analyzer.append(analyzerHead);
+  const analyzerBody=document.createElement('div');analyzerBody.className='war-analyzer-body';analyzer.append(analyzerBody);
+  moduleContent.append(analyzer);renderAnalyzerForm(analyzerBody);
+  const analyzeId=new URLSearchParams(window.location.search).get('analyze');
+  if(analyzeId)loadAnalyzer(analyzeId,analyzerBody);
+  if(window.location.hash==='#analyzer')analyzer.scrollIntoView({behavior:'smooth',block:'start'});
 }
 async function loadEcoPrices(){
   moduleContent.innerHTML='<div class="empty-state"><strong>Loading market prices…</strong><span>Fetching current item prices from WarEra.</span></div>';
@@ -578,7 +631,7 @@ function renderEcoPrices(items,fetchedAt,historyReady){
   const toolbar=document.createElement('div');
   toolbar.className='eco-toolbar';
   const stamp=document.createElement('span');
-  stamp.textContent=(fetchedAt?'Live prices · '+new Date(fetchedAt).toLocaleString():'Live API prices')+(historyReady?' · 24h history ready':' · building 24h history');
+  stamp.textContent=fetchedAt?'Live prices · '+new Date(fetchedAt).toLocaleString():'Live API prices';
   const refresh=document.createElement('button');
   refresh.type='button';
   refresh.className='view-player-button';
@@ -594,18 +647,14 @@ function renderEcoPrices(items,fetchedAt,historyReady){
     identity.className='eco-price-identity';
     const name=document.createElement('strong');
     name.textContent=item.name || item.code;
-    const code=document.createElement('span');
-    code.textContent=item.code;
-    identity.append(name,code);
+    identity.append(name);
     const valueWrap=document.createElement('div');
     valueWrap.className='eco-price-value-wrap';
     const price=document.createElement('strong');
     price.className='eco-price-value';
     price.textContent=Number(item.price).toLocaleString(undefined,{maximumFractionDigits:4})+' coins';
-    const change=document.createElement('span');
-    change.className='eco-price-change '+(item.change24h>0?'up':item.change24h<0?'down':'');
-    change.textContent=Number.isFinite(item.change24h)?((item.change24h>0?'+':'')+item.change24h.toFixed(1)+'% · 24h'):'Collecting 24h data';
-    valueWrap.append(price,change);
+    valueWrap.append(price);
+    if(Number.isFinite(item.change24h)){const change=document.createElement('span');change.className='eco-price-change '+(item.change24h>0?'up':item.change24h<0?'down':'');change.textContent=(item.change24h>0?'+':'')+item.change24h.toFixed(1)+'% · 24h';valueWrap.append(change);}
     row.append(identity,valueWrap);
     list.append(row);
   });
@@ -887,6 +936,7 @@ async function loadGameAssets(){
 }
 loadGameAssets();
 const initialRoute=window.location.pathname.split('/').filter(Boolean)[0]||'home';
+if(initialRoute==='analyzer')window.history.replaceState({tab:'war'},'','/war#analyzer');
 selectTab(modules[initialRoute]?initialRoute:'home',false);
 
 async function loadPlayerProfile(userId){

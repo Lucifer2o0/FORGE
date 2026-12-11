@@ -479,3 +479,11 @@ button:disabled{opacity:.55;cursor:wait;transform:none!important}
 .home-cta>div{display:flex;flex-direction:column;gap:10px}
 @media(max-width:900px){.home-tools-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.home-panels{grid-template-columns:1fr}.home-family{grid-template-columns:1fr}}
 @media(max-width:620px){.home-dashboard{margin:0 -16px}.home-section{padding:50px 18px}.home-tools-grid,.home-steps{grid-template-columns:1fr}.home-tool-card{min-height:185px}.home-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.home-stat:last-child{grid-column:1/-1}.home-head-row{align-items:flex-start;flex-direction:column}.home-cta{padding:45px 18px;align-items:flex-start;flex-direction:column}.home-panel{padding:17px}.home-market-row{grid-template-columns:minmax(0,1fr) auto}.home-market-row>span{display:none}}
+
+
+.eco-price-value-wrap{display:flex;flex-direction:column;align-items:flex-end;gap:4px;min-width:0}
+.eco-price-change{font:600 11px 'IBM Plex Sans Arabic','Segoe UI',sans-serif;color:var(--text-muted);white-space:nowrap}
+.eco-price-change.up{color:#9baa68}.eco-price-change.down{color:#cf765d}
+.eco-price-change:not(.up):not(.down){font-weight:400}
+.eco-price-row{gap:14px}
+@media(max-width:620px){.eco-price-value-wrap{align-items:flex-start}.eco-price-change{font-size:12px}}

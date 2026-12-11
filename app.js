@@ -72,7 +72,7 @@ if(key==='player')renderPlayerPage();
 if(key==='analyzer')renderAnalyzerForm();
 }
 navItems.forEach(link=>link.addEventListener('click',event=>{event.preventDefault();selectTab(link.dataset.tab);}));
-window.addEventListener('popstate',()=>{const key=window.location.pathname.split('/').filter(Boolean)[0]||'combat';selectTab(modules[key]?key:'combat',false);});
+window.addEventListener('popstate',()=>{const key=window.location.pathname.split('/').filter(Boolean)[0]||'home';selectTab(modules[key]?key:'combat',false);});
 
 
 

@@ -27,9 +27,7 @@ export default async function handler(req,res) {
       name:result.value.unit.name??null,
       damage:finite(result.value.unit.damage??result.value.unit.rankings?.muDamages?.value)??finite(rankingRows.find(row=>row?.mu===UNIT_IDS[index]||row?._id===UNIT_IDS[index])?.value)??(result.value.memberRows.length?result.value.memberDamage:null),
       members:Array.isArray(result.value.unit.members)?result.value.unit.members.length:(result.value.memberRows.length||null),
-      warsFought:finite(result.value.unit.warsFought??result.value.unit.warsCount??result.value.unit.totalWarsFought)??(Array.isArray(result.value.unit.wars)?result.value.unit.wars.length:(Array.isArray(result.value.unit.battles)?new Set(result.value.unit.battles.map(b=>b?.war??b).filter(Boolean)).size:null)),
-      availableFields:Object.keys(result.value.unit),
-      rankingKeys:Object.keys(result.value.unit.rankings??{})
+      warsFought:finite(result.value.unit.warsFought??result.value.unit.warsCount??result.value.unit.totalWarsFought)??(Array.isArray(result.value.unit.wars)?result.value.unit.wars.length:(Array.isArray(result.value.unit.battles)?new Set(result.value.unit.battles.map(b=>b?.war??b).filter(Boolean)).size:null))
     }:null);
     const available=units.filter(Boolean);
     if(!available.length)throw new Error("Military unit profiles unavailable.");

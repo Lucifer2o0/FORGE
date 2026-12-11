@@ -552,17 +552,17 @@ function renderWarOverview(items,fetchedAt){
 async function loadEcoPrices(){
   moduleContent.innerHTML='<div class="empty-state"><strong>Loading market prices…</strong><span>Fetching current item prices from WarEra.</span></div>';
   try{
-    const response=await fetch('/api/eco-prices',{headers:{Accept:'application/json'}});
+    const response=await fetch('/api/market-history',{headers:{Accept:'application/json'}});
     const data=await response.json();
     if(!response.ok)throw new Error(data.error || 'Could not load market prices.');
-    renderEcoPrices(Array.isArray(data.items)?data.items:[],data.fetchedAt);
+    renderEcoPrices(Array.isArray(data.items)?data.items:[],data.fetchedAt,data.historyReady);
   }catch(error){
     showToast(error.message || 'Could not load market prices.');
     moduleContent.innerHTML='<div class="empty-state"><strong>Market prices unavailable</strong><span>Try again in a moment.</span></div>';
   }
 }
 
-function renderEcoPrices(items,fetchedAt){
+function renderEcoPrices(items,fetchedAt,historyReady){
   moduleContent.replaceChildren();
   if(!items.length){
     const empty=document.createElement('div');
@@ -578,7 +578,7 @@ function renderEcoPrices(items,fetchedAt){
   const toolbar=document.createElement('div');
   toolbar.className='eco-toolbar';
   const stamp=document.createElement('span');
-  stamp.textContent=fetchedAt?'API snapshot · '+new Date(fetchedAt).toLocaleString():'Live API snapshot';
+  stamp.textContent=(fetchedAt?'Live prices · '+new Date(fetchedAt).toLocaleString():'Live API prices')+(historyReady?' · 24h history ready':' · building 24h history');
   const refresh=document.createElement('button');
   refresh.type='button';
   refresh.className='view-player-button';
@@ -597,10 +597,16 @@ function renderEcoPrices(items,fetchedAt){
     const code=document.createElement('span');
     code.textContent=item.code;
     identity.append(name,code);
+    const valueWrap=document.createElement('div');
+    valueWrap.className='eco-price-value-wrap';
     const price=document.createElement('strong');
     price.className='eco-price-value';
     price.textContent=Number(item.price).toLocaleString(undefined,{maximumFractionDigits:4})+' coins';
-    row.append(identity,price);
+    const change=document.createElement('span');
+    change.className='eco-price-change '+(item.change24h>0?'up':item.change24h<0?'down':'');
+    change.textContent=Number.isFinite(item.change24h)?((item.change24h>0?'+':'')+item.change24h.toFixed(1)+'% · 24h'):'Collecting 24h data';
+    valueWrap.append(price,change);
+    row.append(identity,valueWrap);
     list.append(row);
   });
   moduleContent.append(toolbar,list);

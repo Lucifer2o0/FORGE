@@ -114,7 +114,13 @@ export default async function handler(req, res) {
       };
     }));
 
-    return send(res, 200, { items, fetchedAt: new Date().toISOString() });
+    const activeWarIds = new Set(items.map(item => item.warId).filter(Boolean));
+    return send(res, 200, {
+      items,
+      activeWars: activeWarIds.size,
+      countryCount: countries.size,
+      fetchedAt: new Date().toISOString()
+    });
   } catch (error) {
     const status = Number(error?.data?.httpStatus ?? error?.cause?.status ?? 502);
     if (status === 429) return send(res, 429, { error: "WarEra API rate limit reached. Please wait and try again." });

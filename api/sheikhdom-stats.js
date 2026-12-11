@@ -13,15 +13,22 @@ function send(res,status,body) {
 export default async function handler(req,res) {
   if(req.method!=="GET"){res.setHeader("Allow","GET");return send(res,405,{error:"Method not allowed."});}
   try {
-    const results=await Promise.allSettled(UNIT_IDS.map(muId=>api.mu.getById({muId})));
+    const results=await Promise.allSettled(UNIT_IDS.map(async muId=>{
+      const [unitResult,membersResult]=await Promise.allSettled([api.mu.getById({muId}),api.muMember.getByMu({muId})]);
+      if(unitResult.status!=="fulfilled"||!unitResult.value)throw unitResult.status==="rejected"?unitResult.reason:new Error("Unit unavailable.");
+      const unit=unitResult.value;
+      const memberRows=membersResult.status==="fulfilled"?(Array.isArray(membersResult.value)?membersResult.value:Array.isArray(membersResult.value?.items)?membersResult.value.items:[]):[];
+      const memberDamage=memberRows.reduce((sum,member)=>sum+(finite(member?.totalDamagesCount)??0),0);
+      return {unit,memberRows,memberDamage};
+    }));
     const units=results.map((result,index)=>result.status==="fulfilled"&&result.value?{
       id:UNIT_IDS[index],
-      name:result.value.name??null,
-      damage:finite(result.value.damage??result.value.rankings?.muDamages?.value),
-      members:Array.isArray(result.value.members)?result.value.members.length:null,
-      warsFought:finite(result.value.warsFought??result.value.warsCount??result.value.totalWarsFought)??(Array.isArray(result.value.wars)?result.value.wars.length:(Array.isArray(result.value.battles)?new Set(result.value.battles.map(b=>b?.war??b).filter(Boolean)).size:null)),
-      availableFields:Object.keys(result.value),
-      rankingKeys:Object.keys(result.value.rankings??{})
+      name:result.value.unit.name??null,
+      damage:finite(result.value.unit.damage??result.value.unit.rankings?.muDamages?.value)??(result.value.memberRows.length?result.value.memberDamage:null),
+      members:Array.isArray(result.value.unit.members)?result.value.unit.members.length:(result.value.memberRows.length||null),
+      warsFought:finite(result.value.unit.warsFought??result.value.unit.warsCount??result.value.unit.totalWarsFought)??(Array.isArray(result.value.unit.wars)?result.value.unit.wars.length:(Array.isArray(result.value.unit.battles)?new Set(result.value.unit.battles.map(b=>b?.war??b).filter(Boolean)).size:null)),
+      availableFields:Object.keys(result.value.unit),
+      rankingKeys:Object.keys(result.value.unit.rankings??{})
     }:null);
     const available=units.filter(Boolean);
     if(!available.length)throw new Error("Military unit profiles unavailable.");

@@ -487,3 +487,68 @@ button:disabled{opacity:.55;cursor:wait;transform:none!important}
 .eco-price-change:not(.up):not(.down){font-weight:400}
 .eco-price-row{gap:14px}
 @media(max-width:620px){.eco-price-value-wrap{align-items:flex-start}.eco-price-change{font-size:12px}}
+
+
+/* Homepage and merged War analyzer refinements */
+.home-tool-card,.home-tool-card *,.home-market-row,.home-market-row *,.home-war-card,.home-war-card *,.home-join-link,.nav-item,.footer-links a{text-decoration:none!important}
+.home-tool-card h3,.home-tool-card p,.home-tool-card b{ text-decoration:none!important}
+.home-tool-card:hover,.home-market-row:hover,.home-war-card:hover{text-decoration:none!important}
+.home-stat-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+.home-war-card{display:block;padding:15px 15px 13px;margin-top:11px;border:1px solid var(--border);border-radius:12px;background:linear-gradient(145deg,#1b1712,#100d0a);color:var(--text);transition:border-color .2s,transform .2s,background .2s}
+.home-war-card:hover{border-color:var(--accent-dark);background:#201910;transform:translateY(-2px);color:var(--text)}
+.home-war-top,.home-war-foot,.home-war-percentages{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.home-war-top{font:10px 'IBM Plex Sans Arabic',sans-serif;letter-spacing:.1em;color:var(--text-muted);margin-bottom:12px}
+.home-war-live{color:#9baa68;font-size:10px}
+.home-war-matchup{display:grid;grid-template-columns:minmax(0,1fr) 78px minmax(0,1fr);align-items:center;gap:8px}
+.home-war-scoreline,.war-vs-score{display:flex;align-items:center;justify-content:center;gap:6px;color:var(--accent-light);font:700 15px 'Cinzel',Georgia,serif;white-space:nowrap}
+.home-war-scoreline span,.war-vs-score span{font:600 9px 'IBM Plex Sans Arabic',sans-serif;color:var(--text-muted);border:1px solid var(--border);border-radius:50%;width:27px;height:27px;display:grid;place-items:center}
+.home-war-scoreline b,.war-vs-score b{font:700 16px 'Cinzel',Georgia,serif}
+.home-war-card .war-country{gap:8px}
+.home-war-card .war-country-flag{width:32px;height:23px;flex-basis:32px}
+.home-war-card .war-country strong{font-size:12px}
+.home-war-card .war-country-damage{font-size:11px;color:var(--accent-light)}
+.home-war-card .war-country-meta{font-size:9px;color:var(--text-muted);margin-top:3px}
+.home-war-bar{height:7px;margin-top:13px;border-radius:10px;background:#34291e;overflow:hidden}
+.home-war-bar i{display:block;height:100%;background:linear-gradient(90deg,var(--accent-dark),var(--accent-light));border-radius:10px}
+.home-war-percentages{font:10px 'IBM Plex Sans Arabic',sans-serif;color:var(--text-muted);margin-top:5px}
+.home-war-foot{font:9px 'IBM Plex Sans Arabic',sans-serif;color:var(--text-muted);margin-top:13px;padding-top:10px;border-top:1px solid var(--border)}
+.home-war-open{display:block;margin-top:12px;color:var(--accent);font-size:10px;letter-spacing:.08em}
+.home-family-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.home-family-stat{padding:21px;border:1px solid var(--border);border-radius:13px;background:linear-gradient(145deg,#1b1712,#100d0a);display:flex;flex-direction:column;gap:7px;min-width:0}
+.home-family-stat b{font:700 clamp(23px,2.6vw,34px) 'Cinzel',Georgia,serif;color:var(--accent-light);overflow-wrap:anywhere}
+.home-family-stat span{font-size:12px;color:var(--text-muted)}
+.home-join-link{margin-top:5px}
+.eco-price-row{padding:15px 17px;min-height:66px}
+.eco-price-identity strong{font-size:15px;color:var(--accent-light);font-weight:600;letter-spacing:.01em}
+.eco-price-identity span{display:none!important}
+.eco-price-value{font-size:14px!important;color:var(--accent-light)!important}
+.eco-price-value-wrap{gap:4px}
+.eco-price-change{font-size:11px}
+.war-vs-score{flex-direction:row;gap:6px}
+.war-analyzer-embed{margin-top:25px;padding:20px;border:1px solid var(--border);border-radius:14px;background:linear-gradient(145deg,#19140f,#100d0a)}
+.war-analyzer-head{margin-bottom:15px}
+.war-analyzer-head h3{font:700 15px 'Cinzel',Georgia,serif;color:var(--accent-light);letter-spacing:.06em;margin:0 0 5px}
+.war-analyzer-head p{font-size:12px;color:var(--text-muted);margin:0}
+.war-analyzer-embed .combat-round-stats{grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.war-analyzer-embed .profile-stat{padding:11px}
+.war-analyzer-embed .profile-stat strong{font-size:15px}
+.war-analyzer-embed .profile-stat span{font-size:9px}
+.war-analyzer-embed .analyzer-side h4{font-size:10px}
+.war-analyzer-embed .analyzer-weapon-row{padding:8px 10px}
+.war-analyzer-embed .analyzer-disclaimer{font-size:10px}
+@media(max-width:900px){
+ .home-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .war-analyzer-embed .combat-round-stats{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:620px){
+ .home-war-matchup{grid-template-columns:minmax(0,1fr) 58px minmax(0,1fr);gap:5px}
+ .home-war-card .war-country{gap:5px}
+ .home-war-card .war-country-flag{width:27px;height:20px;flex-basis:27px}
+ .home-war-card .war-country strong{font-size:10px}
+ .home-war-scoreline{gap:3px;font-size:12px}
+ .home-war-scoreline span{width:23px;height:23px;font-size:8px}
+ .home-family-stats{gap:8px}
+ .home-family-stat{padding:15px}
+ .war-analyzer-embed{padding:14px}
+ .war-analyzer-embed .combat-round-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+}

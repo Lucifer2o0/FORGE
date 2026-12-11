@@ -49,6 +49,15 @@ export default async function handler(req,res){
     }
     const history=await readHistory();
     const snapshots=Array.isArray(history.snapshots)?history.snapshots:[];
+    const last=snapshots.at(-1);
+    if(!last || now-Number(last.timestamp)>=23*60*60*1000){
+      snapshots.push({timestamp:now,prices:Object.fromEntries(items.map(item=>[item.code,item.price]))});
+      const retained=snapshots.filter(s=>Number(s.timestamp)>=now-8*24*60*60*1000);
+      await put(HISTORY_PATH,JSON.stringify({snapshots:retained}),{
+        access:"private",addRandomSuffix:false,allowOverwrite:true,contentType:"application/json",cacheControlMaxAge:60
+      });
+      history.snapshots=retained;
+    }
     const target=now-24*60*60*1000;
     const baseline=snapshots.reduce((best,s)=>{
       const distance=Math.abs(Number(s.timestamp)-target);

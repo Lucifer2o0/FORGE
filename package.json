@@ -8,10 +8,11 @@
   },
   "scripts": {
     "dev": "vercel dev",
-    "check": "node --check app.js && node --check api/player-search.js && node --check api/player-profile.js && node --check api/game-assets.js && node --check api/eco-prices.js && node --check api/war-overview.js && node --check api/combat-details.js"
+    "check": "node --check app.js && node --check api/player-search.js && node --check api/player-profile.js && node --check api/game-assets.js && node --check api/eco-prices.js && node --check api/war-overview.js && node --check api/combat-details.js && node --check api/market-history.js"
   },
   "dependencies": {
-    "@wareraprojects/api": "0.5.0"
+    "@wareraprojects/api": "0.5.0",
+    "@vercel/blob": "^2.9.0"
   },
   "devDependencies": {
     "vercel": "68.7.0"

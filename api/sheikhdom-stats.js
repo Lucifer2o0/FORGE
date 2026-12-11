@@ -19,7 +19,7 @@ export default async function handler(req,res) {
       name:result.value.name??null,
       damage:finite(result.value.damage),
       members:Array.isArray(result.value.members)?result.value.members.length:null,
-      warsFought:finite(result.value.warsFought??result.value.warsCount??result.value.totalWarsFought)
+      warsFought:finite(result.value.warsFought??result.value.warsCount??result.value.totalWarsFought)??(Array.isArray(result.value.wars)?result.value.wars.length:(Array.isArray(result.value.battles)?new Set(result.value.battles.map(b=>b?.war??b).filter(Boolean)).size:null))
     }:null);
     const available=units.filter(Boolean);
     if(!available.length)throw new Error("Military unit profiles unavailable.");

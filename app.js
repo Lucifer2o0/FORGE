@@ -30,8 +30,8 @@ async function loadHomeDashboard(){
         const history=Array.isArray(b.roundHistory)?b.roundHistory:[];
         const leftLast=history.filter(r=>r.winner==='attacker').length;
         const rightLast=history.filter(r=>r.winner==='defender').length;
-        const leftScore=Number.isFinite(Number(attacker.wonRounds))?Number(attacker.wonRounds):leftLast;
-        const rightScore=Number.isFinite(Number(defender.wonRounds))?Number(defender.wonRounds):rightLast;
+        const leftScore=attacker.wonRounds!==null&&attacker.wonRounds!==undefined?Number(attacker.wonRounds):leftLast;
+        const rightScore=defender.wonRounds!==null&&defender.wonRounds!==undefined?Number(defender.wonRounds):rightLast;
         const matchup=document.createElement('div');matchup.className='home-war-matchup';
         const versus=document.createElement('span');versus.className='home-war-scoreline';
         versus.innerHTML='<b></b><span>VS</span><b></b>';
@@ -110,7 +110,6 @@ if(key==='build')renderBuildStart();
 if(key==='war'){loadWarOverview(new URLSearchParams(window.location.search).get('battle'));warRefreshTimer=setInterval(()=>{if(window.location.pathname==='/war')loadWarOverview(new URLSearchParams(window.location.search).get('battle'));},30000);}
 if(key==='combat')renderCombatSearchForm();
 if(key==='player')renderPlayerPage();
-if(key==='analyzer')renderAnalyzerForm();
 }
 navItems.forEach(link=>link.addEventListener('click',event=>{event.preventDefault();selectTab(link.dataset.tab);}));
 window.addEventListener('popstate',()=>{const key=window.location.pathname.split('/').filter(Boolean)[0]||'home';selectTab(modules[key]?key:'home',false);});
@@ -172,7 +171,7 @@ function renderAnalyzerForm(target=moduleContent){
   form.addEventListener('submit',event=>{
     event.preventDefault();
     const id=input.value.trim();
-    if(id)loadAnalyzer(id);
+    if(id)loadAnalyzer(id,host);
   });
   host.append(intro,form);
 }
@@ -201,19 +200,19 @@ function renderAnalyzerSummary(data,target=moduleContent){
   back.type='button';
   back.className='profile-back-button';
   back.textContent='← CHANGE BATTLE';
-  back.addEventListener('click',renderAnalyzerForm);
+  back.addEventListener('click',()=>renderAnalyzerForm(host));
   header.append(title,back);
   host.append(header);
   const id=document.createElement('p');
   id.className='combat-next-tick';
   id.textContent='BATTLE · '+(battle.id || '—')+' · '+(battle.type || 'UNKNOWN').toUpperCase();
-  moduleContent.append(id);
+  host.append(id);
 
   if(!data.lastHits){
     const empty=document.createElement('p');
     empty.className='profile-empty';
     empty.textContent='WarEra did not return recent hit records for this battle.';
-    moduleContent.append(empty);
+    host.append(empty);
     return;
   }
 
@@ -287,12 +286,12 @@ function renderAnalyzerSummary(data,target=moduleContent){
       weaponList.append(row);
     });
     section.append(weaponList);
-    moduleContent.append(section);
+    host.append(section);
   });
   const note=document.createElement('p');
   note.className='analyzer-disclaimer';
   note.textContent='Sample-based metrics only. WarEra returned up to 30 recent hit records per side; these figures are not lifetime or full-round totals.';
-  moduleContent.append(note);
+  host.append(note);
 }
 
 function renderCombatSearchForm(){
@@ -540,7 +539,7 @@ function renderWarOverview(items,fetchedAt,selectedBattleId=null){
   summary.append(stamp,sub);
   const refresh=document.createElement('button');
   refresh.type='button';refresh.className='view-player-button';refresh.textContent='↻ REFRESH';
-  refresh.addEventListener('click',loadWarOverview);
+  refresh.addEventListener('click',()=>loadWarOverview(selectedBattleId));
   toolbar.append(summary,refresh);
   if(selectedBattleId){const all=document.createElement('button');all.type='button';all.className='profile-back-button';all.textContent='← SEE ALL WARS';all.addEventListener('click',()=>{window.history.pushState({tab:'war'},'','/war');loadWarOverview();});toolbar.append(all);}
   moduleContent.append(toolbar);
@@ -562,8 +561,8 @@ function renderWarOverview(items,fetchedAt,selectedBattleId=null){
     const history=Array.isArray(battle.roundHistory)?battle.roundHistory:[];
     const leftLast=history.filter(round=>round.winner==='attacker').length;
     const rightLast=history.filter(round=>round.winner==='defender').length;
-    const leftWins=Number.isFinite(Number(attacker.wonRounds))?Number(attacker.wonRounds):leftLast;
-    const rightWins=Number.isFinite(Number(defender.wonRounds))?Number(defender.wonRounds):rightLast;
+    const leftWins=attacker.wonRounds!==null&&attacker.wonRounds!==undefined?Number(attacker.wonRounds):leftLast;
+    const rightWins=defender.wonRounds!==null&&defender.wonRounds!==undefined?Number(defender.wonRounds):rightLast;
     const card=document.createElement('article');card.className='war-front-card';
     const top=document.createElement('div');top.className='war-front-top';
     const type=document.createElement('span');type.className='war-front-type';type.textContent=(battle.type||'BATTLE').replaceAll('_',' ').toUpperCase();

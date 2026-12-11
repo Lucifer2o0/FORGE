@@ -568,7 +568,7 @@ function renderWarOverview(items,fetchedAt,selectedBattleId=null){
     const type=document.createElement('span');type.className='war-front-type';type.textContent=(battle.type||'BATTLE').replaceAll('_',' ').toUpperCase();
     const live=document.createElement('span');live.className='war-front-live';live.innerHTML='<i></i> LIVE';
     top.append(type,live);
-    const matchup=document.createElement('div');matchup.className='war-matchup';
+    const matchup=document.createElement('div');matchup.className='war-matchup war-matchup-score';
     const vs=document.createElement('span');vs.className='war-vs war-vs-score';vs.innerHTML='<b></b><span>VS</span><b></b>';vs.children[0].textContent=String(leftWins);vs.children[2].textContent=String(rightWins);
     matchup.append(makeWarCountry(attacker,leftDamage,'Current round',leftLast+'–'+rightLast),vs,makeWarCountry(defender,rightDamage,'Current round',rightLast+'–'+leftLast));
     const barWrap=document.createElement('div');barWrap.className='war-damage-wrap';

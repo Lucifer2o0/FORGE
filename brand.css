@@ -451,8 +451,8 @@ button:disabled{opacity:.55;cursor:wait;transform:none!important}
 .home-panel-title a{font-size:11px;letter-spacing:.06em;color:var(--accent)}
 .home-war-card{position:relative;display:block;padding:15px 13px;margin-top:9px;border:1px solid var(--border);border-radius:10px;background:#17120d;color:var(--text)}
 .home-war-card:hover,.home-market-row:hover{border-color:var(--accent-dark);color:var(--text);background:#21190f}
-.home-war-names{font-size:14px;font-weight:600;padding-right:92px}
-.home-war-score{position:absolute;right:13px;top:13px;color:var(--accent-light);font:700 14px 'Cinzel',Georgia,serif}
+ .home-war-names{font-size:14px;font-weight:600;padding-right:0}
+.home-war-score{display:block;position:static;text-align:center;margin:9px 0;color:var(--accent-light);font:700 16px 'Cinzel',Georgia,serif;letter-spacing:.08em}
 .home-war-bar{height:6px;margin-top:12px;border-radius:10px;background:#34291e;overflow:hidden}
 .home-war-bar i{display:block;height:100%;background:linear-gradient(90deg,var(--accent-dark),var(--accent-light));border-radius:10px}
 .home-war-meta{display:block;margin-top:8px;font-size:11px;color:var(--text-muted)}

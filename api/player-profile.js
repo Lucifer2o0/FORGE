@@ -23,10 +23,16 @@ export default async function handler(req, res) {
   }
 
   try {
-    const [user, equipment, config] = await Promise.all([
+    const [user, equipment, config, weeklyHistory, monthlyHistory] = await Promise.all([
       api.user.getUserById({ userId }),
       api.inventory.fetchCurrentEquipment({ userId }),
-      api.gameConfig.getGameConfig()
+      api.gameConfig.getGameConfig(),
+      typeof api.rankingSnapshot?.getHistory === "function"
+        ? api.rankingSnapshot.getHistory({ entityId: userId, rankingType: "userDamages", range: "7d" }).catch(() => null)
+        : Promise.resolve(null),
+      typeof api.rankingSnapshot?.getHistory === "function"
+        ? api.rankingSnapshot.getHistory({ entityId: userId, rankingType: "userDamages", range: "30d" }).catch(() => null)
+        : Promise.resolve(null)
     ]);
 
     if (!user) return res.status(404).json({ error: "Player profile not found." });
@@ -37,6 +43,14 @@ export default async function handler(req, res) {
       muId ? api.mu.getById({ muId }).catch(() => null) : Promise.resolve(user.mu && typeof user.mu === "object" ? user.mu : null)
     ]);
 
+    const damageDelta = history => {
+      const rows = Array.isArray(history) ? history : Array.isArray(history?.items) ? history.items : [];
+      const values = rows.map(row => numberOrNull(row?.value)).filter(value => value !== null);
+      return values.length >= 2 ? Math.max(0, values[values.length - 1] - values[0]) : null;
+    };
+    const weeklyDamage = damageDelta(weeklyHistory);
+    const monthlyDamage = damageDelta(monthlyHistory);
+    const lastActivityAt = user.dates?.lastActiveAt ?? user.dates?.lastActivityAt ?? user.lastActiveAt ?? null;
     const rawSkills = user.skills ?? {};
     const numberOrNull = value => typeof value === "number" && Number.isFinite(value) ? value : null;
     const skills = Object.fromEntries(SKILLS.map(key => {
@@ -75,7 +89,15 @@ export default async function handler(req, res) {
         country: user.country ?? null, countryId: countryId ?? null, countryName: countryInfo?.name ?? null, countryCode: countryInfo?.code ?? null,
         region: user.region ?? null, regionName: user.region?.name ?? user.regionName ?? null,
         mu: user.mu ?? null, muId: muId ?? null, muName: muInfo?.name ?? null, muImage: muInfo?.avatarUrl ?? null,
-        isActive: user.isActive ?? null, level: user.leveling?.level ?? null,
+        isActive: user.isActive ?? null, lastActivityAt,
+        activityLabel: user.isActive === true ? "Active recently" : user.isActive === false ? "Inactive" : "Unknown",
+        damageHistory: {
+          weekly: weeklyDamage,
+          monthly: monthlyDamage,
+          weeklyPoints: Array.isArray(weeklyHistory) ? weeklyHistory : Array.isArray(weeklyHistory?.items) ? weeklyHistory.items : [],
+          monthlyPoints: Array.isArray(monthlyHistory) ? monthlyHistory : Array.isArray(monthlyHistory?.items) ? monthlyHistory.items : []
+        },
+        level: user.leveling?.level ?? null,
         leveling: {
           availableSkillPoints: user.leveling?.availableSkillPoints ?? null,
           spentSkillPoints: user.leveling?.spentSkillPoints ?? null,

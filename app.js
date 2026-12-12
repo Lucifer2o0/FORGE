@@ -752,6 +752,7 @@ function renderBuildProfile(){
   const available=buildSkillMeta.filter(([key])=>Number.isFinite(p.skills?.[key]?.level));
   const unknown=buildSkillMeta.filter(([key])=>!Number.isFinite(p.skills?.[key]?.level));
   const investedBudget=available.reduce((sum,[key])=>sum+buildSkillPoints(p.skills[key].level),0);
+  const buildOriginalLevels=Object.fromEntries(available.map(([key])=>[key,p.skills[key].level]));
   const currentBudget=Number.isFinite(p.leveling?.totalSkillPoints)?p.leveling.totalSkillPoints:investedBudget;
   const gate=document.createElement('div');gate.className='build-gate';
   const gateCopy=document.createElement('div');gateCopy.className='build-gate-copy';
@@ -767,8 +768,14 @@ function renderBuildProfile(){
   const change=document.createElement('button');change.type='button';change.className='build-change-player';change.textContent='CHANGE PLAYER';change.addEventListener('click',renderBuildStart);
   gate.append(gateCopy,identity,change);moduleContent.append(gate);
   const statStrip=document.createElement('div');statStrip.className='build-stat-strip';
-  [['TOTAL POINTS',currentBudget.toLocaleString()],['POINTS INVESTED',investedBudget.toLocaleString()],['SKILLS FOUND',available.length+'/'+buildSkillMeta.length],['PROFILE LEVEL',p.level??'—']].forEach(([k,v])=>{const tile=document.createElement('div');tile.className='build-stat-tile';const val=document.createElement('strong');val.textContent=v;const lab=document.createElement('span');lab.textContent=k;tile.append(val,lab);statStrip.append(tile);});
+  [['TOTAL POINTS',currentBudget.toLocaleString()],['POINTS USED',investedBudget.toLocaleString()],['FREE POINTS',Math.max(0,currentBudget-investedBudget).toLocaleString()],['SKILLS FOUND',available.length+'/'+buildSkillMeta.length]].forEach(([k,v])=>{const tile=document.createElement('div');tile.className='build-stat-tile';const val=document.createElement('strong');val.textContent=v;const lab=document.createElement('span');lab.textContent=k;tile.append(val,lab);statStrip.append(tile);});
   moduleContent.append(statStrip);
+  function investedNow(){return available.reduce((sum,[key])=>sum+buildSkillPoints(p.skills[key].level),0);}
+  function refreshBudget(){
+    const tiles=statStrip.querySelectorAll('.build-stat-tile');
+    if(tiles[1])tiles[1].querySelector('strong').textContent=investedNow().toLocaleString();
+    if(tiles[2])tiles[2].querySelector('strong').textContent=Math.max(0,currentBudget-investedNow()).toLocaleString()+' FREE';
+  }
   const workspace=document.createElement('div');workspace.className='build-workspace';
   const skillArea=document.createElement('div');skillArea.className='build-skill-area';
   const plan=document.createElement('aside');plan.className='build-plan-panel';
@@ -806,9 +813,25 @@ function renderBuildProfile(){
       const lock=document.createElement('button');lock.type='button';lock.className='build-lock';lock.setAttribute('aria-pressed','false');lock.setAttribute('aria-label','Lock '+label);lock.textContent='♙';lock.addEventListener('click',()=>{buildLocks[key]=!buildLocks[key];lock.setAttribute('aria-pressed',String(!!buildLocks[key]));lock.textContent=buildLocks[key]?'🔒':'♙';card.classList.toggle('is-locked',!!buildLocks[key]);summary();});
       top.append(nm,lock);
       const level=document.createElement('div');level.className='build-skill-level';level.textContent=String(skill.level);
-      const meter=document.createElement('div');meter.className='build-skill-meter';const fill=document.createElement('i');fill.style.width=(Math.max(0,Math.min(10,skill.level))*10)+'%';meter.append(fill);
-      const bottom=document.createElement('div');bottom.className='build-skill-bottom';const cost=document.createElement('span');cost.textContent=buildSkillPoints(skill.level)+' POINTS INVESTED';bottom.append(cost);
-      card.append(top,level,meter,bottom);grid.append(card);
+      const meter=document.createElement('div');meter.className='build-skill-meter';meter.setAttribute('role','img');meter.setAttribute('aria-label',label+' level '+skill.level+' of 10');const segments=[];
+      for(let i=0;i<10;i++){const segment=document.createElement('i');segment.className='build-meter-segment';meter.append(segment);segments.push(segment);}
+      const delta=document.createElement('span');delta.className='build-skill-delta';delta.hidden=true;
+      const bottom=document.createElement('div');bottom.className='build-skill-bottom';
+      const minus=document.createElement('button');minus.type='button';minus.className='build-step-button';minus.textContent='−';minus.setAttribute('aria-label','Decrease '+label);
+      const cost=document.createElement('span');cost.className='build-skill-cost';
+      const plus=document.createElement('button');plus.type='button';plus.className='build-step-button';plus.textContent='+';plus.setAttribute('aria-label','Increase '+label);
+      function paintSkill(){
+        const current=p.skills[key].level,change=current-(buildOriginalLevels[key]??current);
+        level.textContent=String(current);cost.textContent=buildSkillPoints(current)+' PTS USED';
+        meter.setAttribute('aria-label',label+' level '+current+' of 10');
+        segments.forEach((segment,index)=>{segment.classList.toggle('is-filled',index<current);segment.classList.toggle('is-up',index<current&&change>0);segment.classList.toggle('is-down',index<current&&change<0);});
+        delta.hidden=change===0;delta.textContent=change>0?'+'+change:String(change);delta.classList.toggle('is-positive',change>0);delta.classList.toggle('is-negative',change<0);
+        minus.disabled=current<=0;plus.disabled=current>=10||investedNow()+buildSkillPoints(current+1)-buildSkillPoints(current)>currentBudget;
+        card.classList.toggle('is-locked',!!buildLocks[key]);lock.setAttribute('aria-pressed',String(!!buildLocks[key]));
+      }
+      minus.addEventListener('click',()=>{if(buildLocks[key]||p.skills[key].level<=0)return;p.skills[key].level--;buildLastPlan=null;paintSkill();refreshBudget();summary();});
+      plus.addEventListener('click',()=>{if(buildLocks[key]||p.skills[key].level>=10)return;const extra=buildSkillPoints(p.skills[key].level+1)-buildSkillPoints(p.skills[key].level);if(investedNow()+extra>currentBudget)return;p.skills[key].level++;buildLastPlan=null;paintSkill();refreshBudget();summary();});
+      bottom.append(minus,cost,plus);card.append(top,level,delta,meter,bottom);grid.append(card);paintSkill();
     });
     section.append(grid);skillArea.append(section);
   });
@@ -820,7 +843,7 @@ function renderBuildProfile(){
     const locked=available.filter(([key])=>buildLocks[key]);
     const open=available.filter(([key])=>!buildLocks[key]);
     const fixedCost=locked.reduce((sum,[key])=>sum+buildSkillPoints(p.skills[key].level),0);
-    let pool=investedBudget-fixedCost;
+    let pool=currentBudget-fixedCost;
     if(pool<0)throw new Error('Locked skills exceed the available skill-point budget.');
     let dp=Array(pool+1).fill(null);dp[0]={score:0,levels:{}};
     open.forEach(([key])=>{

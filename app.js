@@ -116,7 +116,7 @@ if(key==='market')loadEcoPrices();
 if(key==='build')renderBuildStart();
 if(key==='war'){loadWarOverview(new URLSearchParams(window.location.search).get('battle'));warRefreshTimer=setInterval(()=>{if(window.location.pathname==='/war')loadWarOverview(new URLSearchParams(window.location.search).get('battle'));},30000);}
 if(key==='combat')renderCombatSearchForm();
-if(key==='player')renderPlayerPage();
+if(key==='player'){const playerId=new URLSearchParams(window.location.search).get('id');if(playerId)loadPlayerProfile(playerId);else renderPlayerPage();}
 if(key==='military-units')renderMilitaryUnitsPage(new URLSearchParams(window.location.search).get('id'));
 if(key==='alliances')renderAlliancesPage(new URLSearchParams(window.location.search).get('id'));
 if(key==='country')renderCountryPage(new URLSearchParams(window.location.search).get('id'));
@@ -198,7 +198,7 @@ async function load(reset=false){if(loading)return;loading=true;more.disabled=tr
 let searchTimer=null;search.addEventListener('input',()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>load(true),300);});more.onclick=()=>load();await load(true);}
 function cmeter(v,max,type,icon){const n=ce('div','community-meter '+(type||''));if(icon)n.append(ce('span','community-cell-icon',icon));n.append(ce('span','community-meter-value',cfmt(v)+(max!==null&&max!==undefined?'/'+cfmt(max):'')));if(v!==null&&max>0){const track=ce('span','community-meter-track'),fill=ce('span','community-meter-fill');fill.style.width=Math.max(0,Math.min(100,v/max*100))+'%';track.append(fill);n.append(track);}return n;}
 function ctime(iso){if(!iso)return 'Unavailable';const ms=new Date(iso)-Date.now();if(!Number.isFinite(ms))return 'Unavailable';if(ms<=0)return 'Available';const d=Math.floor(ms/86400000),h=Math.floor(ms%86400000/3600000),m=Math.floor(ms%3600000/60000);return (d?d+'d ':'')+h+'h '+m+'m';}
-async function renderMilitaryUnitDetail(id){moduleContent.replaceChildren();const back=ce('button','action-button community-back','← ALL MILITARY UNITS'),loading=ce('div','empty-state','Loading unit and member records from WarEra…');back.onclick=()=>cgo('/military-units');moduleContent.append(back,loading);try{const r=await fetch('/api/community-military-units?id='+encodeURIComponent(id)),d=await r.json();if(!r.ok)throw new Error(d.error||'Unable to load unit.');loading.remove();const u=d.unit,hero=ce('div','community-detail-head community-unit-profile-head');const owner=u.owner||{};const ownerAvatar=cimg(owner.avatar,owner.username||u.name);ownerAvatar.classList.add('community-owner-avatar');hero.append(ownerAvatar);const info=ce('div','community-unit-profile-info');info.append(ce('div','community-unit-owner-kicker','UNIT LEADER'),ce('h2','',owner.username||u.name),ce('p','community-unit-rank','MILITARY RANK '+(owner.militaryRank??'—')+' · LEVEL '+(owner.level??'—')),ce('p','community-unit-name-line',u.name+' · '+(u.country?.name||'Country unavailable')+' · '+(u.recruiting?'Recruiting':'Not recruiting')));hero.append(info);const stats=ce('div','community-unit-summary');stats.append(cstat(u.memberCount,'Members'),cstat(u.damage,'Lifetime damage'),cstat(u.weeklyDamage,'Weekly damage'));const section=ce('section'),wrap=ce('div','community-table-wrap'),table=ce('table','community-table'),thead=ce('thead'),tr=ce('tr');['♟ MEMBER','♥ HEALTH','🍖 HUNGER','⚔ BUILD','💊 PILL','↻ SKILLS RESET','✦ UNIT DAMAGE'].forEach(x=>tr.append(ce('th','',x)));thead.append(tr);const tbody=ce('tbody');(d.members||[]).forEach(m=>{const row=ce('tr'),td=ce('td'),identity=ce('div','community-member');if(m.avatar&&/^https:\/\//i.test(m.avatar)){const img=ce('img');img.src=m.avatar;img.alt='';identity.append(img);}const nm=ce('div','community-member-link');nm.append(ce('strong','',m.username),ce('small','','LEVEL '+(m.level??'—')));identity.append(nm);identity.classList.add('community-member-clickable');identity.tabIndex=0;identity.setAttribute('role','link');identity.setAttribute('aria-label','Open '+m.username+' player profile');identity.addEventListener('click',()=>loadPlayerProfile(m.id));identity.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();loadPlayerProfile(m.id);}});td.append(identity);const health=ce('td'),hunger=ce('td'),build=ce('td'),pill=ce('td'),reset=ce('td');health.append(cmeter(m.health?.current,m.health?.max,'','♥'));hunger.append(cmeter(m.hunger?.current,m.hunger?.max,'hunger','🍖'));build.append(ce('span','community-cell-icon',m.build==='Eco'?'¤':'⚔'),ce('strong',m.build==='War'?'community-build-war':m.build==='Eco'?'community-build-eco':'community-build-balanced',m.build));pill.append(ce('span','community-cell-icon','💊'),ce('span',m.pill?.active?'community-pill-active':'community-pill-ready',m.pill?.status||'—'));const ready=m.skillsReset?.available;reset.append(ce('span','community-cell-icon','↻'),ce('span',ready===true?'community-reset-ready':'community-reset-wait',ready===true?'Available':ready===false?ctime(m.skillsReset?.readyAt):'Unavailable'));const damageCell=ce('td','');damageCell.append(ce('span','community-cell-icon','✦'),document.createTextNode(cfmt(m.damage)));row.append(td,health,hunger,build,pill,reset,damageCell);tbody.append(row);});if(!tbody.children.length){const row=ce('tr'),cell=ce('td','','No member records were returned by WarEra.');cell.colSpan=7;row.append(cell);tbody.append(row);}table.append(thead,tbody);wrap.append(table);section.append(ce('h3','','UNIT MEMBERS'),ce('p','combat-intro','Live public member stats, current bars, build profile, pill and skill-reset status.'),wrap);moduleContent.append(back,hero,stats,section);}catch(e){loading.textContent=e.message;showToast(e.message);}}
+async function renderMilitaryUnitDetail(id){moduleContent.replaceChildren();const back=ce('button','action-button community-back','← ALL MILITARY UNITS'),loading=ce('div','empty-state','Loading unit and member records from WarEra…');back.onclick=()=>cgo('/military-units');moduleContent.append(back,loading);try{const r=await fetch('/api/community-military-units?id='+encodeURIComponent(id)),d=await r.json();if(!r.ok)throw new Error(d.error||'Unable to load unit.');loading.remove();const u=d.unit,hero=ce('div','community-detail-head community-unit-profile-head');const owner=u.owner||{};const ownerAvatar=cimg(owner.avatar,owner.username||u.name);ownerAvatar.classList.add('community-owner-avatar');hero.append(ownerAvatar);const info=ce('div','community-unit-profile-info');info.append(ce('div','community-unit-owner-kicker','UNIT LEADER'),ce('h2','',owner.username||u.name),ce('p','community-unit-rank','MILITARY RANK '+(owner.militaryRank??'—')+' · LEVEL '+(owner.level??'—')),ce('p','community-unit-name-line',u.name+' · '+(u.country?.name||'Country unavailable')+' · '+(u.recruiting?'Recruiting':'Not recruiting')));hero.append(info);const stats=ce('div','community-unit-summary');stats.append(cstat(u.memberCount,'Members'),cstat(u.damage,'Lifetime damage'),cstat(u.weeklyDamage,'Weekly damage'));const section=ce('section'),wrap=ce('div','community-table-wrap'),table=ce('table','community-table'),thead=ce('thead'),tr=ce('tr');['♟ MEMBER','♥ HEALTH','🍖 HUNGER','⚔ BUILD','💊 PILL','↻ SKILLS RESET','✦ UNIT DAMAGE'].forEach(x=>tr.append(ce('th','',x)));thead.append(tr);const tbody=ce('tbody');(d.members||[]).forEach(m=>{const row=ce('tr'),td=ce('td'),identity=ce('div','community-member');if(m.avatar&&/^https:\/\//i.test(m.avatar)){const img=ce('img');img.src=m.avatar;img.alt='';identity.append(img);}const nm=ce('div','community-member-link');nm.append(ce('strong','',m.username),ce('small','','LEVEL '+(m.level??'—')));identity.append(nm);identity.classList.add('community-member-clickable');identity.tabIndex=0;identity.setAttribute('role','link');identity.setAttribute('aria-label','Open '+m.username+' player profile');identity.addEventListener('click',()=>cgo('/player?id='+encodeURIComponent(m.id)));identity.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();cgo('/player?id='+encodeURIComponent(m.id));}});td.append(identity);const health=ce('td'),hunger=ce('td'),build=ce('td'),pill=ce('td'),reset=ce('td');health.append(cmeter(m.health?.current,m.health?.max,'','♥'));hunger.append(cmeter(m.hunger?.current,m.hunger?.max,'hunger','🍖'));build.append(ce('span','community-cell-icon',m.build==='Eco'?'¤':'⚔'),ce('strong',m.build==='War'?'community-build-war':m.build==='Eco'?'community-build-eco':'community-build-balanced',m.build));pill.append(ce('span','community-cell-icon','💊'),ce('span',m.pill?.active?'community-pill-active':'community-pill-ready',m.pill?.status||'—'));const ready=m.skillsReset?.available;reset.append(ce('span','community-cell-icon','↻'),ce('span',ready===true?'community-reset-ready':'community-reset-wait',ready===true?'Available':ready===false?ctime(m.skillsReset?.readyAt):'Unavailable'));const damageCell=ce('td','');damageCell.append(ce('span','community-cell-icon','✦'),document.createTextNode(cfmt(m.damage)));row.append(td,health,hunger,build,pill,reset,damageCell);tbody.append(row);});if(!tbody.children.length){const row=ce('tr'),cell=ce('td','','No member records were returned by WarEra.');cell.colSpan=7;row.append(cell);tbody.append(row);}table.append(thead,tbody);wrap.append(table);section.append(ce('h3','','UNIT MEMBERS'),ce('p','combat-intro','Live public member stats, current bars, build profile, pill and skill-reset status.'),wrap);moduleContent.append(back,hero,stats,section);}catch(e){loading.textContent=e.message;showToast(e.message);}}
 async function renderAlliancesPage(id=null){if(id){await renderAllianceDetail(id);return;}moduleContent.replaceChildren();const head=ce('div','community-page-head'),title=ce('div'),tools=ce('div','community-toolbar'),search=ce('input');title.append(ce('h2','','Alliances'),ce('p','combat-intro','Explore WarEra alliances, their member countries and combined performance.'));search.type='search';search.placeholder='Search alliances…';tools.append(search);head.append(title,tools);const grid=ce('div','community-grid'),moreWrap=ce('div','community-load-more'),more=ce('button','action-button','LOAD MORE ALLIANCES');more.type='button';more.hidden=true;moreWrap.append(more);moduleContent.append(head,grid,moreWrap);let cursor=null,loading=false,items=[];function draw(){grid.replaceChildren();const q=search.value.trim().toLowerCase(),shown=items.filter(x=>(x.name||'').toLowerCase().includes(q));shown.forEach(x=>{const card=ce('article','community-card');card.tabIndex=0;card.setAttribute('role','button');const top=ce('div','community-card-head');top.append(cimg(x.image,x.name));const info=ce('div');info.append(ce('h3','',x.name),ce('p','',x.scheme||'WarEra alliance'));top.append(info);const stats=ce('div','community-stats');stats.append(cstat(x.countries,'Countries'),cstat(x.damage,'Total damage'),cstat(x.weeklyDamage,'Weekly damage'));card.append(top,stats);const open=()=>cgo('/alliances?id='+encodeURIComponent(x.id));card.onclick=open;card.onkeydown=e=>{if(e.key==='Enter')open();};grid.append(card);});if(!shown.length)cempty(grid,'No alliances match this search.');}async function load(){if(loading)return;loading=true;more.disabled=true;try{const r=await fetch('/api/community-alliances?limit=60'+(cursor?'&cursor='+encodeURIComponent(cursor):'')),d=await r.json();if(!r.ok)throw new Error(d.error||'Unable to load alliances.');items=[...new Map([...items,...(d.items||[])].filter(x=>x?.id).map(x=>[x.id,x])).values()];cursor=d.nextCursor;draw();more.hidden=!d.hasMore;}catch(e){cempty(grid,e.message);showToast(e.message);}finally{loading=false;more.disabled=false;}}search.oninput=draw;more.onclick=load;await load();}
 async function renderCountryPage(id){if(!id){moduleContent.replaceChildren(ce('div','empty-state','Choose a country from an alliance to inspect its profile.'));return;}moduleContent.replaceChildren();const back=ce('button','action-button community-back','← BACK'),loading=ce('div','empty-state','Loading live country intelligence…');back.onclick=()=>history.back();moduleContent.append(back,loading);try{const r=await fetch('/api/community-country?id='+encodeURIComponent(id)),d=await r.json();if(!r.ok)throw new Error(d.error||'Unable to load country.');const c=d.country;loading.remove();const hero=ce('div','community-detail-head country-profile-head');const flag=cflagNode(c.code);flag.classList.add('country-profile-flag');hero.append(flag);const info=ce('div');info.append(ce('h2','',c.name),ce('p','','WarEra country · '+(c.scheme||'National profile')));hero.append(info);const stats=ce('div','community-bonus-grid');[[c.population,'Population'],[c.activePopulation,'Active population'],[c.development,'Development'],[c.damage,'Lifetime damage'],[c.weeklyDamage,'Weekly damage'],[c.averageDailyDamage,'Avg. daily damage (7-day average)'],[c.wealth,'Country wealth'],[c.productionBonus,'Production bonus']].forEach(([v,l])=>stats.append(cstat(v,l)));const chartSection=ce('section','country-chart-section');chartSection.append(ce('h3','','DAMAGE OVERVIEW'),ce('p','combat-intro','Daily figure is calculated from the latest weekly damage ranking divided by seven; it is an average, not a live daily counter.'));const chart=ce('div','country-damage-chart'),daily=ce('div','country-damage-ring');daily.style.background='radial-gradient(circle at center,#17120e 57%,transparent 59%),conic-gradient(#c8a574 0 14.2857%,#493a2b 14.2857% 100%)';daily.append(ce('strong','',c.averageDailyDamage===null?'—':cfmt(c.averageDailyDamage)),ce('span','','AVG / DAY'));const weekly=ce('div','country-damage-bars');[[c.averageDailyDamage,'Avg. daily damage'],[c.weeklyDamage,'Weekly damage'],[c.damage,'Lifetime damage']].forEach(([v,label])=>{const item=ce('div','country-damage-bar-item'),top=ce('div','');top.append(ce('span','',label),ce('b','',cfmt(v)));const track=ce('div','country-damage-track'),fill=ce('i',''),max=Math.max(c.damage||0,c.weeklyDamage||0,c.averageDailyDamage||0,1);fill.style.width=(v===null?0:Math.max(0,v/max*100))+'%';track.append(fill);item.append(top,track);weekly.append(item);});chart.append(daily,weekly);chartSection.append(chart);const extra=ce('div','community-bonus-grid');[['Average development',c.averageDevelopment],['Core development',c.coreDevelopment],['Bounty',c.bounty],['Region difference',c.regionDifference],['Ruling party',c.rulingParty],['Specialized item',c.specializedItem],['Unrest',c.unrest?.value??c.unrest?.level],['Alliance ID',c.allianceId]].forEach(([k,v])=>extra.append(cstat(v,k)));const relations=ce('section');[['ALLIES',c.allies],['COUNTRIES AT WAR',c.warsWith]].forEach(([label,rows])=>{relations.append(ce('h3','',label));const list=ce('div','community-country-list');(rows||[]).forEach(x=>{const card=ce('article','community-country community-country-clickable');const countryName=ce('strong','');countryName.append(cflagNode(x.code),document.createTextNode(' '+x.name));card.append(countryName);card.onclick=()=>cgo('/country?id='+encodeURIComponent(x.id));list.append(card);});if(!list.children.length)list.append(ce('p','combat-intro','No public entries returned.'));relations.append(list);});moduleContent.append(back,hero,stats,chartSection,ce('h3','','ADDITIONAL COUNTRY DATA'),extra,relations);}catch(e){loading.textContent=e.message;showToast(e.message);}}
 async function renderAllianceDetail(id){moduleContent.replaceChildren();const back=ce('button','action-button community-back','← ALL ALLIANCES'),loading=ce('div','empty-state','Loading alliance and country data…');back.onclick=()=>cgo('/alliances');moduleContent.append(back,loading);try{const r=await fetch('/api/community-alliances?id='+encodeURIComponent(id)),d=await r.json();if(!r.ok)throw new Error(d.error||'Unable to load alliance.');loading.remove();const a=d.alliance,hero=ce('div','community-detail-head');hero.append(cimg(a.image,a.name));const info=ce('div');info.append(ce('h2','',a.name),ce('p','','WarEra alliance'));hero.append(info);const stats=ce('div','community-bonus-grid');stats.append(cstat(a.damage,'Total damage'),cstat(a.weeklyDamage,'Weekly damage'),cstat(a.development,'Development'),cstat(a.averageDevelopment,'Average development'),cstat(a.population,'Population'));const bonusTitle=ce('h3','','COMBINED STRATEGIC BONUSES'),bonusGrid=ce('div','community-bonus-grid'),bonus=d.strategicBonuses?.bonuses??d.strategicBonuses,bonusValues={...(bonus?.skills&&typeof bonus.skills==='object'?bonus.skills:{}),...(bonus&&typeof bonus==='object'?Object.fromEntries(Object.entries(bonus).filter(([k,v])=>k!=='skills'&&typeof v==='number')):{})};if(Object.keys(bonusValues).length){Object.entries(bonusValues).forEach(([k,v])=>{const box=ce('div','community-bonus');box.append(ce('strong','',(v>0?'+':'')+cfmt(v)),ce('span','',k.replace(/[A-Z]/g,' $&')));bonusGrid.append(box);});}if(!bonusGrid.children.length)bonusGrid.append(ce('p','combat-intro','Combined bonuses were not returned by the current WarEra API response.'));const countryTitle=ce('h3','','MEMBER COUNTRIES'),countries=ce('div','community-country-list');(d.countries||[]).forEach(c=>{const box=ce('article','community-country'),name=ce('strong','');name.append(cflagNode(c.code),document.createTextNode(' '+c.name));box.append(name,ce('small','','⚔ Damage '+cfmt(c.damage)+' · 🏗 Development '+cfmt(c.development)+' · 👥 Population '+cfmt(c.population)));box.classList.add('community-country-clickable');box.tabIndex=0;box.setAttribute('role','link');const open=()=>cgo('/country?id='+encodeURIComponent(c.id));box.addEventListener('click',open);box.addEventListener('keydown',e=>{if(e.key==='Enter')open();});countries.append(box);});if(!countries.children.length)countries.append(ce('p','combat-intro','No member-country details were returned.'));moduleContent.append(back,hero,stats,bonusTitle,bonusGrid,countryTitle,countries);}catch(e){loading.textContent=e.message;showToast(e.message);}}
@@ -1159,80 +1159,108 @@ async function loadPlayerProfile(userId){
 function renderPlayerProfile(profile){
   moduleContent.replaceChildren();
   const header=document.createElement('div');
-  header.className='profile-header';
+  header.className='public-player-header';
+  const identity=document.createElement('div');
+  identity.className='public-player-identity';
+  if(profile.avatarUrl && /^https:\/\//i.test(profile.avatarUrl)){
+    const avatar=document.createElement('img');
+    avatar.className='public-player-avatar';
+    avatar.src=profile.avatarUrl;
+    avatar.alt=profile.username ? profile.username+' avatar' : 'Player avatar';
+    avatar.loading='lazy';
+    avatar.referrerPolicy='no-referrer';
+    identity.append(avatar);
+  }else{
+    const fallback=document.createElement('div');
+    fallback.className='public-player-avatar public-player-avatar-fallback';
+    fallback.textContent=(profile.username||'?').slice(0,1).toUpperCase();
+    identity.append(fallback);
+  }
   const heading=document.createElement('div');
-  const title=document.createElement('h3');
+  heading.className='public-player-heading';
+  const title=document.createElement('h2');
   title.textContent=profile.username || 'Player profile';
-  const subtitle=document.createElement('span');
-  subtitle.textContent='LEVEL '+(profile.level ?? '—')+' · MILITARY RANK '+(profile.militaryRank ?? '—');
-  heading.append(title,subtitle);
+  const rank=document.createElement('div');
+  rank.className='public-player-rank';
+  rank.textContent='MILITARY RANK '+(profile.militaryRank ?? '—')+' · LEVEL '+(profile.level ?? '—');
+  heading.append(title,rank);
+  identity.append(heading);
+  header.append(identity);
   const back=document.createElement('button');
   back.className='profile-back-button';
   back.type='button';
-  back.textContent='← BACK TO RESULTS';
-  back.addEventListener('click',()=>renderPlayers(lastSearchResults));
-  header.append(heading,back);
+  back.textContent='← BACK';
+  back.addEventListener('click',()=>cgo('/player'));
+  header.append(back);
   moduleContent.append(header);
-  const meta=document.createElement('div');meta.className='profile-stats';
-  [['Country',profile.countryName||profile.country?.name||profile.country],['Military unit',profile.muName||profile.mu?.name||profile.mu],['Region',profile.regionName||profile.region],['Prestige',profile.leveling?.prestige],['Skill points',profile.leveling?.availableSkillPoints],['Status',profile.isActive===true?'Active':profile.isActive===false?'Inactive':null]].forEach(([label,value])=>{if(value!==null&&value!==undefined){const tile=document.createElement('div');tile.className='profile-stat';const strong=document.createElement('strong');strong.textContent=String(value);const caption=document.createElement('span');caption.textContent=label.toUpperCase();tile.append(strong,caption);meta.append(tile);}});if(meta.children.length)moduleContent.append(meta);
-  const stats=document.createElement('div');
-  stats.className='profile-stats';
-  const labels={attack:'ATTACK',precision:'PRECISION',criticalChance:'CRIT CHANCE',criticalDamages:'CRIT DAMAGE',armor:'ARMOR',dodge:'DODGE',health:'HEALTH',hunger:'HUNGER',lootChance:'LOOT CHANCE',energy:'ENERGY',entrepreneurship:'ENTREPRENEURSHIP',production:'PRODUCTION',companies:'COMPANIES',management:'MANAGEMENT'};
-  Object.entries(labels).forEach(([key,label])=>{
-    const tile=document.createElement('div');
-    tile.className='profile-stat';
-    const value=document.createElement('strong');
-    value.textContent=profile.skills?.[key]?.level ?? '—';
-    const caption=document.createElement('span');
-    const skill=profile.skills?.[key]||{};
-    const details=[label];if(skill.total!==null&&skill.total!==undefined)details.push('TOTAL '+skill.total);if(skill.currentBarValue!==null&&skill.currentBarValue!==undefined)details.push('BAR '+skill.currentBarValue);if(skill.hourlyBarRegen!==null&&skill.hourlyBarRegen!==undefined)details.push('REGEN '+skill.hourlyBarRegen+'/H');
-    caption.textContent=details.join(' · ');
-    tile.append(value,caption);
-    stats.append(tile);
-  });
-  moduleContent.append(stats);
 
-  const equipmentTitle=document.createElement('h4');
-  equipmentTitle.className='profile-section-title';
-  equipmentTitle.textContent='EQUIPPED GEAR';
-  moduleContent.append(equipmentTitle);
-  const equipment=document.createElement('div');
-  equipment.className='profile-equipment';
-  const items=Array.isArray(profile.equipment)?profile.equipment:[];
-  if(!items.length){
-    const empty=document.createElement('p');
-    empty.className='profile-empty';
-    empty.textContent='No equipped items were returned for this profile.';
-    equipment.append(empty);
-  }
-  items.forEach(item=>{
-    const card=document.createElement('div');
-    card.className='profile-equipment-item';
-    if(item.iconUrl && /^https:\/\//i.test(item.iconUrl)){
-      const image=document.createElement('img');
-      image.src=item.iconUrl;
-      image.alt='';
-      image.loading='lazy';
-      card.append(image);
-    }else{
-      const icon=document.createElement('div');
-      icon.className='equipment-code-icon';
-      icon.textContent=(item.code || item.slot || '?').slice(0,3).toUpperCase();
-      card.append(icon);
-    }
-    const info=document.createElement('div');
-    const name=document.createElement('strong');
-    name.textContent=(item.slot || 'ITEM').toUpperCase();
-    const code=document.createElement('span');
-    code.textContent=(item.code || 'Unknown item')+(item.rarity?' · '+item.rarity:'');
-    info.append(name,code);
-    if(typeof item.state==='number' && typeof item.maxState==='number'){
-      const durability=document.createElement('small');
-      durability.textContent='CONDITION '+item.state+' / '+item.maxState;
-      info.append(durability);
-    }
-    card.append(info);
-    equipment.append(card);
+  const meta=document.createElement('div');
+  meta.className='public-player-meta';
+  const country=document.createElement('div');
+  country.className='public-player-country';
+  const flag=cflagNode(profile.countryCode);
+  flag.classList.add('public-player-flag');
+  country.append(flag);
+  const countryName=document.createElement('strong');
+  countryName.textContent=profile.countryName || 'Country unavailable';
+  country.append(countryName);
+  meta.append(country);
+  const status=document.createElement('div');
+  const active=profile.isActive===true;
+  status.className='public-player-status '+(active?'is-active':profile.isActive===false?'is-inactive':'is-unknown');
+  const dot=document.createElement('i');
+  const statusText=document.createElement('strong');
+  statusText.textContent=active?'ACTIVE RECENTLY':profile.isActive===false?'INACTIVE':'STATUS UNAVAILABLE';
+  status.append(dot,statusText);
+  const statusNote=document.createElement('small');
+  statusNote.textContent='WarEra activity flag · not a real-time presence indicator';
+  status.append(statusNote);
+  meta.append(status);
+  moduleContent.append(meta);
+
+  const damage=profile.damageHistory||{};
+  const weekly=damage.weekly;
+  const monthly=damage.monthly;
+  const values=[weekly,monthly].filter(v=>typeof v==='number'&&Number.isFinite(v));
+  const scale=Math.max(...values,1);
+  const charts=document.createElement('section');
+  charts.className='public-player-damage-section';
+  const chartTitle=document.createElement('h3');
+  chartTitle.textContent='PLAYER DAMAGE';
+  const chartIntro=document.createElement('p');
+  chartIntro.className='combat-intro';
+  chartIntro.textContent='Damage earned during each period, based on WarEra daily damage ranking history.';
+  charts.append(chartTitle,chartIntro);
+  const chartGrid=document.createElement('div');
+  chartGrid.className='public-player-damage-grid';
+  [['LAST 7 DAYS',weekly],['LAST 30 DAYS',monthly]].forEach(([label,value])=>{
+    const card=document.createElement('article');
+    card.className='public-player-damage-card';
+    const ring=document.createElement('div');
+    ring.className='public-player-damage-ring';
+    const progress=typeof value==='number'&&Number.isFinite(value)?Math.max(0,Math.min(100,value/scale*100)):0;
+    ring.style.setProperty('--damage-progress',progress+'%');
+    const center=document.createElement('div');
+    center.className='public-player-damage-center';
+    const amount=document.createElement('strong');
+    amount.textContent=value===null||value===undefined?'—':Number(value).toLocaleString(undefined,{maximumFractionDigits:0});
+    const caption=document.createElement('span');
+    caption.textContent='DAMAGE';
+    center.append(amount,caption);
+    ring.append(center);
+    const period=document.createElement('h4');
+    period.textContent=label;
+    const foot=document.createElement('small');
+    foot.textContent=value===null||value===undefined?'History unavailable':'Relative scale: '+Math.round(progress)+'%';
+    card.append(ring,period,foot);
+    chartGrid.append(card);
   });
-  moduleContent.append(equipment);
+  charts.append(chartGrid);
+  if(values.length){
+    const note=document.createElement('p');
+    note.className='public-player-chart-note';
+    note.textContent='The circles use a shared scale so the two periods can be compared visually.';
+    charts.append(note);
+  }
+  moduleContent.append(charts);
 }

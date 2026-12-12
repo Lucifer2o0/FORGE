@@ -719,3 +719,48 @@ button:disabled{opacity:.55;cursor:wait;transform:none!important}
 .build-player-pick span{font-size:10px;color:#a89c88}
 @media(max-width:760px){.build-lookup-gate{grid-template-columns:1fr;padding:19px}}
 @media(max-width:480px){.build-player-pick{align-items:flex-start;flex-direction:column}}
+
+
+/* Build Planner — reference layout and interactive skill controls */
+.build-gate{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:22px;padding:22px 24px}
+.build-profile-identity{min-width:220px}
+.build-stat-strip{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.build-stat-tile{padding:13px 15px}
+.build-workspace{grid-template-columns:minmax(0,1fr) 290px;gap:18px}
+.build-skill-area{gap:23px}
+.build-group-heading{margin:0 0 10px}
+.build-group-heading h3{font-size:16px;text-transform:none;letter-spacing:0}
+.build-group-heading p{font-size:10px}
+.build-skill-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.build-skill-card{padding:12px 13px;gap:9px;min-height:137px}
+.build-skill-top{align-items:center}
+.build-skill-name strong{font-size:12px}
+.build-skill-name span{font-size:9px}
+.build-lock{width:32px;height:32px;flex-basis:32px;font-size:15px}
+.build-lock[aria-pressed=true]{background:#c8a57a;color:#17110b;border-color:#c8a57a}
+.build-skill-level{font-size:25px;display:inline-block}
+.build-skill-delta{display:inline-flex;align-items:center;justify-content:center;margin-left:8px;min-width:25px;height:18px;padding:0 5px;border-radius:10px;font-size:10px;font-weight:700;font-variant-numeric:tabular-nums;vertical-align:middle}
+.build-skill-delta.is-positive{background:rgba(77,160,103,.14);color:#63bd7d}
+.build-skill-delta.is-negative{background:rgba(194,76,65,.14);color:#e36a5d}
+.build-skill-meter{height:7px;display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:3px;background:transparent;border:0;border-radius:0;overflow:visible}
+.build-skill-meter .build-meter-segment{display:block;height:7px;min-width:0;border:1px solid #3b3025;border-radius:2px;background:#0b0907}
+.build-skill-meter .build-meter-segment.is-filled{background:#c8a57a;border-color:#c8a57a}
+.build-skill-meter .build-meter-segment.is-filled.is-up{background:#58a96c;border-color:#58a96c}
+.build-skill-meter .build-meter-segment.is-filled.is-down{background:#c65349;border-color:#c65349}
+.build-skill-bottom{display:grid;grid-template-columns:30px minmax(0,1fr) 30px;align-items:center;gap:8px;font-size:9px}
+.build-skill-cost{text-align:center;color:#a89c88;font-size:9px;white-space:nowrap}
+.build-step-button{height:30px;width:30px;border:1px solid #3a2f24;border-radius:8px;background:#0d0b09;color:#e6d3b3;font-size:18px;line-height:1;cursor:pointer}
+.build-step-button:hover:not(:disabled){border-color:#c8a57a;background:rgba(200,165,122,.12)}
+.build-step-button:disabled{opacity:.28;cursor:not-allowed}
+.build-skill-card.is-locked .build-step-button{opacity:.28;cursor:not-allowed}
+.build-plan-panel{top:16px;padding:16px;gap:12px}
+.build-plan-panel>h3{font-size:15px}
+.build-mode-option{padding:10px}
+.build-analyze-button{min-height:42px}
+.build-plan-note{font-size:10px;line-height:1.5}
+.build-plan-summary{gap:7px;padding-top:10px}
+.build-summary-line{font-size:11px}
+.build-change-list{max-height:210px}
+.build-recommendation{margin-top:18px}
+@media(max-width:900px){.build-workspace{grid-template-columns:1fr}.build-plan-panel{order:-1;position:static}.build-skill-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:620px){.build-gate{grid-template-columns:1fr;padding:17px}.build-profile-identity{min-width:0}.build-stat-strip{grid-template-columns:repeat(2,minmax(0,1fr))}.build-skill-grid{grid-template-columns:1fr}.build-skill-card{min-height:132px}}

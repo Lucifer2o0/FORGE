@@ -783,11 +783,11 @@ function renderBuildProfile(){
   const plan=document.createElement('aside');plan.className='build-plan-panel';
   const planTitle=document.createElement('h3');planTitle.textContent='BUILD DIRECTION';
   const modes=document.createElement('div');modes.className='build-mode-options';
-  [['war','WAR','Balanced damage & survivability'],['eco','ECO','Production & economic returns']].forEach(([value,labelText,desc])=>{
+  [['war','WAR','Balanced damage & survivability'],['eco','ECO','Production & economic returns'],['looter','LOOTER','Loot chance & support first, combat second']].forEach(([value,labelText,desc])=>{
     const label=document.createElement('label');label.className='build-mode-option';
     const radio=document.createElement('input');radio.type='radio';radio.name='build-mode';radio.value=value;radio.checked=value==='war';
     const body=document.createElement('span');body.className='build-mode-copy';const strong=document.createElement('b');strong.textContent=labelText;const small=document.createElement('small');small.textContent=desc;body.append(strong,small);label.append(radio,body);modes.append(label);
-    radio.addEventListener('change',()=>{if(radio.checked){buildDirection=value;buildLastPlan=null;note.textContent=value==='war'?'WAR priority: combat attributes first, then support. Economy attributes receive no points.':'ECO priority: economy attributes only. Combat and support attributes receive no points.';summary();}});
+    radio.addEventListener('change',()=>{if(radio.checked){buildDirection=value;buildLastPlan=null;note.textContent=value==='war'?'WAR priority: combat first, support second. Economy gets no points.':value==='eco'?'ECO priority: economy attributes only. Combat and support get no points.':'LOOTER priority: support first, especially Loot chance; combat second. Economy gets no points.';summary();}});
   });
   const analyze=document.createElement('button');analyze.type='button';analyze.className='build-analyze-button';analyze.textContent='ANALYZE BUILD ↗';
   const summaryBox=document.createElement('div');summaryBox.className='build-plan-summary';
@@ -843,10 +843,12 @@ function renderBuildProfile(){
   function calculate(){
     const weights=buildDirection==='war'
       ?{attack:10,precision:9,criticalChance:9,criticalDamages:9,armor:7,dodge:7,health:3,hunger:2,lootChance:2}
-      :{energy:10,entrepreneurship:9,production:10,companies:9};
+      :buildDirection==='looter'
+        ?{lootChance:15,health:9,hunger:8,attack:3,precision:3,criticalChance:3,criticalDamages:3,armor:3,dodge:3}
+        :{energy:10,entrepreneurship:9,production:10,companies:9};
     const locked=available.filter(([key])=>buildLocks[key]);
     const open=available.filter(([key])=>!buildLocks[key]);
-    const eligible=open.filter(([key,,group])=>buildDirection==='war'?(group==='war'||group==='both'):group==='eco');
+    const eligible=open.filter(([key,,group])=>buildDirection==='war'?(group==='war'||group==='both'):buildDirection==='looter'?(group==='both'||group==='war'):group==='eco');
     const excluded=open.filter(([key])=>!eligible.some(([eligibleKey])=>eligibleKey===key));
     const fixedCost=locked.reduce((sum,[key])=>sum+buildSkillPoints(p.skills[key].level),0);
     const pool=currentBudget-fixedCost;

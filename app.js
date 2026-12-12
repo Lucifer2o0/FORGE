@@ -654,11 +654,19 @@ function renderEcoPrices(items,fetchedAt,historyReady){
   toolbar.append(stamp,refresh);
   const list=document.createElement('div');
   list.className='eco-price-list';
-  const columns=document.createElement('div');
-  columns.className='eco-price-columns';
-  ['ITEM','PRICE','24H'].forEach(label=>{const cell=document.createElement('span');cell.textContent=label;columns.append(cell);});
-  list.append(columns);
-  items.forEach(item=>{
+  const makeMarketColumn=()=>{
+    const column=document.createElement('section');
+    column.className='eco-price-column';
+    const columns=document.createElement('div');
+    columns.className='eco-price-columns';
+    ['ITEM','PRICE','24H'].forEach(label=>{const cell=document.createElement('span');cell.textContent=label;columns.append(cell);});
+    column.append(columns);
+    return column;
+  };
+  const leftColumn=makeMarketColumn();
+  const rightColumn=makeMarketColumn();
+  const splitAt=Math.ceil(items.length/2);
+  items.forEach((item,index)=>{
     const row=document.createElement('div');
     row.className='eco-price-row';
     const identity=document.createElement('div');
@@ -674,8 +682,9 @@ function renderEcoPrices(items,fetchedAt,historyReady){
     change.className='eco-price-change '+(hasChange?(item.change24h>0?'up':item.change24h<0?'down':'flat'):'pending');
     change.textContent=hasChange?(item.change24h>0?'+':'')+item.change24h.toFixed(1)+'%':'—';
     row.append(identity,price,change);
-    list.append(row);
+    (index<splitAt?leftColumn:rightColumn).append(row);
   });
+  list.append(leftColumn,rightColumn);
   moduleContent.append(toolbar,list);
 }
 

@@ -23,7 +23,7 @@ export default async function handler(req, res) {
 
   try {
     const ids = await api.search.searchUsers({ searchText: query });
-    const uniqueIds = [...new Set(Array.isArray(ids) ? ids : [])].slice(0, 5);
+    const uniqueIds = [...new Set(Array.isArray(ids) ? ids : [])].slice(0, 20);
 
     if (!uniqueIds.length) {
       return send(res, 200, { results: [] });
@@ -35,6 +35,7 @@ export default async function handler(req, res) {
 
     const results = profiles
       .filter(Boolean)
+      .filter(user => (user.username || "").toLocaleLowerCase().startsWith(query.toLocaleLowerCase()))
       .map(user => ({
         id: user._id,
         username: user.username,

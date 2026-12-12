@@ -21,7 +21,7 @@
   ],
   "rewrites": [
     {
-      "source": "/(combat|market|build|player|war|analyzer)",
+      "source": "/(combat|market|build|player|war|analyzer|military-units|alliances)",
       "destination": "/index.html"
     }
   ],

@@ -442,3 +442,27 @@ body:before{
   line-height:1;
   opacity:.8;
 }
+
+/* Community detail navigation, flags and iconography */
+.community-member-clickable{cursor:pointer;border-radius:8px;transition:background .18s ease}
+.community-member-clickable:hover{background:rgba(198,160,111,.09)}
+.community-member-clickable:focus-visible,.community-country-clickable:focus-visible{outline:2px solid var(--gold,#c8a574);outline-offset:2px}
+.community-member-link strong{color:var(--text,#f0e3cf)}
+.community-cell-icon{display:inline-flex;align-items:center;justify-content:center;min-width:20px;margin-right:7px;font-size:13px;opacity:.88}
+.community-stat-icon{display:block;font-size:15px;line-height:1;margin-bottom:7px;opacity:.82}
+.community-country-clickable{cursor:pointer;transition:border-color .18s ease,background .18s ease}
+.community-country-clickable:hover{border-color:var(--gold,#c8a574);background:rgba(198,160,111,.07)}
+.country-flag{display:inline-block;margin-right:7px;font-size:18px;vertical-align:-2px}
+.country-profile-head{align-items:center}
+.country-profile-flag{width:76px;height:60px;display:grid;place-items:center;font-size:48px;flex:0 0 auto}
+.country-chart-section{margin:26px 0;padding:20px;border:1px solid var(--line,#3a3025);border-radius:14px;background:var(--panel,#17120e)}
+.country-damage-chart{display:grid;grid-template-columns:minmax(150px,220px) 1fr;gap:28px;align-items:center;margin-top:20px}
+.country-damage-ring{width:174px;aspect-ratio:1;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:radial-gradient(circle at center,var(--panel,#17120e) 57%,transparent 59%),conic-gradient(var(--gold,#c8a574) 0 100%,#352a20 100%);border:1px solid var(--line,#3a3025)}
+.country-damage-ring strong{font-size:22px;color:var(--gold,#d7b887)}
+.country-damage-ring span{font-size:10px;letter-spacing:.12em;color:var(--muted,#a99b89)}
+.country-damage-bars{display:grid;gap:17px}
+.country-damage-bar-item>div:first-child{display:flex;justify-content:space-between;gap:12px;font-size:12px;margin-bottom:7px;color:var(--muted,#a99b89)}
+.country-damage-bar-item b{color:var(--text,#f0e3cf)}
+.country-damage-track{height:9px;border-radius:99px;background:#29221b;overflow:hidden}
+.country-damage-track i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#9d7748,#dfc18e)}
+@media(max-width:700px){.country-damage-chart{grid-template-columns:1fr}.country-damage-ring{width:150px;margin:auto}.community-table{min-width:900px}}

@@ -125,6 +125,59 @@ window.addEventListener('popstate',()=>{const key=window.location.pathname.split
 
 
 
+function attachPlayerAutocomplete(input,onPick){
+  if(!input||input.dataset.playerAutocomplete==='true')return;
+  input.dataset.playerAutocomplete='true';
+  const parent=input.parentElement;
+  const wrap=document.createElement('div');wrap.className='player-autocomplete';
+  parent.insertBefore(wrap,input);wrap.append(input);
+  const menu=document.createElement('div');menu.className='player-autocomplete-menu';menu.hidden=true;menu.setAttribute('role','listbox');wrap.append(menu);
+  let timer=null,sequence=0,active=-1,items=[];
+  function close(){menu.hidden=true;menu.replaceChildren();active=-1;}
+  function choose(index){const player=items[index];if(!player)return;input.value=player.username||'';close();onPick(player);}
+  function render(results){
+    items=results.filter(p=>(p.username||'').toLocaleLowerCase().startsWith(input.value.trim().toLocaleLowerCase()));
+    menu.replaceChildren();active=-1;
+    if(!items.length){close();return;}
+    items.forEach((player,index)=>{
+      const option=document.createElement('button');option.type='button';option.className='player-autocomplete-option';option.setAttribute('role','option');
+      const name=document.createElement('strong');name.textContent=player.username||'Player';
+      const meta=document.createElement('small');meta.textContent='LEVEL '+(player.level??'—')+' · RANK '+(player.militaryRank??'—');
+      option.append(name,meta);
+      option.addEventListener('mousedown',event=>event.preventDefault());
+      option.addEventListener('click',()=>choose(index));
+      menu.append(option);
+    });
+    menu.hidden=false;
+  }
+  input.addEventListener('input',()=>{
+    const query=input.value.trim();sequence++;const current=sequence;
+    if(timer)window.clearTimeout(timer);
+    if(query.length<2){close();return;}
+    timer=window.setTimeout(async()=>{
+      try{
+        const response=await fetch('/api/player-search?q='+encodeURIComponent(query),{headers:{Accept:'application/json'}});
+        const data=await response.json();
+        if(current!==sequence||input.value.trim()!==query)return;
+        if(!response.ok)throw new Error(data.error||'Player suggestions unavailable.');
+        render(Array.isArray(data.results)?data.results:[]);
+      }catch(error){if(current===sequence)close();}
+    },220);
+  });
+  input.addEventListener('keydown',event=>{
+    if(menu.hidden)return;
+    const options=[...menu.querySelectorAll('.player-autocomplete-option')];
+    if(event.key==='ArrowDown'){event.preventDefault();active=Math.min(active+1,options.length-1);}
+    else if(event.key==='ArrowUp'){event.preventDefault();active=Math.max(active-1,0);}
+    else if(event.key==='Escape'){close();return;}
+    else if(event.key==='Enter'&&active>=0){event.preventDefault();choose(active);return;}
+    else return;
+    options.forEach((option,index)=>option.classList.toggle('is-active',index===active));
+  });
+  input.addEventListener('blur',()=>window.setTimeout(close,140));
+  document.addEventListener('click',event=>{if(!wrap.contains(event.target))close();});
+}
+
 function renderPlayerPage(){
   moduleContent.replaceChildren();
   const intro=document.createElement('p');intro.className='combat-intro';
@@ -132,7 +185,7 @@ function renderPlayerPage(){
   const form=document.createElement('form');form.className='combat-search-form';
   const label=document.createElement('label');label.textContent='WARERA USERNAME';
   const row=document.createElement('div');row.className='search-row';
-  const input=document.createElement('input');input.placeholder='Enter player username';input.autocomplete='off';input.required=true;input.minLength=2;
+  const input=document.createElement('input');input.placeholder='Enter player username';input.autocomplete='off';input.required=true;input.minLength=2;attachPlayerAutocomplete(input,player=>loadPlayerProfile(player.id));
   const button=document.createElement('button');button.type='submit';button.textContent='SEARCH PLAYER ↗';
   row.append(input,button);form.append(label,row);
   form.addEventListener('submit',async event=>{
@@ -709,7 +762,7 @@ function renderBuildStart(){
   const form=document.createElement('form');form.className='build-lookup-form';
   const label=document.createElement('label');label.textContent='WARERA USERNAME';
   const row=document.createElement('div');row.className='build-lookup-row';
-  const input=document.createElement('input');input.id='build-username';input.placeholder='Enter your in-game username';input.autocomplete='off';input.required=true;input.minLength=2;
+  const input=document.createElement('input');input.id='build-username';input.placeholder='Enter your in-game username';input.autocomplete='off';input.required=true;input.minLength=2;attachPlayerAutocomplete(input,player=>loadBuildProfile(player.id));
   const button=document.createElement('button');button.type='submit';button.textContent='LOAD PLAYER ↗';
   row.append(input,button);form.append(label,row);
   const results=document.createElement('div');results.id='build-player-results';results.className='build-player-results';
@@ -998,6 +1051,9 @@ function renderPlayers(results){
   });
   moduleContent.append(list);
 }
+
+const mainPlayerInput=document.querySelector('#username');
+if(mainPlayerInput)attachPlayerAutocomplete(mainPlayerInput,player=>loadPlayerProfile(player.id));
 
 form.addEventListener('submit',async e=>{
   e.preventDefault();

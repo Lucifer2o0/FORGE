@@ -69,6 +69,7 @@ export default async function handler(req,res){
       const resetAt=skillSheet?.dates?.lastSkillsResetAt??user.dates?.lastSkillsResetAt??null;
       const cooldownDays=finite(config?.resetSkillDaysCooldown);
       const resetReadyAt=resetAt&&cooldownDays!==null?new Date(new Date(resetAt).getTime()+cooldownDays*86400000).toISOString():null;
+      const freeResets=finite(skillSheet?.leveling?.freeReset??user.leveling?.freeReset)??0;
       const buffs=user.buffs??{};
       const buffCodes=Array.isArray(buffs.buffCodes)?buffs.buffCodes:[];
       const pillStatus=buffCodes.length&&buffs.buffEndAt?remaining(buffs.buffEndAt):buffs.buffEndAt?remaining(buffs.buffEndAt):"Ready";
@@ -80,7 +81,7 @@ export default async function handler(req,res){
         hunger:{current:finite(skills?.hunger?.currentBarValue),max:finite(config?.maxHunger)},
         build:combat===eco?"Balanced":combat>eco?"War":"Eco",
         pill:{status:pillStatus,active:buffCodes.length>0,codes:buffCodes},
-        skillsReset:{available:resetReadyAt?Date.now()>=new Date(resetReadyAt).getTime():null,readyAt:resetReadyAt,lastResetAt:resetAt},
+        skillsReset:{available:freeResets>0?true:resetReadyAt?Date.now()>=new Date(resetReadyAt).getTime():null,readyAt:freeResets>0?new Date().toISOString():resetReadyAt,lastResetAt:resetAt,freeResets},
         damage:finite(row?.totalDamagesCount)
       };
     });

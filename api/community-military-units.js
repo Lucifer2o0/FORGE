@@ -56,7 +56,8 @@ export default async function handler(req,res){
     ]);
     if(!unit)return send(res,404,{error:"Military unit not found."});
     const countryList=Array.isArray(countries)?countries:Object.values(countries??{});
-    const country=countryList.find(item=>item?._id===unit.countryId)??null;
+    const countryId=unit.countryId??(typeof unit.country==="string"?unit.country:unit.country?._id)??null;
+    const country=countryList.find(item=>item?._id===countryId)??null;
     const members=await mapLimit(list(memberRows),8,async row=>{
       const userId=typeof row?.user==="string"?row.user:row?.user?._id;
       if(!userId)return null;
@@ -67,7 +68,8 @@ export default async function handler(req,res){
       if(!user)return null;
       const skills=skillSheet?.skills??user.skills??{};
       const resetAt=skillSheet?.dates?.lastSkillsResetAt??user.dates?.lastSkillsResetAt??null;
-      const cooldownDays=finite(config?.resetSkillDaysCooldown);
+      const gameSettings=config?.user??config?.users??config?.general??config;
+      const cooldownDays=finite(gameSettings?.resetSkillDaysCooldown??config?.resetSkillDaysCooldown);
       const resetReadyAt=resetAt&&cooldownDays!==null?new Date(new Date(resetAt).getTime()+cooldownDays*86400000).toISOString():null;
       const freeResets=finite(skillSheet?.leveling?.freeReset??user.leveling?.freeReset)??0;
       const buffs=user.buffs??{};
@@ -77,8 +79,8 @@ export default async function handler(req,res){
       const eco=["entrepreneurship","production","companies","management"].reduce((sum,key)=>sum+(finite(skills?.[key]?.level)??0),0);
       return {
         id:userId,username:user.username??"Unknown player",avatar:user.avatarUrl??null,level:finite(user.leveling?.level),
-        health:{current:finite(skills?.health?.currentBarValue),max:finite(config?.maxHealth)},
-        hunger:{current:finite(skills?.hunger?.currentBarValue),max:finite(config?.maxHunger)},
+        health:{current:finite(skills?.health?.currentBarValue),max:finite(gameSettings?.maxHealth??config?.maxHealth)},
+        hunger:{current:finite(skills?.hunger?.currentBarValue),max:finite(gameSettings?.maxHunger??config?.maxHunger)},
         build:combat===eco?"Balanced":combat>eco?"War":"Eco",
         pill:{status:pillStatus,active:buffCodes.length>0,codes:buffCodes},
         skillsReset:{available:freeResets>0?true:resetReadyAt?Date.now()>=new Date(resetReadyAt).getTime():null,readyAt:freeResets>0?new Date().toISOString():resetReadyAt,lastResetAt:resetAt,freeResets},
@@ -89,7 +91,7 @@ export default async function handler(req,res){
     return send(res,200,{
       unit:{id:unit._id,name:unit.name??"Military Unit",image:unit.avatarUrl??unit.image??null,description:unit.description??"",
         country:country?{id:country._id,name:country.name,code:country.code??null}:null,
-        ownerId:unit.ownerId??null,memberCount:Array.isArray(unit.members)?unit.members.length:validMembers.length,
+        ownerId:unit.ownerId??unit.user??null,memberCount:Array.isArray(unit.members)?unit.members.length:validMembers.length,
         damage:finite(unit?.rankings?.muDamages?.value??unit.damage),
         weeklyDamage:finite(unit?.rankings?.muWeeklyDamages?.value),
         wealth:finite(unit?.rankings?.muWealth?.value??unit.wealth),

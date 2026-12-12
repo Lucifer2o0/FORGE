@@ -702,3 +702,20 @@ button:disabled{opacity:.55;cursor:wait;transform:none!important}
 .build-skill-header{color:#a89c88;font-size:9px;letter-spacing:.1em}
 @media(max-width:900px){.build-workspace{grid-template-columns:1fr}.build-plan-panel{position:static;order:-1}.build-stat-strip{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.build-gate{padding:17px}.build-skill-grid{grid-template-columns:1fr}.build-stat-tile{padding:11px}.build-stat-tile strong{font-size:20px}.build-profile-identity{flex:1 1 100%}.build-change-player{width:100%}.build-mode-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.build-mode-option{padding:9px;align-items:flex-start}.build-mode-copy b{font-size:13px}.build-mode-copy small{font-size:9px}}
+
+
+.build-lookup-gate{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,1.1fr);gap:28px;align-items:center;padding:28px;background:#1a1612;border:1px solid #3a2f24;border-radius:14px}
+.build-lookup-form{display:flex;flex-direction:column;gap:9px;min-width:0}
+.build-lookup-form>label{font-size:10px;font-weight:600;letter-spacing:.13em;color:#a89c88}
+.build-lookup-row{display:flex;gap:9px;flex-wrap:wrap}
+.build-lookup-row input{flex:1 1 190px;min-width:0;min-height:48px;padding:0 14px;border:1px solid #3a2f24;border-radius:9px;background:#0d0b09;color:#f2e8d5;font:14px 'IBM Plex Sans Arabic',sans-serif}
+.build-lookup-row input:focus{outline:1px solid #c8a57a;border-color:#c8a57a}
+.build-lookup-row button{min-height:48px;padding:0 18px;border:1px solid #c8a57a;border-radius:9px;background:#c8a57a;color:#0d0b09;font-size:11px;font-weight:700;letter-spacing:.08em;cursor:pointer}
+.build-lookup-row button:disabled{opacity:.5;cursor:wait}
+.build-lookup-note,.build-lookup-message{font-size:11px;color:#a89c88}
+.build-player-results{display:grid;gap:7px}
+.build-player-pick{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;background:#0d0b09;border:1px solid #3a2f24;border-radius:8px;color:#f2e8d5;text-align:left;cursor:pointer}
+.build-player-pick:hover{border-color:#c8a57a}
+.build-player-pick span{font-size:10px;color:#a89c88}
+@media(max-width:760px){.build-lookup-gate{grid-template-columns:1fr;padding:19px}}
+@media(max-width:480px){.build-player-pick{align-items:flex-start;flex-direction:column}}

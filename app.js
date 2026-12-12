@@ -101,7 +101,7 @@ const home=key==='home';
 document.querySelector('.family-hero').hidden=!home;
 document.querySelector('.home-dashboard').hidden=!home;
 document.querySelector('.page-heading').hidden=home;
-document.querySelector('.search-panel').hidden=home;
+document.querySelector('.search-panel').hidden=false;
 document.querySelector('.content-grid').hidden=home;
 document.querySelector('footer').hidden=false;
 if(home){loadHomeDashboard();return;}

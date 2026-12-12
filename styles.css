@@ -405,7 +405,7 @@ body:before{
 .top-nav .community-toggle{appearance:none;-webkit-appearance:none}
 .top-nav .community-toggle .nav-caret{font:inherit;color:inherit;opacity:.72}
 
-/* Community stays neutral in every state; no cyan/blue hover or focus tint */
+/* Community uses the same warm ivory-gold tone as the other navigation labels */
 .top-nav #community-menu > .community-toggle,
 .top-nav #community-menu > .community-toggle:visited,
 .top-nav #community-menu > .community-toggle:hover,
@@ -413,8 +413,8 @@ body:before{
 .top-nav #community-menu > .community-toggle:focus-visible,
 .top-nav #community-menu > .community-toggle:active,
 .top-nav #community-menu > .community-toggle .nav-caret{
-  color:#b0c2c5 !important;
-  -webkit-text-fill-color:#b0c2c5 !important;
+  color:#b9a98d !important;
+  -webkit-text-fill-color:#b9a98d !important;
 }
 .top-nav #community-menu > .community-toggle:hover,
 .top-nav #community-menu > .community-toggle:focus,

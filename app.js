@@ -879,14 +879,20 @@ function renderBuildProfile(){
     const locked=available.filter(([key])=>buildLocks[key]).length;
     lockedValue.textContent=String(locked);
     if(!buildLastPlan){changedValue.textContent='0';freeValue.textContent='—';changes.replaceChildren();const li=document.createElement('li');li.textContent='Lock any attributes you want to preserve, then analyze.';changes.append(li);return;}
-    const changed=available.filter(([key])=>buildLastPlan.target[key]!==p.skills[key].level);
+    const changed=available.filter(([key])=>buildLastPlan.target[key]!==buildOriginalLevels[key]);
     changedValue.textContent=String(changed.length);freeValue.textContent=String(buildLastPlan.unspent);changes.replaceChildren();
-    changed.forEach(([key,label])=>{const li=document.createElement('li');const a=document.createElement('span');a.textContent=label;const b=document.createElement('b');b.textContent=p.skills[key].level+' → '+buildLastPlan.target[key];li.append(a,b);changes.append(li);});
+    changed.forEach(([key,label])=>{const li=document.createElement('li');const a=document.createElement('span');a.textContent=label;const b=document.createElement('b');b.textContent=buildOriginalLevels[key]+' → '+buildLastPlan.target[key];li.append(a,b);changes.append(li);});
     if(!changed.length){const li=document.createElement('li');li.textContent='No changes to current skills.';changes.append(li);}
   }
   analyze.addEventListener('click',()=>{
-    try{buildLastPlan=calculate();renderBuildRecommendation(buildDirection,buildLastPlan.target,buildLastPlan.unspent);summary();sayBuildStatus('Build calculated. Locked attributes were preserved.');}
-    catch(error){sayBuildStatus(error.message);}
+    try{
+      buildLastPlan=calculate();
+      available.forEach(([key])=>{p.skills[key].level=buildLastPlan.target[key]??0;});
+      refreshBudget();
+      renderBuildRecommendation(buildDirection,buildLastPlan.target,buildLastPlan.unspent);
+      summary();
+      sayBuildStatus('Build calculated. Skill cards now show the recommended levels; increases and decreases are highlighted.');
+    }catch(error){sayBuildStatus(error.message);}
   });
   reset.addEventListener('click',()=>{buildLocks={};buildLastPlan=null;skillArea.querySelectorAll('.build-lock').forEach(b=>{b.setAttribute('aria-pressed','false');b.textContent='♙';});skillArea.querySelectorAll('.build-skill-card').forEach(card=>card.classList.remove('is-locked'));refreshSkillMeters.forEach(update=>update());summary();});
   unlock.addEventListener('click',()=>{reset.click();});
@@ -898,10 +904,10 @@ function renderBuildRecommendation(mode,target,unspent){
   moduleContent.querySelector('.build-recommendation')?.remove();
   const section=document.createElement('section');section.className='build-recommendation';
   const heading=document.createElement('div');heading.className='build-result-heading';
-  const title=document.createElement('h3');title.textContent=(mode==='war'?'WAR':'ECO')+' BUILD RECOMMENDATION';
+  const title=document.createElement('h3');title.textContent=(mode==='war'?'WAR':mode==='looter'?'LOOTER':'ECO')+' BUILD RECOMMENDATION';
   const tag=document.createElement('span');tag.textContent='LOCKED ATTRIBUTES PRESERVED';heading.append(title,tag);section.append(heading);
   const desc=document.createElement('p');desc.className='build-note';
-  desc.textContent=mode==='war'?'A balanced combat-oriented redistribution prioritizing attack, precision, critical damage and survivability.':'An economy-oriented redistribution prioritizing energy, production, entrepreneurship, companies and management.';
+  desc.textContent=mode==='war'?'A balanced combat-oriented redistribution prioritizing attack, precision, critical damage and survivability.':mode==='looter'?'A support-first redistribution prioritizing Loot chance, then health and hunger, with combat as a secondary priority.':'An economy-oriented redistribution prioritizing energy, production, entrepreneurship and companies.';
   section.append(desc);
   const table=document.createElement('div');table.className='build-skill-table';
   const header=document.createElement('div');header.className='build-skill-row build-skill-header';
@@ -909,7 +915,7 @@ function renderBuildRecommendation(mode,target,unspent){
   rows.forEach(([key,label])=>{
     const row=document.createElement('div');row.className='build-skill-row';
     const skill=document.createElement('strong');skill.textContent=label;
-    const cur=document.createElement('span');cur.textContent=p.skills[key].level;
+    const cur=document.createElement('span');cur.textContent=buildOriginalLevels[key];
     const build=document.createElement('b');build.textContent=target[key]??'—';
     const lock=document.createElement('span');lock.textContent=buildLocks[key]?'LOCKED':'—';
     const total=document.createElement('span');total.textContent=p.skills[key].total??'—';

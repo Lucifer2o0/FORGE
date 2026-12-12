@@ -784,3 +784,21 @@ button:disabled{opacity:.55;cursor:wait;transform:none!important}
 .community-country-clickable{cursor:pointer;transition:border-color .18s ease,background .18s ease}
 .community-country-clickable:hover{border-color:#C8A57A;background:#211a14}
 .community-country-clickable:focus-visible{outline:2px solid #C8A57A;outline-offset:2px}
+
+
+/* Community profile and country flag refinements */
+.community-unit-profile-head{align-items:center;gap:22px;padding:22px 24px}
+.community-unit-profile-head .community-owner-avatar{width:112px;height:112px;flex:0 0 112px;border-radius:50%;border:2px solid #C8A57A;box-shadow:0 0 0 5px rgba(200,165,122,.10);object-fit:cover}
+.community-unit-profile-info{min-width:0}
+.community-unit-owner-kicker{font:700 9px 'IBM Plex Sans Arabic',sans-serif;letter-spacing:1.5px;color:#C8A57A;margin-bottom:7px}
+.community-unit-profile-info h2{font-size:clamp(24px,3vw,34px);line-height:1.15;margin:0 0 8px;color:#F0E8DF}
+.community-unit-rank{font:700 13px 'IBM Plex Sans Arabic',sans-serif;letter-spacing:.6px;color:#E8C99F;margin:0 0 7px}
+.community-unit-name-line{font-size:11px;color:#AFA49A;margin:0}
+.community-unit-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 20px}
+.community-unit-summary .community-stat{padding:11px 13px}
+.country-flag-image{display:inline-block;width:27px;height:19px;flex:0 0 27px;object-fit:cover;border-radius:3px;border:1px solid rgba(232,201,159,.35);vertical-align:middle;box-shadow:0 1px 4px #0008}
+.country-flag-fallback{display:inline-flex;align-items:center;justify-content:center;width:27px;height:19px;flex:0 0 27px;font-size:15px;vertical-align:middle}
+.community-country strong{display:flex;align-items:center;gap:8px}
+.country-profile-flag{width:68px;height:48px;object-fit:cover;border-radius:6px;border:1px solid #554E49}
+.community-table td .community-build-eco{font-size:17px;font-weight:700;line-height:1;color:#D8B65E}
+@media(max-width:700px){.community-unit-profile-head{align-items:flex-start;padding:16px;gap:15px}.community-unit-profile-head .community-owner-avatar{width:76px;height:76px;flex-basis:76px}.community-unit-summary{grid-template-columns:1fr}.community-unit-profile-info h2{font-size:23px}}

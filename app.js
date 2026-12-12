@@ -826,7 +826,7 @@ function renderBuildProfile(){
         const current=p.skills[key].level,change=current-(buildOriginalLevels[key]??current);
         level.textContent=String(current);cost.textContent=buildSkillPoints(current)+' PTS USED';
         meter.setAttribute('aria-label',label+' level '+current+' of 10');
-        segments.forEach((segment,index)=>{segment.classList.toggle('is-filled',index<current);segment.classList.toggle('is-up',index<current&&change>0);segment.classList.toggle('is-down',index<current&&change<0);});
+        segments.forEach((segment,index)=>{const base=buildOriginalLevels[key]??current;segment.classList.toggle('is-filled',index<current);segment.classList.toggle('is-up',change>0&&index>=base&&index<current);segment.classList.toggle('is-down',change<0&&index>=current&&index<base);});
         delta.hidden=change===0;delta.textContent=change>0?'+'+change:String(change);delta.classList.toggle('is-positive',change>0);delta.classList.toggle('is-negative',change<0);
         minus.disabled=current<=0;plus.disabled=current>=10||investedNow()+buildSkillPoints(current+1)-buildSkillPoints(current)>currentBudget;
         card.classList.toggle('is-locked',!!buildLocks[key]);lock.setAttribute('aria-pressed',String(!!buildLocks[key]));

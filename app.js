@@ -692,7 +692,7 @@ function renderEcoPrices(items,fetchedAt,historyReady){
 const buildSkillMeta=[
   ['attack','Attack','war'],['precision','Precision','war'],['criticalChance','Critical chance','war'],
   ['criticalDamages','Critical damage','war'],['armor','Armor','war'],['dodge','Dodge','war'],
-  ['health','Health','both'],['hunger','Hunger','both'],['lootChance','Loot chance','eco'],
+  ['health','Health','both'],['hunger','Hunger','both'],['lootChance','Loot chance','both'],
   ['energy','Energy','eco'],['entrepreneurship','Entrepreneurship','eco'],
   ['production','Production','eco'],['companies','Companies','eco']
 ];
@@ -787,7 +787,7 @@ function renderBuildProfile(){
     const label=document.createElement('label');label.className='build-mode-option';
     const radio=document.createElement('input');radio.type='radio';radio.name='build-mode';radio.value=value;radio.checked=value==='war';
     const body=document.createElement('span');body.className='build-mode-copy';const strong=document.createElement('b');strong.textContent=labelText;const small=document.createElement('small');small.textContent=desc;body.append(strong,small);label.append(radio,body);modes.append(label);
-    radio.addEventListener('change',()=>{if(radio.checked){buildDirection=value;buildLastPlan=null;summary();}});
+    radio.addEventListener('change',()=>{if(radio.checked){buildDirection=value;buildLastPlan=null;note.textContent=value==='war'?'WAR priority: combat attributes first, then support. Economy attributes receive no points.':'ECO priority: economy attributes only. Combat and support attributes receive no points.';summary();}});
   });
   const analyze=document.createElement('button');analyze.type='button';analyze.className='build-analyze-button';analyze.textContent='ANALYZE BUILD ↗';
   const summaryBox=document.createElement('div');summaryBox.className='build-plan-summary';
@@ -796,7 +796,7 @@ function renderBuildProfile(){
   const changedCount=document.createElement('div');changedCount.className='build-summary-line';const changedLabel=document.createElement('span');changedLabel.textContent='Changed skills';const changedValue=document.createElement('b');changedValue.textContent='0';changedCount.append(changedLabel,changedValue);
   const freeCount=document.createElement('div');freeCount.className='build-summary-line';const freeLabel=document.createElement('span');freeLabel.textContent='Unspent points';const freeValue=document.createElement('b');freeValue.textContent='0';freeCount.append(freeLabel,freeValue);
   const changes=document.createElement('ul');changes.className='build-change-list';
-  const note=document.createElement('p');note.className='build-plan-note';note.textContent='Locked skills stay exactly as they are. All remaining points are recalculated across unlocked skills.';
+  const note=document.createElement('p');note.className='build-plan-note';note.textContent='WAR priority: combat attributes first, then support. Economy attributes receive no points.';
   const actions=document.createElement('div');actions.className='build-plan-actions';
   const reset=document.createElement('button');reset.type='button';reset.className='build-secondary-button';reset.textContent='RESET LOCKS';
   const unlock=document.createElement('button');unlock.type='button';unlock.className='build-secondary-button';unlock.textContent='UNLOCK ALL';
@@ -842,28 +842,35 @@ function renderBuildProfile(){
   if(unknown.length){const warning=document.createElement('p');warning.className='build-plan-note';warning.textContent='Some skills are not returned by WarEra for this profile. They are excluded from the calculation.';skillArea.append(warning);}
   function calculate(){
     const weights=buildDirection==='war'
-      ?{attack:10,precision:9,criticalChance:8,criticalDamages:8,armor:6,dodge:6,health:7,hunger:3,lootChance:2,energy:1,entrepreneurship:0,production:0,companies:0,management:0}
-      :{attack:0,precision:0,criticalChance:0,criticalDamages:0,armor:0,dodge:0,health:2,hunger:3,lootChance:3,energy:10,entrepreneurship:8,production:10,companies:8,management:7};
+      ?{attack:10,precision:9,criticalChance:9,criticalDamages:9,armor:7,dodge:7,health:3,hunger:2,lootChance:2}
+      :{energy:10,entrepreneurship:9,production:10,companies:9};
     const locked=available.filter(([key])=>buildLocks[key]);
     const open=available.filter(([key])=>!buildLocks[key]);
+    const eligible=open.filter(([key,,group])=>buildDirection==='war'?(group==='war'||group==='both'):group==='eco');
+    const excluded=open.filter(([key])=>!eligible.some(([eligibleKey])=>eligibleKey===key));
     const fixedCost=locked.reduce((sum,[key])=>sum+buildSkillPoints(p.skills[key].level),0);
-    let pool=currentBudget-fixedCost;
+    const pool=currentBudget-fixedCost;
     if(pool<0)throw new Error('Locked skills exceed the available skill-point budget.');
     let dp=Array(pool+1).fill(null);dp[0]={score:0,levels:{}};
-    open.forEach(([key])=>{
+    eligible.forEach(([key])=>{
       const next=Array(pool+1).fill(null);
       for(let spent=0;spent<=pool;spent++)if(dp[spent]){
         for(let level=0;level<=10;level++){
           const cost=buildSkillPoints(level);if(spent+cost>pool)break;
-          const weight=weights[key]||0;const score=level===0?0:weight*(level-(level*(level-1)*0.035));
+          const weight=weights[key]||0;
+          const score=weight*(level-(level*(level-1)*0.035));
           const total=dp[spent].score+score;
           if(!next[spent+cost]||total>next[spent+cost].score)next[spent+cost]={score:total,levels:{...dp[spent].levels,[key]:level}};
         }
       }
       dp=next;
     });
-    let best=null;for(let i=0;i<=pool;i++)if(dp[i]&&(!best||dp[i].score>best.score))best={...dp[i],spent:i};
-    const target={};locked.forEach(([key])=>target[key]=p.skills[key].level);open.forEach(([key])=>target[key]=best?.levels[key]??0);
+    let best=null;
+    for(let i=0;i<=pool;i++)if(dp[i]&&(!best||dp[i].score>best.score))best={...dp[i],spent:i};
+    const target={};
+    locked.forEach(([key])=>target[key]=p.skills[key].level);
+    excluded.forEach(([key])=>target[key]=0);
+    eligible.forEach(([key])=>target[key]=best?.levels[key]??0);
     return {target,unspent:pool-(best?.spent??0)};
   }
   function summary(){

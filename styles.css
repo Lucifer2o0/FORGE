@@ -405,20 +405,24 @@ body:before{
 .top-nav .community-toggle{appearance:none;-webkit-appearance:none}
 .top-nav .community-toggle .nav-caret{font:inherit;color:inherit;opacity:.72}
 
-/* Community navigation: warm ivory-gold, slightly larger, matching the site palette */
+/* Community label, icon and caret use one shared nav text color */
+.top-nav #community-menu > .community-toggle,
+.top-nav #community-menu > .community-toggle:hover,
+.top-nav #community-menu > .community-toggle:focus-visible,
+.top-nav #community-menu > .community-toggle .nav-caret{
+  color:#b0c2c5 !important;
+}
 .top-nav #community-menu > .community-toggle{
   font-family:Manrope,sans-serif !important;
   font-size:15px !important;
   font-weight:600 !important;
   line-height:1.2 !important;
   letter-spacing:.4px;
-  color:#d6c09b !important;
   padding:11px 14px;
   gap:9px;
 }
 .top-nav #community-menu > .community-toggle .nav-caret{
   font-size:13px !important;
   line-height:1;
-  color:#d6c09b !important;
-  opacity:.9;
+  opacity:.8;
 }

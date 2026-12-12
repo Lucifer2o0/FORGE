@@ -38,10 +38,13 @@ export default async function handler(req, res) {
     if (!user) return res.status(404).json({ error: "Player profile not found." });
     const countryId = typeof user.country === "string" ? user.country : user.country?._id;
     const muId = typeof user.mu === "string" ? user.mu : user.mu?._id;
-    const [countryInfo, muInfo] = await Promise.all([
+    const [countryInfo, muInfo, memberRows] = await Promise.all([
       countryId ? api.country.getCountryById({ countryId }).catch(() => null) : Promise.resolve(user.country && typeof user.country === "object" ? user.country : null),
-      muId ? api.mu.getById({ muId }).catch(() => null) : Promise.resolve(user.mu && typeof user.mu === "object" ? user.mu : null)
+      muId ? api.mu.getById({ muId }).catch(() => null) : Promise.resolve(user.mu && typeof user.mu === "object" ? user.mu : null),
+      muId ? api.muMember.getByMu({ muId }).catch(() => []) : Promise.resolve([])
     ]);
+    const memberList = Array.isArray(memberRows) ? memberRows : Array.isArray(memberRows?.items) ? memberRows.items : [];
+    const memberStats = memberList.find(row => (typeof row?.user === "string" ? row.user : row?.user?._id) === userId) ?? null;
 
     const numberOrNull = value => typeof value === "number" && Number.isFinite(value) ? value : null;
     const damageDelta = history => {
@@ -49,8 +52,8 @@ export default async function handler(req, res) {
       const values = rows.map(row => numberOrNull(row?.value)).filter(value => value !== null);
       return values.length >= 2 ? Math.max(0, values[values.length - 1] - values[0]) : null;
     };
-    const weeklyDamage = damageDelta(weeklyHistory);
-    const monthlyDamage = damageDelta(monthlyHistory);
+    const weeklyDamage = numberOrNull(memberStats?.weeklyDamagesCount) ?? damageDelta(weeklyHistory);
+    const monthlyDamage = numberOrNull(memberStats?.monthlyDamagesCount) ?? damageDelta(monthlyHistory);
     const lastActivityAt = user.dates?.lastActiveAt ?? user.dates?.lastActivityAt ?? user.lastActiveAt ?? null;
     const rawSkills = user.skills ?? {};
     const skills = Object.fromEntries(SKILLS.map(key => {

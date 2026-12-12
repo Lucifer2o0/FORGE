@@ -60,17 +60,24 @@ async function loadHomeDashboard(){
   }
   if(marketResult.status==='fulfilled'){
     const items=Array.isArray(marketResult.value.items)?marketResult.value.items:[];
-    const movers=items.filter(x=>Number.isFinite(x.change24h)).sort((a,b)=>Math.abs(b.change24h)-Math.abs(a.change24h)).slice(0,6);
+    const movers=items.filter(x=>Number.isFinite(x.change24h)).sort((a,b)=>Math.abs(b.change24h)-Math.abs(a.change24h)).slice(0,5);
+    const displayItems=movers.length?movers:items.slice(0,5);
     if(marketBox){
       marketBox.replaceChildren();
-      movers.forEach(item=>{
+      const columns=document.createElement('div');columns.className='home-market-columns';
+      ['ITEM','PRICE','24H'].forEach(label=>{const cell=document.createElement('span');cell.textContent=label;columns.append(cell);});
+      marketBox.append(columns);
+      displayItems.forEach(item=>{
         const link=document.createElement('a');link.className='home-market-row';link.href='/market';
         const name=document.createElement('strong');name.textContent=item.name;
         const price=document.createElement('span');price.textContent=Number(item.price).toLocaleString(undefined,{maximumFractionDigits:4});
-        const change=document.createElement('b');change.className='home-change '+(item.change24h>0?'up':item.change24h<0?'down':'');change.textContent=(item.change24h>0?'+':'')+item.change24h.toFixed(1)+'%';
+        const hasChange=Number.isFinite(item.change24h);
+        const change=document.createElement('b');change.className='home-change '+(hasChange?(item.change24h>0?'up':item.change24h<0?'down':'flat'):'pending');
+        change.textContent=hasChange?(item.change24h>0?'+':'')+item.change24h.toFixed(1)+'%':'—';
         link.append(name,price,change);marketBox.append(link);
       });
-      if(!movers.length)marketBox.innerHTML='<p class="home-muted">Price history is updating in the background. Daily movement will appear as soon as the 24-hour baseline is ready.</p>';
+      if(!movers.length&&displayItems.length){const note=document.createElement('p');note.className='home-market-note';note.textContent='24-hour changes will appear here after a full day of price history is collected.';marketBox.append(note);}
+      if(!displayItems.length)marketBox.innerHTML='<p class="home-muted">Market prices are temporarily unavailable.</p>';
     }
   }else if(marketBox)marketBox.innerHTML='<p class="home-muted">Market prices are temporarily unavailable.</p>';
   if(statsResult.status==='fulfilled'){
@@ -647,6 +654,10 @@ function renderEcoPrices(items,fetchedAt,historyReady){
   toolbar.append(stamp,refresh);
   const list=document.createElement('div');
   list.className='eco-price-list';
+  const columns=document.createElement('div');
+  columns.className='eco-price-columns';
+  ['ITEM','PRICE','24H'].forEach(label=>{const cell=document.createElement('span');cell.textContent=label;columns.append(cell);});
+  list.append(columns);
   items.forEach(item=>{
     const row=document.createElement('div');
     row.className='eco-price-row';
@@ -655,14 +666,14 @@ function renderEcoPrices(items,fetchedAt,historyReady){
     const name=document.createElement('strong');
     name.textContent=item.name || item.code;
     identity.append(name);
-    const valueWrap=document.createElement('div');
-    valueWrap.className='eco-price-value-wrap';
     const price=document.createElement('strong');
     price.className='eco-price-value';
     price.textContent=Number(item.price).toLocaleString(undefined,{maximumFractionDigits:4})+' coins';
-    valueWrap.append(price);
-    if(Number.isFinite(item.change24h)){const change=document.createElement('span');change.className='eco-price-change '+(item.change24h>0?'up':item.change24h<0?'down':'');change.textContent=(item.change24h>0?'+':'')+item.change24h.toFixed(1)+'% · 24h';valueWrap.append(change);}
-    row.append(identity,valueWrap);
+    const change=document.createElement('span');
+    const hasChange=Number.isFinite(item.change24h);
+    change.className='eco-price-change '+(hasChange?(item.change24h>0?'up':item.change24h<0?'down':'flat'):'pending');
+    change.textContent=hasChange?(item.change24h>0?'+':'')+item.change24h.toFixed(1)+'%':'—';
+    row.append(identity,price,change);
     list.append(row);
   });
   moduleContent.append(toolbar,list);

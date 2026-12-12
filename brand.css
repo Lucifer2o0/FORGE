@@ -764,3 +764,7 @@ button:disabled{opacity:.55;cursor:wait;transform:none!important}
 .build-recommendation{margin-top:18px}
 @media(max-width:900px){.build-workspace{grid-template-columns:1fr}.build-plan-panel{order:-1;position:static}.build-skill-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:620px){.build-gate{grid-template-columns:1fr;padding:17px}.build-profile-identity{min-width:0}.build-stat-strip{grid-template-columns:repeat(2,minmax(0,1fr))}.build-skill-grid{grid-template-columns:1fr}.build-skill-card{min-height:132px}}
+
+
+.build-skill-meter .build-meter-segment.is-down{background:rgba(198,83,73,.10);border:1px dashed #c65349}
+.build-skill-meter .build-meter-segment.is-up{background:#58a96c;border-color:#58a96c}

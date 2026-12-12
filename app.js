@@ -1182,7 +1182,9 @@ function renderPlayerProfile(profile){
     const value=document.createElement('strong');
     value.textContent=profile.skills?.[key]?.level ?? '—';
     const caption=document.createElement('span');
-    caption.textContent=label;
+    const skill=profile.skills?.[key]||{};
+    const details=[label];if(skill.total!==null&&skill.total!==undefined)details.push('TOTAL '+skill.total);if(skill.currentBarValue!==null&&skill.currentBarValue!==undefined)details.push('BAR '+skill.currentBarValue);if(skill.hourlyBarRegen!==null&&skill.hourlyBarRegen!==undefined)details.push('REGEN '+skill.hourlyBarRegen+'/H');
+    caption.textContent=details.join(' · ');
     tile.append(value,caption);
     stats.append(tile);
   });

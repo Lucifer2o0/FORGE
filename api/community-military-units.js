@@ -1,0 +1,104 @@
+import { createAPIClient } from "@wareraprojects/api";
+
+const api = createAPIClient({ apiKey: process.env.WARERA_API_KEY, timeoutMs: 20000 });
+const send = (res,status,body) => {
+  res.setHeader("Cache-Control",status===200?"public, s-maxage=120, stale-while-revalidate=300":"no-store");
+  return res.status(status).json(body);
+};
+const finite = value => value!==null && value!==undefined && value!=="" && Number.isFinite(Number(value)) ? Number(value) : null;
+const list = value => Array.isArray(value) ? value : Array.isArray(value?.items) ? value.items : [];
+async function mapLimit(items,limit,fn){
+  const out=new Array(items.length);let next=0;
+  await Promise.all(Array.from({length:Math.min(limit,items.length)},async()=>{
+    while(true){const index=next++;if(index>=items.length)return;try{out[index]=await fn(items[index],index);}catch{out[index]=null;}}
+  }));
+  return out;
+}
+function buildType(skills={}){
+  const level=key=>finite(skills?.[key]?.level)??0;
+  const war=level("attack")+level("precision")+level("criticalChance")+level("criticalDamages")+level("armor")+level("dodge");
+  const eco=level("entrepreneurship")+level("production")+level("companies")+level("management");
+  return war===eco?"Balanced":war>eco?"War":"Eco";
+}
+function remaining(until){
+  const ms=new Date(until).getTime()-Date.now();
+  if(!Number.isFinite(ms)||ms<=0)return "Ready";
+  const hours=Math.floor(ms/3600000),minutes=Math.floor(ms%3600000/60000);
+  return hours+"h "+String(minutes).padStart(2,"0")+"m";
+}
+export default async function handler(req,res){
+  if(req.method!=="GET"){res.setHeader("Allow","GET");return send(res,405,{error:"Method not allowed."});}
+  try{
+    const muId=typeof req.query?.id==="string"?req.query.id.trim():"";
+    if(!muId){
+      const limit=Math.min(100,Math.max(1,Number(req.query?.limit)||60));
+      const cursor=typeof req.query?.cursor==="string"?req.query.cursor:undefined;
+      const search=typeof req.query?.search==="string"?req.query.search.trim().slice(0,60):undefined;
+      const page=await api.mu.getManyPaginated({limit,cursor,...(search?{search}:{})});
+      const items=list(page).map(unit=>({
+        id:unit?._id??null,name:unit?.name??"Unknown unit",
+        image:unit?.avatarUrl??unit?.image??null,description:unit?.description??"",
+        countryId:unit?.countryId??null,memberCount:Array.isArray(unit?.members)?unit.members.length:null,
+        damage:finite(unit?.rankings?.muDamages?.value??unit?.damage),
+        weeklyDamage:finite(unit?.rankings?.muWeeklyDamages?.value),
+        wealth:finite(unit?.wealth??unit?.rankings?.muWealth?.value),
+        terrain:finite(unit?.terrain??unit?.rankings?.muTerrain?.value),
+        level:finite(unit?.leveling?.level),recruiting:unit?.isRecruiting===true
+      }));
+      return send(res,200,{items,nextCursor:page?.nextCursor??null,hasMore:page?.hasMore===true,fetchedAt:new Date().toISOString()});
+    }
+    if(!/^[a-f0-9]{24}$/i.test(muId))return send(res,400,{error:"Invalid military unit ID."});
+    const [unit,memberRows,countries,config]=await Promise.all([
+      api.mu.getById({muId}),
+      api.muMember.getByMu({muId}).catch(()=>[]),
+      api.country.getAllCountries().catch(()=>[]),
+      api.gameConfig.getGameConfig().catch(()=>({}))
+    ]);
+    if(!unit)return send(res,404,{error:"Military unit not found."});
+    const countryList=Array.isArray(countries)?countries:Object.values(countries??{});
+    const country=countryList.find(item=>item?._id===unit.countryId)??null;
+    const members=await mapLimit(list(memberRows),8,async row=>{
+      const userId=typeof row?.user==="string"?row.user:row?.user?._id;
+      if(!userId)return null;
+      const [user,skillSheet]=await Promise.all([
+        api.user.getUserById({userId}),
+        api.user.getUserSkills({userId}).catch(()=>null)
+      ]);
+      if(!user)return null;
+      const skills=skillSheet?.skills??user.skills??{};
+      const resetAt=skillSheet?.dates?.lastSkillsResetAt??user.dates?.lastSkillsResetAt??null;
+      const cooldownDays=finite(config?.resetSkillDaysCooldown);
+      const resetReadyAt=resetAt&&cooldownDays!==null?new Date(new Date(resetAt).getTime()+cooldownDays*86400000).toISOString():null;
+      const buffs=user.buffs??{};
+      const buffCodes=Array.isArray(buffs.buffCodes)?buffs.buffCodes:[];
+      const pillStatus=buffCodes.length&&buffs.buffEndAt?remaining(buffs.buffEndAt):buffs.buffEndAt?remaining(buffs.buffEndAt):"Ready";
+      const combat=["attack","precision","criticalChance","criticalDamages","armor","dodge"].reduce((sum,key)=>sum+(finite(skills?.[key]?.level)??0),0);
+      const eco=["entrepreneurship","production","companies","management"].reduce((sum,key)=>sum+(finite(skills?.[key]?.level)??0),0);
+      return {
+        id:userId,username:user.username??"Unknown player",avatar:user.avatarUrl??null,level:finite(user.leveling?.level),
+        health:{current:finite(skills?.health?.currentBarValue),max:finite(config?.maxHealth)},
+        hunger:{current:finite(skills?.hunger?.currentBarValue),max:finite(config?.maxHunger)},
+        build:combat===eco?"Balanced":combat>eco?"War":"Eco",
+        pill:{status:pillStatus,active:buffCodes.length>0,codes:buffCodes},
+        skillsReset:{available:resetReadyAt?Date.now()>=new Date(resetReadyAt).getTime():null,readyAt:resetReadyAt,lastResetAt:resetAt},
+        damage:finite(row?.totalDamagesCount)
+      };
+    });
+    const validMembers=members.filter(Boolean).sort((a,b)=>(b.damage??0)-(a.damage??0));
+    return send(res,200,{
+      unit:{id:unit._id,name:unit.name??"Military Unit",image:unit.avatarUrl??unit.image??null,description:unit.description??"",
+        country:country?{id:country._id,name:country.name,code:country.code??null}:null,
+        ownerId:unit.ownerId??null,memberCount:Array.isArray(unit.members)?unit.members.length:validMembers.length,
+        damage:finite(unit?.rankings?.muDamages?.value??unit.damage),
+        weeklyDamage:finite(unit?.rankings?.muWeeklyDamages?.value),
+        wealth:finite(unit?.rankings?.muWealth?.value??unit.wealth),
+        terrain:finite(unit?.rankings?.muTerrain?.value??unit.terrain),
+        level:finite(unit?.leveling?.level),recruiting:unit?.isRecruiting===true,
+        headquarters:finite(unit?.activeUpgradeLevels?.headquarters),dormitories:finite(unit?.activeUpgradeLevels?.dormitories)},
+      members:validMembers,fetchedAt:new Date().toISOString()
+    });
+  }catch(error){
+    console.error("Community military units failed:",error?.message??error);
+    return send(res,502,{error:"Military unit data is temporarily unavailable."});
+  }
+}

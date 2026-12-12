@@ -62,7 +62,7 @@ export default async function handler(req,res){
       if(!userId)return null;
       const [user,skillSheet]=await Promise.all([
         api.user.getUserById({userId}),
-        api.user.getUserSkills({userId}).catch(()=>null)
+        (typeof api.user.getUserSkills === "function" ? api.user.getUserSkills({userId}).catch(()=>null) : Promise.resolve(null))
       ]);
       if(!user)return null;
       const skills=skillSheet?.skills??user.skills??{};

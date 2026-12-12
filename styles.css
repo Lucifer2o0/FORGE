@@ -400,7 +400,7 @@ body:before{
 .player-autocomplete-option strong{font-size:13px;font-weight:600}
 .player-autocomplete-option small{color:#a99a84;font-size:10px;white-space:nowrap}
 
-/* Community uses the exact shared nav-item styling; only its dropdown behavior is unique */
+/* Community trigger shares the same nav-item styles as every sibling link */
 .top-nav .nav-dropdown{display:flex;align-items:center;position:relative}
-.top-nav .community-toggle{font:inherit;color:inherit;letter-spacing:inherit;text-transform:inherit}
+.top-nav .community-toggle{appearance:none;-webkit-appearance:none}
 .top-nav .community-toggle .nav-caret{font:inherit;color:inherit;opacity:.72}

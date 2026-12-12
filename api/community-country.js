@@ -20,7 +20,7 @@ export default async function handler(req,res){
     const countryById=new Map(countryList.map(x=>[x?._id,x]));
     const relation=items=>items.map(id=>countryById.get(id)).filter(Boolean).map(x=>({id:x._id,name:x.name,code:x.code??null}));
     return send(res,200,{country:{
-      id:country._id,name:country.name,code:country.code??null,scheme:country.scheme??null,
+      id:country._id,name:country.name,code:country.code??country.countryCode??country.isoCode??null,scheme:country.scheme??null,
       population:finite(country.currentPopulation),development:finite(country.currentDevelopment??country.development),
       averageDevelopment:finite(country.averageDevelopment),coreDevelopment:finite(country.coreDevelopment),
       damage:finite(rankings.countryDamages?.value),weeklyDamage:weekly,averageDailyDamage:weekly===null?null:weekly/7,

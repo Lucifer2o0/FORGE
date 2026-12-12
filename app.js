@@ -543,6 +543,13 @@ function makeWarCountry(side,damage,label,record){
 function renderWarOverview(items,fetchedAt,selectedBattleId=null){
   moduleContent.replaceChildren();
   const selected=selectedBattleId?items.filter(item=>item.id===selectedBattleId):items;
+  const analyzer=document.createElement('section');analyzer.className='war-analyzer-embed';analyzer.id='analyzer';
+  const analyzerHead=document.createElement('div');analyzerHead.className='war-analyzer-head';
+  const analyzerTitle=document.createElement('h3');analyzerTitle.textContent='BATTLE SAMPLE ANALYZER';
+  const analyzerSub=document.createElement('p');analyzerSub.textContent='Compact hit breakdown · latest records returned by WarEra';
+  analyzerHead.append(analyzerTitle,analyzerSub);analyzer.append(analyzerHead);
+  const analyzerBody=document.createElement('div');analyzerBody.className='war-analyzer-body';analyzer.append(analyzerBody);
+  moduleContent.append(analyzer);renderAnalyzerForm(analyzerBody);
   const toolbar=document.createElement('div');
   toolbar.className='war-toolbar';
   const summary=document.createElement('div');
@@ -605,13 +612,6 @@ function renderWarOverview(items,fetchedAt,selectedBattleId=null){
     card.append(top,matchup,barWrap,legend,foot,actions);list.append(card);
   });
   moduleContent.append(list);
-  const analyzer=document.createElement('section');analyzer.className='war-analyzer-embed';analyzer.id='analyzer';
-  const analyzerHead=document.createElement('div');analyzerHead.className='war-analyzer-head';
-  const analyzerTitle=document.createElement('h3');analyzerTitle.textContent='BATTLE SAMPLE ANALYZER';
-  const analyzerSub=document.createElement('p');analyzerSub.textContent='Compact hit breakdown · latest records returned by WarEra';
-  analyzerHead.append(analyzerTitle,analyzerSub);analyzer.append(analyzerHead);
-  const analyzerBody=document.createElement('div');analyzerBody.className='war-analyzer-body';analyzer.append(analyzerBody);
-  moduleContent.append(analyzer);renderAnalyzerForm(analyzerBody);
   const analyzeId=new URLSearchParams(window.location.search).get('analyze');
   if(analyzeId)loadAnalyzer(analyzeId,analyzerBody);
   if(window.location.hash==='#analyzer')analyzer.scrollIntoView({behavior:'smooth',block:'start'});

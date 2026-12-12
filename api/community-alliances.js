@@ -33,7 +33,7 @@ export default async function handler(req,res){
         weeklyDamage:finite(alliance?.rankings?.allianceWeeklyDamages?.value),
         population:finite(alliance?.rankings?.alliancePopulation?.value)
       }));
-      return send(res,200,{items,nextCursor:page?.nextCursor??null,hasMore:page?.hasMore===true,fetchedAt:new Date().toISOString()});
+      return send(res,200,{items,nextCursor:page?.nextCursor??null,hasMore:Boolean(page?.nextCursor),fetchedAt:new Date().toISOString()});
     }
     if(!/^[a-f0-9]{24}$/i.test(allianceId))return send(res,400,{error:"Invalid alliance ID."});
     const [alliance,countries,bonusResult]=await Promise.all([

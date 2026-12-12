@@ -185,9 +185,9 @@ function renderPlayerPage(){
   const form=document.createElement('form');form.className='combat-search-form';
   const label=document.createElement('label');label.textContent='WARERA USERNAME';
   const row=document.createElement('div');row.className='search-row';
-  const input=document.createElement('input');input.placeholder='Enter player username';input.autocomplete='off';input.required=true;input.minLength=2;attachPlayerAutocomplete(input,player=>loadPlayerProfile(player.id));
+  const input=document.createElement('input');input.placeholder='Enter player username';input.autocomplete='off';input.required=true;input.minLength=2;
   const button=document.createElement('button');button.type='submit';button.textContent='SEARCH PLAYER ↗';
-  row.append(input,button);form.append(label,row);
+  row.append(input,button);attachPlayerAutocomplete(input,player=>loadPlayerProfile(player.id));form.append(label,row);
   form.addEventListener('submit',async event=>{
     event.preventDefault();const query=input.value.trim();if(query.length<2)return;
     button.disabled=true;button.textContent='SEARCHING…';
@@ -762,9 +762,9 @@ function renderBuildStart(){
   const form=document.createElement('form');form.className='build-lookup-form';
   const label=document.createElement('label');label.textContent='WARERA USERNAME';
   const row=document.createElement('div');row.className='build-lookup-row';
-  const input=document.createElement('input');input.id='build-username';input.placeholder='Enter your in-game username';input.autocomplete='off';input.required=true;input.minLength=2;attachPlayerAutocomplete(input,player=>loadBuildProfile(player.id));
+  const input=document.createElement('input');input.id='build-username';input.placeholder='Enter your in-game username';input.autocomplete='off';input.required=true;input.minLength=2;
   const button=document.createElement('button');button.type='submit';button.textContent='LOAD PLAYER ↗';
-  row.append(input,button);form.append(label,row);
+  row.append(input,button);attachPlayerAutocomplete(input,player=>loadBuildProfile(player.id));form.append(label,row);
   const results=document.createElement('div');results.id='build-player-results';results.className='build-player-results';
   form.addEventListener('submit',async e=>{
     e.preventDefault();const query=input.value.trim();if(query.length<2)return;

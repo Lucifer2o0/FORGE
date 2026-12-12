@@ -30,6 +30,12 @@ export default async function handler(req, res) {
     ]);
 
     if (!user) return res.status(404).json({ error: "Player profile not found." });
+    const countryId = typeof user.country === "string" ? user.country : user.country?._id;
+    const muId = typeof user.mu === "string" ? user.mu : user.mu?._id;
+    const [countryInfo, muInfo] = await Promise.all([
+      countryId ? api.country.getCountryById({ countryId }).catch(() => null) : Promise.resolve(user.country && typeof user.country === "object" ? user.country : null),
+      muId ? api.mu.getById({ muId }).catch(() => null) : Promise.resolve(user.mu && typeof user.mu === "object" ? user.mu : null)
+    ]);
 
     const rawSkills = user.skills ?? {};
     const numberOrNull = value => typeof value === "number" && Number.isFinite(value) ? value : null;
@@ -66,7 +72,9 @@ export default async function handler(req, res) {
     return res.status(200).json({
       profile: {
         id: user._id, username: user.username, avatarUrl: user.avatarUrl ?? null,
-        country: user.country ?? null, region: user.region ?? null, mu: user.mu ?? null,
+        country: user.country ?? null, countryId: countryId ?? null, countryName: countryInfo?.name ?? null, countryCode: countryInfo?.code ?? null,
+        region: user.region ?? null, regionName: user.region?.name ?? user.regionName ?? null,
+        mu: user.mu ?? null, muId: muId ?? null, muName: muInfo?.name ?? null, muImage: muInfo?.avatarUrl ?? null,
         isActive: user.isActive ?? null, level: user.leveling?.level ?? null,
         leveling: {
           availableSkillPoints: user.leveling?.availableSkillPoints ?? null,

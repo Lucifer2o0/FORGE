@@ -118,7 +118,8 @@ if(key==='war'){loadWarOverview(new URLSearchParams(window.location.search).get(
 if(key==='combat')renderCombatSearchForm();
 if(key==='player')renderPlayerPage();
 if(key==='military-units')renderMilitaryUnitsPage(new URLSearchParams(window.location.search).get('id'));
-if(key==='alliances')renderAlliancesPage(new URLSearchParams(window.location.search).get('id'));\nif(key==='country')renderCountryPage(new URLSearchParams(window.location.search).get('id'));
+if(key==='alliances')renderAlliancesPage(new URLSearchParams(window.location.search).get('id'));
+if(key==='country')renderCountryPage(new URLSearchParams(window.location.search).get('id'));
 }
 navItems.forEach(link=>link.addEventListener('click',event=>{if(!link.dataset.tab)return;event.preventDefault();selectTab(link.dataset.tab);}));
 const communityToggle=document.querySelector('.community-toggle');
@@ -186,7 +187,8 @@ function attachPlayerAutocomplete(input,onPick){
 
 function ce(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined&&text!==null)n.textContent=String(text);return n;}
 function cimg(url,name){if(url&&/^https:\/\//i.test(url)){const n=ce('img','community-emblem');n.src=url;n.alt='';n.loading='lazy';n.referrerPolicy='no-referrer';n.onerror=()=>n.replaceWith(ce('div','community-emblem community-emblem-fallback',(name||'?').slice(0,1)));return n;}return ce('div','community-emblem community-emblem-fallback',(name||'?').slice(0,1));}
-function cstat(v,label){const n=ce('div','community-stat');const icons={'Members':'👥','Lifetime damage':'⚔','Weekly damage':'✦','Countries':'🌍','Total damage':'⚔','Population':'👥','Development':'🏗','Wealth':'◈','Terrain':'▦','Unit level':'★','Active population':'👤','Avg. daily damage (7-day average)':'◷','Country wealth':'◈','Production bonus':'⌂'};n.append(ce('span','community-stat-icon',icons[label]||'◈'),ce('b','',v===null||v===undefined?'—':Number(v).toLocaleString()),ce('span','',label));return n;}\nfunction cflag(code){if(typeof code!=='string'||!/^[A-Za-z]{2}$/.test(code))return '🌐';return String.fromCodePoint(...code.toUpperCase().split('').map(ch=>127397+ch.charCodeAt(0)));}
+function cstat(v,label){const n=ce('div','community-stat');const icons={'Members':'👥','Lifetime damage':'⚔','Weekly damage':'✦','Countries':'🌍','Total damage':'⚔','Population':'👥','Development':'🏗','Wealth':'◈','Terrain':'▦','Unit level':'★','Active population':'👤','Avg. daily damage (7-day average)':'◷','Country wealth':'◈','Production bonus':'⌂'};n.append(ce('span','community-stat-icon',icons[label]||'◈'),ce('b','',v===null||v===undefined?'—':Number(v).toLocaleString()),ce('span','',label));return n;}
+function cflag(code){if(typeof code!=='string'||!/^[A-Za-z]{2}$/.test(code))return '🌐';return String.fromCodePoint(...code.toUpperCase().split('').map(ch=>127397+ch.charCodeAt(0)));}
 function cfmt(v){return v===null||v===undefined?'—':Number(v).toLocaleString(undefined,{maximumFractionDigits:1});}
 function cgo(path){const target=new URL(path,window.location.origin);history.pushState({},'',target.pathname+target.search+target.hash);const route=target.pathname.split('/').filter(Boolean)[0]||'home';selectTab(route,false);}
 function cempty(host,msg){host.replaceChildren(ce('div','empty-state',msg));}

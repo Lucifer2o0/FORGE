@@ -55,6 +55,9 @@ export default async function handler(req,res){
       api.gameConfig.getGameConfig().catch(()=>({}))
     ]);
     if(!unit)return send(res,404,{error:"Military unit not found."});
+    const rawOwnerId=unit.ownerId??unit.user??null;
+    const ownerId=typeof rawOwnerId==="string"?rawOwnerId:rawOwnerId?._id??null;
+    const owner=ownerId?await api.user.getUserById({userId:ownerId}).catch(()=>null):null;
     const countryList=Array.isArray(countries)?countries:Object.values(countries??{});
     const countryId=unit.countryId??(typeof unit.country==="string"?unit.country:unit.country?._id)??null;
     const country=countryList.find(item=>item?._id===countryId)??null;
@@ -90,8 +93,9 @@ export default async function handler(req,res){
     const validMembers=members.filter(Boolean).sort((a,b)=>(b.damage??0)-(a.damage??0));
     return send(res,200,{
       unit:{id:unit._id,name:unit.name??"Military Unit",image:unit.avatarUrl??unit.image??null,description:unit.description??"",
-        country:country?{id:country._id,name:country.name,code:country.code??null}:null,
-        ownerId:unit.ownerId??unit.user??null,memberCount:Array.isArray(unit.members)?unit.members.length:validMembers.length,
+        country:country?{id:country._id,name:country.name,code:country.code??country.countryCode??country.isoCode??null}:null,
+        ownerId,owner:owner?{id:owner._id,username:owner.username??null,avatar:owner.avatarUrl??null,level:finite(owner.leveling?.level),militaryRank:finite(owner.militaryRank)}:null,
+        memberCount:Array.isArray(unit.members)?unit.members.length:validMembers.length,
         damage:finite(unit?.rankings?.muDamages?.value??unit.damage),
         weeklyDamage:finite(unit?.rankings?.muWeeklyDamages?.value),
         wealth:finite(unit?.rankings?.muWealth?.value??unit.wealth),

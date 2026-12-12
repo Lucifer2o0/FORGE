@@ -559,3 +559,53 @@ button:disabled{opacity:.55;cursor:wait;transform:none!important}
 
 
 .home-dashboard a,.home-dashboard a *{text-decoration:none!important}
+
+
+/* Consistent three-column market layout: item, price, daily movement */
+.eco-price-columns,.eco-price-row{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(90px,auto) 76px;
+  align-items:center;
+  column-gap:16px;
+}
+.eco-price-columns,.home-market-columns{
+  padding:11px 17px;
+  border-bottom:1px solid var(--border);
+  color:var(--text-muted);
+  font:500 10px 'IBM Plex Sans Arabic','Segoe UI',sans-serif;
+  letter-spacing:.12em;
+}
+.eco-price-columns span:nth-child(2),.eco-price-columns span:nth-child(3){text-align:right}
+.eco-price-row{padding:15px 17px;min-height:62px}
+.eco-price-identity strong{font-size:15px!important;color:var(--text)!important;font-weight:600}
+.eco-price-value{font-size:14px!important;text-align:right;font-variant-numeric:tabular-nums}
+.eco-price-change{display:block;min-width:76px;text-align:right;font:600 12px 'IBM Plex Sans Arabic','Segoe UI',sans-serif;font-variant-numeric:tabular-nums}
+.eco-price-change.up,.home-change.up{color:#9baa68!important}
+.eco-price-change.down,.home-change.down{color:#cf765d!important}
+.eco-price-change.flat,.home-change.flat{color:#aaa49a!important}
+.eco-price-change.pending,.home-change.pending{color:#777168!important;font-weight:400}
+.home-market-columns{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(65px,auto) 62px;
+  gap:12px;
+  padding:10px 10px 12px;
+}
+.home-market-columns span:nth-child(2),.home-market-columns span:nth-child(3){text-align:right}
+.home-market-row{
+  grid-template-columns:minmax(0,1fr) minmax(65px,auto) 62px!important;
+  gap:12px;
+}
+.home-market-row>span{text-align:right}
+.home-market-row .home-change{min-width:62px;text-align:right;font-size:12px}
+.home-market-note{margin:10px 10px 0}
+@media(max-width:620px){
+  .home-market-row{grid-template-columns:minmax(0,1fr) minmax(52px,auto) 56px!important;gap:8px}
+  .home-market-columns{grid-template-columns:minmax(0,1fr) minmax(52px,auto) 56px;gap:8px}
+  .home-market-row>span{display:block!important;font-size:11px}
+  .home-market-row .home-change{min-width:56px;font-size:11px}
+  .eco-price-columns,.eco-price-row{grid-template-columns:minmax(0,1fr) minmax(76px,auto) 64px;column-gap:9px}
+  .eco-price-columns,.eco-price-row{padding-left:12px;padding-right:12px}
+  .eco-price-change{min-width:64px;font-size:11px}
+  .eco-price-identity strong{font-size:13px!important}
+  .eco-price-value{font-size:13px!important}
+}

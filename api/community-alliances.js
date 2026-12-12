@@ -50,7 +50,7 @@ export default async function handler(req,res){
         const countryId=typeof rawCountryId==="string"?rawCountryId:rawCountryId?._id??null;
         const country=countryList.find(item=>item?._id===countryId);
         return country?{
-          id:country._id,name:country.name,code:country.code??null,
+          id:country._id,name:country.name,code:country.code??country.countryCode??country.isoCode??null,
           development:finite(entry?.currentDevelopment??entry?.coreDevelopment??country.currentDevelopment??country.development),
           population:finite(country.currentPopulation),
           damage:finite(country.rankings?.countryDamages?.value),

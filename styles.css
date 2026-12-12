@@ -405,14 +405,30 @@ body:before{
 .top-nav .community-toggle{appearance:none;-webkit-appearance:none}
 .top-nav .community-toggle .nav-caret{font:inherit;color:inherit;opacity:.72}
 
-/* Community label, icon and caret use one shared nav text color */
+/* Community stays neutral in every state; no cyan/blue hover or focus tint */
 .top-nav #community-menu > .community-toggle,
+.top-nav #community-menu > .community-toggle:visited,
 .top-nav #community-menu > .community-toggle:hover,
+.top-nav #community-menu > .community-toggle:focus,
 .top-nav #community-menu > .community-toggle:focus-visible,
+.top-nav #community-menu > .community-toggle:active,
 .top-nav #community-menu > .community-toggle .nav-caret{
   color:#b0c2c5 !important;
+  -webkit-text-fill-color:#b0c2c5 !important;
 }
+.top-nav #community-menu > .community-toggle:hover,
+.top-nav #community-menu > .community-toggle:focus,
+.top-nav #community-menu > .community-toggle:focus-visible,
+.top-nav #community-menu > .community-toggle:active{
+  background:transparent !important;
+  border-color:transparent !important;
+  box-shadow:none !important;
+  transform:none !important;
+}
+.top-nav #community-menu > .community-toggle:before{display:none !important}
 .top-nav #community-menu > .community-toggle{
+  appearance:none;
+  -webkit-appearance:none;
   font-family:Manrope,sans-serif !important;
   font-size:15px !important;
   font-weight:600 !important;

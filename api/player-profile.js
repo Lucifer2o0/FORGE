@@ -43,6 +43,7 @@ export default async function handler(req, res) {
       muId ? api.mu.getById({ muId }).catch(() => null) : Promise.resolve(user.mu && typeof user.mu === "object" ? user.mu : null)
     ]);
 
+    const numberOrNull = value => typeof value === "number" && Number.isFinite(value) ? value : null;
     const damageDelta = history => {
       const rows = Array.isArray(history) ? history : Array.isArray(history?.items) ? history.items : [];
       const values = rows.map(row => numberOrNull(row?.value)).filter(value => value !== null);
@@ -52,7 +53,6 @@ export default async function handler(req, res) {
     const monthlyDamage = damageDelta(monthlyHistory);
     const lastActivityAt = user.dates?.lastActiveAt ?? user.dates?.lastActivityAt ?? user.lastActiveAt ?? null;
     const rawSkills = user.skills ?? {};
-    const numberOrNull = value => typeof value === "number" && Number.isFinite(value) ? value : null;
     const skills = Object.fromEntries(SKILLS.map(key => {
       const skill = rawSkills[key] ?? {};
       return [key, {

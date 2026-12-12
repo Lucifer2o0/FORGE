@@ -609,3 +609,12 @@ button:disabled{opacity:.55;cursor:wait;transform:none!important}
   .eco-price-identity strong{font-size:13px!important}
   .eco-price-value{font-size:13px!important}
 }
+
+
+/* Each half of the market table gets its own column headings. */
+.eco-price-column{min-width:0;display:flex;flex-direction:column;gap:8px}
+.eco-price-column .eco-price-columns{width:100%}
+.eco-price-column .eco-price-row{width:100%;box-sizing:border-box}
+@media(max-width:620px){
+  .eco-price-column{gap:7px}
+}

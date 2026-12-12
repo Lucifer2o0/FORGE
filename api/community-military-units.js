@@ -45,7 +45,7 @@ export default async function handler(req,res){
         terrain:finite(unit?.terrain??unit?.rankings?.muTerrain?.value),
         level:finite(unit?.leveling?.level),recruiting:unit?.isRecruiting===true
       }));
-      return send(res,200,{items,nextCursor:page?.nextCursor??null,hasMore:page?.hasMore===true,fetchedAt:new Date().toISOString()});
+      return send(res,200,{items,nextCursor:page?.nextCursor??null,hasMore:Boolean(page?.nextCursor),fetchedAt:new Date().toISOString()});
     }
     if(!/^[a-f0-9]{24}$/i.test(muId))return send(res,400,{error:"Invalid military unit ID."});
     const [unit,memberRows,countries,config]=await Promise.all([

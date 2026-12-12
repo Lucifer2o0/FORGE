@@ -699,17 +699,20 @@ const buildSkillMeta=[
 let buildProfile=null;
 function buildSkillPoints(level){return level*(level+1)/2;}
 function renderBuildStart(){
-  buildProfile=null;
-  moduleContent.replaceChildren();
-  const intro=document.createElement('p');intro.className='combat-intro';
-  intro.textContent='Enter your exact WarEra username. We will load your public skill levels and values before recommending a War or Eco allocation.';
+  buildProfile=null;moduleContent.replaceChildren();
+  const gate=document.createElement('section');gate.className='build-lookup-gate';
+  const copy=document.createElement('div');copy.className='build-gate-copy';
+  const eyebrow=document.createElement('span');eyebrow.className='build-eyebrow';eyebrow.textContent='STEP 01 · PLAYER LOOKUP';
+  const title=document.createElement('h2');title.textContent='Start with a player';
+  const desc=document.createElement('p');desc.textContent='Enter a public WarEra username. Load verified skills, then lock, adjust and analyze your build.';
+  copy.append(eyebrow,title,desc);
   const form=document.createElement('form');form.className='build-lookup-form';
   const label=document.createElement('label');label.textContent='WARERA USERNAME';
-  const row=document.createElement('div');row.className='search-row';
+  const row=document.createElement('div');row.className='build-lookup-row';
   const input=document.createElement('input');input.id='build-username';input.placeholder='Enter your in-game username';input.autocomplete='off';input.required=true;input.minLength=2;
-  const button=document.createElement('button');button.type='submit';button.textContent='FIND PLAYER ↗';
+  const button=document.createElement('button');button.type='submit';button.textContent='LOAD PLAYER ↗';
   row.append(input,button);form.append(label,row);
-  const results=document.createElement('div');results.id='build-player-results';
+  const results=document.createElement('div');results.id='build-player-results';results.className='build-player-results';
   form.addEventListener('submit',async e=>{
     e.preventDefault();const query=input.value.trim();if(query.length<2)return;
     button.disabled=true;button.textContent='SEARCHING…';results.replaceChildren();
@@ -717,20 +720,21 @@ function renderBuildStart(){
       const response=await fetch('/api/player-search?q='+encodeURIComponent(query),{headers:{Accept:'application/json'}});
       const data=await response.json();if(!response.ok)throw new Error(data.error||'Player search failed.');
       const matches=Array.isArray(data.results)?data.results:[];
-      if(!matches.length){results.textContent='No matching player found. Check the username and try again.';return;}
+      if(!matches.length){const msg=document.createElement('p');msg.className='build-lookup-message';msg.textContent='No matching player found. Check the username and try again.';results.append(msg);return;}
       const exact=matches.find(p=>(p.username||'').toLowerCase()===query.toLowerCase());
       if(exact){await loadBuildProfile(exact.id);return;}
+      const hint=document.createElement('p');hint.className='build-lookup-message';hint.textContent='Choose the matching account from the results.';results.append(hint);
       matches.forEach(player=>{
         const pick=document.createElement('button');pick.type='button';pick.className='build-player-pick';
         const name=document.createElement('strong');name.textContent=player.username||'Player';
         const meta=document.createElement('span');meta.textContent='LEVEL '+(player.level??'—')+' · RANK '+(player.militaryRank??'—');
         pick.append(name,meta);pick.addEventListener('click',()=>loadBuildProfile(player.id));results.append(pick);
       });
-      const hint=document.createElement('p');hint.className='build-note';hint.textContent='Choose the matching account from the results.';results.prepend(hint);
     }catch(error){showToast(error.message||'Player search failed.');}
-    finally{button.disabled=false;button.textContent='FIND PLAYER ↗';}
+    finally{button.disabled=false;button.textContent='LOAD PLAYER ↗';}
   });
-  moduleContent.append(intro,form,results);
+  const note=document.createElement('p');note.className='build-lookup-note';note.textContent='Public profile lookup · Never enter your game password.';
+  form.append(note,results);gate.append(copy,form);moduleContent.append(gate);
 }
 async function loadBuildProfile(id){
   moduleContent.innerHTML='<div class="empty-state"><strong>Loading player skills…</strong><span>Fetching the current WarEra skill sheet.</span></div>';

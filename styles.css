@@ -404,3 +404,22 @@ body:before{
 .top-nav .nav-dropdown{display:flex;align-items:center;position:relative}
 .top-nav .community-toggle{appearance:none;-webkit-appearance:none}
 .top-nav .community-toggle .nav-caret{font:inherit;color:inherit;opacity:.72}
+
+
+/* Keep Community legible and visually identical in color to the primary nav */
+.top-nav #community-menu > .community-toggle{
+  font-family:Manrope,sans-serif !important;
+  font-size:14px !important;
+  font-weight:600 !important;
+  line-height:1.2 !important;
+  letter-spacing:.4px;
+  color:#b0c2c5 !important;
+  padding:11px 14px;
+  gap:9px;
+}
+.top-nav #community-menu > .community-toggle .nav-caret{
+  font-size:12px !important;
+  line-height:1;
+  color:inherit !important;
+  opacity:.8;
+}

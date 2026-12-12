@@ -46,7 +46,8 @@ export default async function handler(req,res){
     const members=(Array.isArray(alliance.memberCountries)?alliance.memberCountries:[])
       .filter(entry=>entry?.suspended!==true)
       .map(entry=>{
-        const countryId=entry?.country??entry?.countryId??null;
+        const rawCountryId=entry?.country??entry?.countryId??null;
+        const countryId=typeof rawCountryId==="string"?rawCountryId:rawCountryId?._id??null;
         const country=countryList.find(item=>item?._id===countryId);
         return country?{
           id:country._id,name:country.name,code:country.code??null,
@@ -63,7 +64,7 @@ export default async function handler(req,res){
         initialDevelopment:finite(alliance.coreDevelopment??rankings.allianceInitialDevelopment?.value),
         averageDevelopment:finite(alliance.averageDevelopment),damage:finite(rankings.allianceDamages?.value),
         weeklyDamage:finite(rankings.allianceWeeklyDamages?.value),population:finite(rankings.alliancePopulation?.value)},
-      countries,strategicBonuses:bonusResult??null,fetchedAt:new Date().toISOString()
+      countries:members,strategicBonuses:bonusResult??null,fetchedAt:new Date().toISOString()
     });
   }catch(error){
     console.error("Community alliances failed:",error?.message??error);

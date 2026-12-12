@@ -79,8 +79,8 @@ export default async function handler(req,res){
       const eco=["entrepreneurship","production","companies","management"].reduce((sum,key)=>sum+(finite(skills?.[key]?.level)??0),0);
       return {
         id:userId,username:user.username??"Unknown player",avatar:user.avatarUrl??null,level:finite(user.leveling?.level),
-        health:{current:finite(skills?.health?.currentBarValue),max:finite(gameSettings?.maxHealth??config?.maxHealth)},
-        hunger:{current:finite(skills?.hunger?.currentBarValue),max:finite(gameSettings?.maxHunger??config?.maxHunger)},
+        health:{current:finite(skills?.health?.currentBarValue),max:finite(gameSettings?.maxHealth??config?.maxHealth??skills?.health?.value)},
+        hunger:{current:finite(skills?.hunger?.currentBarValue),max:finite(gameSettings?.maxHunger??config?.maxHunger??skills?.hunger?.value)},
         build:combat===eco?"Balanced":combat>eco?"War":"Eco",
         pill:{status:pillStatus,active:buffCodes.length>0,codes:buffCodes},
         skillsReset:{available:freeResets>0?true:resetReadyAt?Date.now()>=new Date(resetReadyAt).getTime():null,readyAt:freeResets>0?new Date().toISOString():resetReadyAt,lastResetAt:resetAt,freeResets},

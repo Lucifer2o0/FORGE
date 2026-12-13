@@ -549,7 +549,89 @@ function renderCombatGearResults(root,profile,market){
   const link=document.createElement('a');link.href=market.sourceUrl;link.target='_blank';link.rel='noopener noreferrer';
   link.textContent='Open original equipment market ↗';link.className='combat-gear-market-link';marketCard.append(link);
   root.append(profileCard,planner,marketCard);
+  renderCombatDamageSimulator(root,profile);
   updateTotal();
+}
+
+function renderCombatDamageSimulator(root,profile){
+  const skills=profile.skills||{};
+  const getSkill=(key,fallback)=>{const value=skills[key]?.total??skills[key]?.value;return Number.isFinite(Number(value))?Number(value):fallback;};
+  const panel=document.createElement('article');panel.className='combat-gear-card combat-gear-simulator';
+  const title=document.createElement('h3');title.textContent='Damage & survivability simulator';
+  const note=document.createElement('p');note.className='combat-gear-source';
+  note.textContent='Expected-value model based on the published WarEra combat formulas. Profile totals are prefilled where available; you can adjust them. Selected market gear is not assigned invented stat bonuses.';
+  panel.append(title,note);
+  const fields=[
+    ['attack','Attack total',getSkill('attack',100),0,10000,''],
+    ['precision','Precision %',getSkill('precision',50),0,100,'%'],
+    ['critChance','Critical chance %',getSkill('criticalChance',10),0,100,'%'],
+    ['critDamage','Critical damage bonus %',getSkill('criticalDamages',100),0,1000,'%'],
+    ['armor','Armor points',getSkill('armor',0),0,1000,''],
+    ['dodge','Dodge points',getSkill('dodge',0),0,1000,''],
+    ['health','Current health',getSkill('health',100),1,100000,''],
+    ['lootChance','Loot chance %',getSkill('lootChance',5),0,1000,'%'],
+    ['shots','Number of attacks',20,1,10000,'']
+  ];
+  const form=document.createElement('div');form.className='combat-gear-sim-grid';
+  const controls={};
+  fields.forEach(([key,label,value,min,max,suffix])=>{
+    const wrap=document.createElement('label');wrap.className='combat-gear-sim-field';
+    const caption=document.createElement('span');caption.textContent=label;
+    const input=document.createElement('input');input.type='number';input.min=String(min);input.max=String(max);input.step='any';input.value=String(value);input.dataset.sim=key;
+    const unit=document.createElement('small');unit.textContent=suffix||' ';
+    wrap.append(caption,input,unit);form.append(wrap);controls[key]=input;
+  });
+  const options=document.createElement('div');options.className='combat-gear-sim-options';
+  const ammoLabel=document.createElement('label');ammoLabel.textContent='Ammo';
+  const ammo=document.createElement('select');
+  [['1','No ammo bonus'],['1.1','Light ammo (+10%)'],['1.2','Ammo (+20%)'],['1.4','Heavy ammo (+40%)']].forEach(([v,l])=>{const o=document.createElement('option');o.value=v;o.textContent=l;ammo.append(o);});
+  ammoLabel.append(ammo);
+  const pillLabel=document.createElement('label');pillLabel.textContent='Pill status';
+  const pill=document.createElement('select');
+  [['1','No pill modifier'],['1.6','Buff active (+60%)'],['0.4','Debuff active (−60%)']].forEach(([v,l])=>{const o=document.createElement('option');o.value=v;o.textContent=l;pill.append(o);});
+  pillLabel.append(pill);
+  const bonusLabel=document.createElement('label');bonusLabel.textContent='Other battle bonus %';
+  const bonus=document.createElement('input');bonus.type='number';bonus.min='0';bonus.max='200';bonus.value='0';bonus.step='1';bonusLabel.append(bonus);
+  options.append(ammoLabel,pillLabel,bonusLabel);
+  const output=document.createElement('div');output.className='combat-gear-sim-output';
+  const results=document.createElement('div');results.className='combat-gear-sim-results';
+  const caveat=document.createElement('p');caveat.className='combat-gear-source';
+  caveat.textContent='Model assumptions: missed attacks deal half base damage and cannot crit; armor and dodge use total ÷ (total + 40); health loss before dodge is 10 × (1 − effective armor). Battle bonuses are entered as one combined percentage and are not inferred.';
+  function calculate(){
+    const n=key=>Math.max(0,Number(controls[key].value)||0);
+    const attack=n('attack')*Number(ammo.value)*Number(pill.value)*(1+Math.min(200,Math.max(0,Number(bonus.value)||0))/100);
+    const precision=Math.min(100,n('precision'))/100;
+    const crit=Math.min(100,n('critChance'))/100;
+    const critBonus=n('critDamage')/100;
+    const armor=n('armor')/(n('armor')+40);
+    const dodge=n('dodge')/(n('dodge')+40);
+    const hitDamage=attack*(1+crit*critBonus);
+    const expectedPerAttack=attack*((1-precision)*0.5+precision*(1+crit*critBonus));
+    const shots=n('shots');
+    const expectedTotal=expectedPerAttack*shots;
+    const expectedHealthLoss=(1-dodge)*10*(1-armor);
+    const expectedHealth=expectedHealthLoss*shots;
+    const survival=expectedHealthLoss>0?Math.floor(n('health')/expectedHealthLoss):Infinity;
+    const values=[
+      ['Expected damage / attack',expectedPerAttack.toLocaleString(undefined,{maximumFractionDigits:2})],
+      ['Expected damage / '+shots+' attacks',expectedTotal.toLocaleString(undefined,{maximumFractionDigits:2})],
+      ['Damage on landed critical hit',(attack*(1+critBonus)).toLocaleString(undefined,{maximumFractionDigits:2})],
+      ['Hit chance', (precision*100).toFixed(1)+'%'],
+      ['Critical chance on landed hit',(crit*100).toFixed(1)+'%'],
+      ['Effective armor',(armor*100).toFixed(1)+'%'],
+      ['Effective dodge',(dodge*100).toFixed(1)+'%'],
+      ['Expected health lost / attack',expectedHealthLoss.toFixed(2)],
+      ['Expected health lost / '+shots+' attacks',expectedHealth.toFixed(2)],
+      ['Estimated attacks until health depleted',Number.isFinite(survival)?survival.toLocaleString():'No expected health loss'],
+      ['Expected cases / '+shots+' attacks',(n('lootChance')/100*shots).toFixed(2)]
+    ];
+    results.replaceChildren();
+    values.forEach(([label,value])=>{const cell=document.createElement('div');cell.className='combat-gear-sim-metric';const strong=document.createElement('strong');strong.textContent=value;const caption=document.createElement('span');caption.textContent=label;cell.append(strong,caption);results.append(cell);});
+    output.replaceChildren(results);
+  }
+  [...Object.values(controls),ammo,pill,bonus].forEach(control=>control.addEventListener('input',calculate));
+  [ammo,pill].forEach(control=>control.addEventListener('change',calculate));
+  panel.append(form,options,output,caveat);root.append(panel);calculate();
 }
 async function loadCombatDetails(battleId){
   moduleContent.innerHTML='<div class="empty-state"><strong>Loading combat data…</strong><span>Fetching battle, round and latest hit records.</span></div>';

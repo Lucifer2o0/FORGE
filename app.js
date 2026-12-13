@@ -383,7 +383,7 @@ function renderCombatSearchForm(){
   moduleContent.replaceChildren();
   const intro=document.createElement('p');
   intro.className='combat-intro';
-  intro.textContent='Enter a battle ID, or open a battle directly from the War section, to inspect its verified stats and latest hits.';
+  intro.textContent='Inspect a battle or plan your equipment using your public WarEra profile and observed market trades.';
   const form=document.createElement('form');
   form.className='combat-search-form';
   form.id='combat-battle-form';
@@ -408,7 +408,110 @@ function renderCombatSearchForm(){
     const id=input.value.trim();
     if(id)loadCombatDetails(id);
   });
-  moduleContent.append(intro,form);
+  const planner=document.createElement('section');
+  planner.className='combat-gear-planner';
+  planner.innerHTML='<div class="combat-gear-head"><div><span class="combat-gear-kicker">GEAR WORKSPACE</span><h2>Combat Gear Planner</h2><p>Load a public player profile and inspect real equipment-market medians. Missing or unavailable prices stay blank — no sample values.</p></div></div><form class="combat-gear-lookup" id="combat-gear-form"><label for="combat-gear-player">WARERA USERNAME</label><div class="combat-gear-row"><input id="combat-gear-player" name="username" placeholder="Enter player username" maxlength="40" autocomplete="off" required><button type="submit">LOAD PLAYER ↗</button></div></form><div class="combat-gear-status" id="combat-gear-status" aria-live="polite">Player and market data are loaded only when requested.</div><div class="combat-gear-results" id="combat-gear-results"></div>';
+  planner.querySelector('#combat-gear-form').addEventListener('submit',event=>{
+    event.preventDefault();
+    loadCombatGear(planner.querySelector('#combat-gear-player').value.trim(),planner);
+  });
+  moduleContent.append(intro,form,planner);
+}
+
+async function loadCombatGear(username,root){
+  const status=root.querySelector('#combat-gear-status');
+  const results=root.querySelector('#combat-gear-results');
+  const button=root.querySelector('button[type="submit"]');
+  button.disabled=true;
+  status.textContent='Searching WarEra player…';
+  results.replaceChildren();
+  try{
+    const searchResponse=await fetch('/api/player-search?q='+encodeURIComponent(username),{headers:{Accept:'application/json'}});
+    const searchData=await searchResponse.json();
+    if(!searchResponse.ok)throw new Error(searchData.error||'Player search failed.');
+    const match=(searchData.results||[]).find(player=>String(player.username||'').toLowerCase()===username.toLowerCase())||(searchData.results||[])[0];
+    if(!match)throw new Error('No matching public player was found.');
+    status.textContent='Loading profile and equipment-market prices…';
+    const [profileResponse,marketResponse]=await Promise.all([
+      fetch('/api/player-profile?id='+encodeURIComponent(match.id),{headers:{Accept:'application/json'}}),
+      fetch('/api/gear-market',{headers:{Accept:'application/json'}})
+    ]);
+    const profileData=await profileResponse.json();
+    const marketData=await marketResponse.json();
+    if(!profileResponse.ok)throw new Error(profileData.error||'Player profile unavailable.');
+    if(!marketResponse.ok)throw new Error(marketData.error||'Live equipment market is unavailable.');
+    renderCombatGearResults(results,profileData.profile,marketData);
+    status.textContent='Profile loaded · Market source: '+marketData.source+' · '+marketData.priceBasis+'.';
+  }catch(error){
+    status.textContent=error.message||'Could not load planner data.';
+  }finally{
+    button.disabled=false;
+  }
+}
+
+function renderCombatGearResults(root,profile,market){
+  root.replaceChildren();
+  const profileCard=document.createElement('article');
+  profileCard.className='combat-gear-card';
+  const heading=document.createElement('h3');
+  heading.textContent=profile.username+' · Combat profile';
+  profileCard.append(heading);
+  const skills=profile.skills||{};
+  const skillNames=[['attack','Attack'],['precision','Precision'],['criticalChance','Critical chance'],['criticalDamages','Critical damage'],['armor','Armor'],['dodge','Dodge'],['health','Health'],['hunger','Hunger'],['lootChance','Loot chance']];
+  const grid=document.createElement('div');
+  grid.className='combat-gear-stats';
+  for(const [key,label] of skillNames){
+    const value=skills[key]?.total??skills[key]?.value??skills[key]?.level;
+    const cell=document.createElement('div');
+    cell.innerHTML='<span></span><strong></strong>';
+    cell.querySelector('span').textContent=label;
+    cell.querySelector('strong').textContent=value==null?'—':Number(value).toLocaleString();
+    grid.append(cell);
+  }
+  profileCard.append(grid);
+  const equipmentTitle=document.createElement('h4');
+  equipmentTitle.textContent='Currently equipped';
+  profileCard.append(equipmentTitle);
+  const equipped=document.createElement('div');
+  equipped.className='combat-gear-equipped';
+  for(const item of profile.equipment||[]){
+    const entry=document.createElement('span');
+    entry.textContent=(item.slot||'Item')+': '+(item.code||'Unknown')+(item.rarity?' · '+item.rarity:'');
+    equipped.append(entry);
+  }
+  if(!equipped.childElementCount)equipped.textContent='No equipped items were returned by the profile API.';
+  profileCard.append(equipped);
+  const marketCard=document.createElement('article');
+  marketCard.className='combat-gear-card';
+  const marketHeading=document.createElement('h3');
+  marketHeading.textContent='Live equipment market';
+  marketCard.append(marketHeading);
+  const source=document.createElement('p');
+  source.className='combat-gear-source';
+  source.textContent='7-day median of completed trades · '+new Date(market.updatedAt).toLocaleString();
+  marketCard.append(source);
+  const tableWrap=document.createElement('div');
+  tableWrap.className='combat-gear-table-wrap';
+  const table=document.createElement('table');
+  table.className='combat-gear-table';
+  const thead=document.createElement('thead');
+  thead.innerHTML='<tr><th>Item</th><th>Slot</th><th>7d median</th><th>Trades</th><th>30d median</th></tr>';
+  table.append(thead);
+  const tbody=document.createElement('tbody');
+  for(const item of market.items||[]){
+    const tr=document.createElement('tr');
+    for(const value of [item.name,item.slot,item.median7d==null?'—':item.median7d.toLocaleString(),item.trades7d,item.median30d==null?'—':item.median30d.toLocaleString()]){
+      const td=document.createElement('td');td.textContent=String(value);tr.append(td);
+    }
+    tbody.append(tr);
+  }
+  table.append(tbody);tableWrap.append(table);marketCard.append(tableWrap);
+  const link=document.createElement('a');
+  link.href=market.sourceUrl;link.target='_blank';link.rel='noopener noreferrer';
+  link.textContent='Open original equipment market ↗';
+  link.className='combat-gear-market-link';
+  marketCard.append(link);
+  root.append(profileCard,marketCard);
 }
 
 async function loadCombatDetails(battleId){

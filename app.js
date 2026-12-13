@@ -451,10 +451,12 @@ async function loadCombatGear(username,root){
 
 function renderCombatGearResults(root,profile,market){
   root.replaceChildren();
+  const items=Array.isArray(market.items)?market.items:[];
+  const equipped=Array.isArray(profile.equipment)?profile.equipment:[];
   const profileCard=document.createElement('article');
   profileCard.className='combat-gear-card';
   const heading=document.createElement('h3');
-  heading.textContent=profile.username+' · Combat profile';
+  heading.textContent=(profile.username||'Player')+' · Combat profile';
   profileCard.append(heading);
   const skills=profile.skills||{};
   const skillNames=[['attack','Attack'],['precision','Precision'],['criticalChance','Critical chance'],['criticalDamages','Critical damage'],['armor','Armor'],['dodge','Dodge'],['health','Health'],['hunger','Hunger'],['lootChance','Loot chance']];
@@ -463,57 +465,92 @@ function renderCombatGearResults(root,profile,market){
   for(const [key,label] of skillNames){
     const value=skills[key]?.total??skills[key]?.value??skills[key]?.level;
     const cell=document.createElement('div');
-    cell.innerHTML='<span></span><strong></strong>';
-    cell.querySelector('span').textContent=label;
-    cell.querySelector('strong').textContent=value==null?'—':Number(value).toLocaleString();
-    grid.append(cell);
+    const name=document.createElement('span');name.textContent=label;
+    const amount=document.createElement('strong');amount.textContent=value==null?'—':Number(value).toLocaleString();
+    cell.append(name,amount);grid.append(cell);
   }
   profileCard.append(grid);
-  const equipmentTitle=document.createElement('h4');
-  equipmentTitle.textContent='Currently equipped';
-  profileCard.append(equipmentTitle);
-  const equipped=document.createElement('div');
-  equipped.className='combat-gear-equipped';
-  for(const item of profile.equipment||[]){
+  const equippedTitle=document.createElement('h4');equippedTitle.textContent='Currently equipped';
+  profileCard.append(equippedTitle);
+  const equippedList=document.createElement('div');equippedList.className='combat-gear-equipped';
+  equipped.forEach(item=>{
     const entry=document.createElement('span');
     entry.textContent=(item.slot||'Item')+': '+(item.code||'Unknown')+(item.rarity?' · '+item.rarity:'');
-    equipped.append(entry);
+    equippedList.append(entry);
+  });
+  if(!equippedList.childElementCount)equippedList.textContent='No equipped items were returned by the profile API.';
+  profileCard.append(equippedList);
+  const planner=document.createElement('article');planner.className='combat-gear-card combat-gear-loadout';
+  const plannerTitle=document.createElement('h3');plannerTitle.textContent='Build a loadout';
+  const intro=document.createElement('p');intro.className='combat-gear-source';
+  intro.textContent='Choose equipment by slot. Estimated cost uses the observed 7-day median sale price, not a live asking price.';
+  planner.append(plannerTitle,intro);
+  const slots=[['boots','Boots'],['chest','Chest'],['gloves','Gloves'],['helmet','Helmet'],['pants','Pants'],['weapon','Weapon']];
+  const controls=document.createElement('div');controls.className='combat-gear-loadout-grid';
+  const selections=new Map();
+  const totalValue=document.createElement('strong');
+  const selectedCount=document.createElement('span');
+  const summary=document.createElement('div');summary.className='combat-gear-total';
+  const totalLabel=document.createElement('span');totalLabel.textContent='ESTIMATED TOTAL · COINS';
+  totalValue.textContent='—';selectedCount.textContent='Select items to calculate a loadout cost.';
+  summary.append(totalLabel,totalValue,selectedCount);
+  const formatPrice=value=>Number(value).toLocaleString(undefined,{minimumFractionDigits:0,maximumFractionDigits:3});
+  function updateTotal(){
+    let total=0,count=0,missing=0,trades=0;
+    selections.forEach(select=>{
+      const item=items.find(row=>row.code===select.value);
+      if(!item)return;
+      count++;
+      if(Number.isFinite(item.median7d))total+=item.median7d;else missing++;
+      trades+=Number(item.trades7d)||0;
+    });
+    totalValue.textContent=count?(missing?'Partial · '+formatPrice(total):formatPrice(total)):'—';
+    selectedCount.textContent=count+' / '+slots.length+' slots selected'+(missing?' · '+missing+' missing prices':'')+' · '+trades.toLocaleString()+' trades in 7d';
   }
-  if(!equipped.childElementCount)equipped.textContent='No equipped items were returned by the profile API.';
-  profileCard.append(equipped);
-  const marketCard=document.createElement('article');
-  marketCard.className='combat-gear-card';
-  const marketHeading=document.createElement('h3');
-  marketHeading.textContent='Live equipment market';
+  slots.forEach(([slot,label])=>{
+    const group=document.createElement('label');group.className='combat-gear-slot';
+    const caption=document.createElement('span');caption.textContent=label.toUpperCase();
+    const select=document.createElement('select');select.setAttribute('aria-label',label+' selection');
+    const empty=document.createElement('option');empty.value='';empty.textContent='— Select '+label+' —';select.append(empty);
+    const matching=items.filter(item=>item.slot===slot).sort((a,b)=>(a.median7d??Infinity)-(b.median7d??Infinity));
+    matching.forEach(item=>{
+      const option=document.createElement('option');option.value=item.code;
+      option.textContent=item.name+' · '+(Number.isFinite(item.median7d)?formatPrice(item.median7d)+' coins':'No 7d price');
+      select.append(option);
+    });
+    const current=equipped.find(item=>String(item.slot||'').toLowerCase().includes(slot)||String(item.code||'').toLowerCase().startsWith(slot));
+    if(current&&matching.some(item=>item.code===current.code))select.value=current.code;
+    const detail=document.createElement('small');detail.textContent=matching.length+' market item'+(matching.length===1?'':'s')+' available';
+    select.addEventListener('change',()=>{
+      const item=matching.find(row=>row.code===select.value);
+      detail.textContent=item?formatPrice(item.median7d)+' coins · '+item.trades7d+' trades / 7d':matching.length+' market item'+(matching.length===1?'':'s')+' available';
+      updateTotal();
+    });
+    group.append(caption,select,detail);controls.append(group);selections.set(slot,select);
+    if(select.value){const selected=matching.find(item=>item.code===select.value);if(selected)detail.textContent=formatPrice(selected.median7d)+' coins · '+selected.trades7d+' trades / 7d';}
+  });
+  planner.append(controls,summary);
+  const marketCard=document.createElement('article');marketCard.className='combat-gear-card';
+  const marketHeading=document.createElement('h3');marketHeading.textContent='Equipment market · '+items.length+' items';
   marketCard.append(marketHeading);
-  const source=document.createElement('p');
-  source.className='combat-gear-source';
-  source.textContent='7-day median of completed trades · '+new Date(market.updatedAt).toLocaleString();
+  const source=document.createElement('p');source.className='combat-gear-source';
+  source.textContent=(market.priceBasis||'7-day median of completed trades')+' · Updated '+(market.updatedAt?new Date(market.updatedAt).toLocaleString():'time unavailable');
   marketCard.append(source);
-  const tableWrap=document.createElement('div');
-  tableWrap.className='combat-gear-table-wrap';
-  const table=document.createElement('table');
-  table.className='combat-gear-table';
-  const thead=document.createElement('thead');
-  thead.innerHTML='<tr><th>Item</th><th>Slot</th><th>7d median</th><th>Trades</th><th>30d median</th></tr>';
-  table.append(thead);
+  const tableWrap=document.createElement('div');tableWrap.className='combat-gear-table-wrap';
+  const table=document.createElement('table');table.className='combat-gear-table';
+  const thead=document.createElement('thead');thead.innerHTML='<tr><th>Item</th><th>Slot</th><th>7d trades</th><th>7d median</th><th>30d median</th><th>Last sale</th></tr>';table.append(thead);
   const tbody=document.createElement('tbody');
-  for(const item of market.items||[]){
+  items.slice().sort((a,b)=>String(a.slot).localeCompare(String(b.slot))||(a.median7d??Infinity)-(b.median7d??Infinity)).forEach(item=>{
     const tr=document.createElement('tr');
-    for(const value of [item.name,item.slot,item.median7d==null?'—':item.median7d.toLocaleString(),item.trades7d,item.median30d==null?'—':item.median30d.toLocaleString()]){
-      const td=document.createElement('td');td.textContent=String(value);tr.append(td);
-    }
-    tbody.append(tr);
-  }
+    const values=[item.name,item.slot,Number(item.trades7d||0).toLocaleString(),item.median7d==null?'—':formatPrice(item.median7d),item.median30d==null?'—':formatPrice(item.median30d),item.lastSale==null?'—':formatPrice(item.lastSale)];
+    values.forEach(value=>{const td=document.createElement('td');td.textContent=String(value);tr.append(td);});tbody.append(tr);
+  });
   table.append(tbody);tableWrap.append(table);marketCard.append(tableWrap);
-  const link=document.createElement('a');
-  link.href=market.sourceUrl;link.target='_blank';link.rel='noopener noreferrer';
-  link.textContent='Open original equipment market ↗';
-  link.className='combat-gear-market-link';
-  marketCard.append(link);
-  root.append(profileCard,marketCard);
+  const link=document.createElement('a');link.href=market.sourceUrl;link.target='_blank';link.rel='noopener noreferrer';
+  link.textContent='Open original equipment market ↗';link.className='combat-gear-market-link';marketCard.append(link);
+  root.append(profileCard,planner,marketCard);
+  updateTotal();
 }
-
 async function loadCombatDetails(battleId){
   moduleContent.innerHTML='<div class="empty-state"><strong>Loading combat data…</strong><span>Fetching battle, round and latest hit records.</span></div>';
   try{

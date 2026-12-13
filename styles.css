@@ -574,3 +574,7 @@ body:before{
 .combat-gear-sim-metric strong{font-size:clamp(17px,2vw,22px);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .combat-gear-sim-metric span{font-size:10px;line-height:1.4;color:var(--muted,#9ca3af)}
 @media(max-width:600px){.combat-gear-sim-grid,.combat-gear-sim-options{grid-template-columns:repeat(2,minmax(0,1fr))}.combat-gear-sim-results{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+
+/* Keep native hidden sections hidden when component styles set display. */
+[hidden]{display:none!important}

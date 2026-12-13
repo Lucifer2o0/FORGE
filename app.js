@@ -634,7 +634,8 @@ function renderCombatDamageSimulator(root,profile){
       ['Expected health lost / attack',expectedHealthLoss.toFixed(2)],
       ['Expected health lost / '+shots+' attacks',expectedHealth.toFixed(2)],
       ['Estimated attacks until health depleted',Number.isFinite(survival)?survival.toLocaleString():'No expected health loss'],
-      ['Expected normal cases / '+shots+' attacks',(n('lootChance')/100*shots).toFixed(2)],\n      ['Expected elite cases / '+shots+' attacks',(n('lootChance')/10000*shots).toFixed(4)]
+      ['Expected normal cases / '+shots+' attacks',(n('lootChance')/100*shots).toFixed(2)] ,
+      ['Expected elite cases / '+shots+' attacks',(n('lootChance')/10000*shots).toFixed(4)]
     ];
     results.replaceChildren();
     values.forEach(([label,value])=>{const cell=document.createElement('div');cell.className='combat-gear-sim-metric';const strong=document.createElement('strong');strong.textContent=value;const caption=document.createElement('span');caption.textContent=label;cell.append(strong,caption);results.append(cell);});

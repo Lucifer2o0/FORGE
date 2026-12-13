@@ -429,8 +429,8 @@ async function loadCombatGear(username,root){
     const searchResponse=await fetch('/api/player-search?q='+encodeURIComponent(username),{headers:{Accept:'application/json'}});
     const searchData=await searchResponse.json();
     if(!searchResponse.ok)throw new Error(searchData.error||'Player search failed.');
-    const match=(searchData.results||[]).find(player=>String(player.username||'').toLowerCase()===username.toLowerCase())||(searchData.results||[])[0];
-    if(!match)throw new Error('No matching public player was found.');
+    const match=(searchData.results||[]).find(player=>String(player.username||'').toLowerCase()===username.toLowerCase());
+    if(!match)throw new Error('No exact username match was found. Use the full in-game username to avoid loading the wrong player.');
     status.textContent='Loading profile and equipment-market prices…';
     const [profileResponse,marketResponse]=await Promise.all([
       fetch('/api/player-profile?id='+encodeURIComponent(match.id),{headers:{Accept:'application/json'}}),

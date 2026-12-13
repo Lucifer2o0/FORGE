@@ -559,3 +559,18 @@ body:before{
 .combat-gear-total>strong{font-size:clamp(20px,3vw,28px);font-variant-numeric:tabular-nums}
 .combat-gear-total>span:last-child{grid-column:1/-1;font-size:12px;color:var(--muted,#9ca3af)}
 @media(max-width:600px){.combat-gear-loadout-grid{grid-template-columns:1fr}.combat-gear-total{grid-template-columns:1fr}.combat-gear-total>strong{grid-row:2}.combat-gear-total>span:last-child{grid-column:1}}
+
+
+/* Combat damage simulator — page-scoped styles */
+.combat-gear-sim-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:11px;margin:18px 0}
+.combat-gear-sim-field,.combat-gear-sim-options label{display:flex;flex-direction:column;gap:7px;padding:12px;border:1px solid var(--line,rgba(255,255,255,.12));border-radius:10px;background:var(--panel-soft,rgba(255,255,255,.025))}
+.combat-gear-sim-field>span,.combat-gear-sim-options label{font-size:11px;font-weight:750;color:var(--muted,#a1a1aa)}
+.combat-gear-sim-field input,.combat-gear-sim-options input,.combat-gear-sim-options select{width:100%;min-width:0;padding:9px 10px;border:1px solid var(--line,rgba(255,255,255,.14));border-radius:7px;background:var(--surface,#10141d);color:var(--text,#f4f4f5);font:inherit}
+.combat-gear-sim-field small{font-size:10px;color:var(--muted,#9ca3af)}
+.combat-gear-sim-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:11px;margin-bottom:16px}
+.combat-gear-sim-options label{font-size:11px}
+.combat-gear-sim-results{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:10px}
+.combat-gear-sim-metric{display:flex;flex-direction:column;gap:6px;padding:14px;border:1px solid var(--line,rgba(255,255,255,.1));border-radius:10px;background:var(--panel-soft,rgba(255,255,255,.025));min-width:0}
+.combat-gear-sim-metric strong{font-size:clamp(17px,2vw,22px);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.combat-gear-sim-metric span{font-size:10px;line-height:1.4;color:var(--muted,#9ca3af)}
+@media(max-width:600px){.combat-gear-sim-grid,.combat-gear-sim-options{grid-template-columns:repeat(2,minmax(0,1fr))}.combat-gear-sim-results{grid-template-columns:repeat(2,minmax(0,1fr))}}

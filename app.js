@@ -568,7 +568,7 @@ function renderCombatDamageSimulator(root,profile){
   const panel=document.createElement('article');panel.className='combat-gear-card combat-gear-simulator';
   const title=document.createElement('h3');title.textContent='Damage & survivability simulator';
   const note=document.createElement('p');note.className='combat-gear-source';
-  note.textContent='Expected-value model based on the published WarEra combat formulas. Profile totals are prefilled where available; you can adjust them. Selected market gear is not assigned invented stat bonuses.';
+  note.textContent='Expected-value model based on published WarEra combat mechanics. Profile totals are prefilled where available; you can adjust them. Selected market gear is not assigned invented stat bonuses.';
   panel.append(title,note);
   const fields=[
     ['attack','Attack total',getSkill('attack',100),0,10000,''],
@@ -605,20 +605,22 @@ function renderCombatDamageSimulator(root,profile){
   const output=document.createElement('div');output.className='combat-gear-sim-output';
   const results=document.createElement('div');results.className='combat-gear-sim-results';
   const caveat=document.createElement('p');caveat.className='combat-gear-source';
-  caveat.textContent='Model assumptions: missed attacks deal half base damage and cannot crit; armor and dodge use total ÷ (total + 40); health loss before dodge is 10 × (1 − effective armor). Battle bonuses are entered as one combined percentage and are not inferred.';
+  caveat.textContent='Model assumptions: misses deal half base damage and cannot crit; precision above 100% adds +4 attack per overflow point; crit chance above 100% adds +4 crit damage per overflow point; armor and dodge use total ÷ (total + 40); health loss is at least 1 per non-dodged attack. Battle bonuses are entered as one combined percentage and are not inferred.';
   function calculate(){
     const n=key=>Math.max(0,Number(controls[key].value)||0);
-    const attack=n('attack')*Number(ammo.value)*Number(pill.value)*(1+Math.min(200,Math.max(0,Number(bonus.value)||0))/100);
-    const precision=Math.min(100,n('precision'))/100;
-    const crit=Math.min(100,n('critChance'))/100;
-    const critBonus=n('critDamage')/100;
+    const rawPrecision=n('precision');
+    const rawCrit=n('critChance');
+    const attack=(n('attack')+Math.max(0,rawPrecision-100)*4)*Number(ammo.value)*Number(pill.value)*(1+Math.min(200,Math.max(0,Number(bonus.value)||0))/100);
+    const precision=Math.min(100,rawPrecision)/100;
+    const crit=Math.min(100,rawCrit)/100;
+    const critBonus=(n('critDamage')+Math.max(0,rawCrit-100)*4)/100;
     const armor=n('armor')/(n('armor')+40);
     const dodge=n('dodge')/(n('dodge')+40);
     const hitDamage=attack*(1+crit*critBonus);
     const expectedPerAttack=attack*((1-precision)*0.5+precision*(1+crit*critBonus));
     const shots=n('shots');
     const expectedTotal=expectedPerAttack*shots;
-    const expectedHealthLoss=(1-dodge)*10*(1-armor);
+    const expectedHealthLoss=(1-dodge)*Math.max(1,10*(1-armor));
     const expectedHealth=expectedHealthLoss*shots;
     const survival=expectedHealthLoss>0?Math.floor(n('health')/expectedHealthLoss):Infinity;
     const values=[
@@ -632,7 +634,7 @@ function renderCombatDamageSimulator(root,profile){
       ['Expected health lost / attack',expectedHealthLoss.toFixed(2)],
       ['Expected health lost / '+shots+' attacks',expectedHealth.toFixed(2)],
       ['Estimated attacks until health depleted',Number.isFinite(survival)?survival.toLocaleString():'No expected health loss'],
-      ['Expected cases / '+shots+' attacks',(n('lootChance')/100*shots).toFixed(2)]
+      ['Expected normal cases / '+shots+' attacks',(n('lootChance')/100*shots).toFixed(2)],\n      ['Expected elite cases / '+shots+' attacks',(n('lootChance')/10000*shots).toFixed(4)]
     ];
     results.replaceChildren();
     values.forEach(([label,value])=>{const cell=document.createElement('div');cell.className='combat-gear-sim-metric';const strong=document.createElement('strong');strong.textContent=value;const caption=document.createElement('span');caption.textContent=label;cell.append(strong,caption);results.append(cell);});

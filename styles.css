@@ -516,3 +516,33 @@ body:before{
 .community-load-more .action-button{min-width:210px}
 .community-bonus-grid+.community-country-list{margin-top:12px}
 @media(max-width:700px){.community-page-head{align-items:stretch;flex-direction:column}.community-toolbar input{width:100%;min-width:0}.community-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.community-detail-head{align-items:flex-start}.community-table{min-width:900px}}
+
+/* Combat-only gear planner */
+.combat-gear-planner{margin-top:28px;padding:24px;background:var(--surface,#171717);border:1px solid var(--border,#343434);border-radius:14px}
+.combat-gear-head h2{margin:5px 0;font-size:24px;color:var(--text,#eee)}
+.combat-gear-head p{max-width:780px;color:var(--muted,#aaa);font-size:14px}
+.combat-gear-kicker{font-size:11px;letter-spacing:.14em;color:var(--accent,#c7a36b);font-weight:700}
+.combat-gear-lookup{margin-top:20px}
+.combat-gear-lookup label{display:block;margin-bottom:7px;font-size:11px;letter-spacing:.12em;font-weight:700;color:var(--muted,#aaa)}
+.combat-gear-row{display:flex;gap:10px}
+.combat-gear-row input{flex:1;min-width:0;padding:12px 14px;border:1px solid var(--border,#444);border-radius:8px;background:var(--background,#101010);color:inherit}
+.combat-gear-row button{padding:0 18px;border:0;border-radius:8px;background:var(--accent,#c7a36b);color:#17120b;font-weight:700;cursor:pointer}
+.combat-gear-row button:disabled{opacity:.55;cursor:wait}
+.combat-gear-status{margin-top:12px;color:var(--muted,#aaa);font-size:13px}
+.combat-gear-results{display:grid;gap:16px;margin-top:18px}
+.combat-gear-card{min-width:0;padding:18px;border:1px solid var(--border,#383838);border-radius:12px;background:var(--background,#101010)}
+.combat-gear-card h3{margin:0 0 14px;font-size:17px;color:var(--text,#eee)}
+.combat-gear-card h4{margin:16px 0 8px;font-size:13px;color:var(--muted,#aaa)}
+.combat-gear-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.combat-gear-stats>div{display:flex;flex-direction:column;padding:10px;border:1px solid var(--border,#333);border-radius:8px}
+.combat-gear-stats span{font-size:11px;color:var(--muted,#aaa)}
+.combat-gear-stats strong{font-size:17px;font-variant-numeric:tabular-nums}
+.combat-gear-equipped{display:flex;flex-wrap:wrap;gap:8px}
+.combat-gear-equipped span{padding:5px 9px;border:1px solid var(--border,#444);border-radius:7px;font-size:12px}
+.combat-gear-source{margin:-8px 0 12px;color:var(--muted,#aaa);font-size:12px}
+.combat-gear-table-wrap{overflow-x:auto}
+.combat-gear-table{width:100%;border-collapse:collapse;font-size:13px}
+.combat-gear-table th,.combat-gear-table td{padding:10px;text-align:left;border-bottom:1px solid var(--border,#333);white-space:nowrap}
+.combat-gear-table th{color:var(--muted,#aaa);font-size:10px;letter-spacing:.1em}
+.combat-gear-market-link{display:inline-block;margin-top:14px;color:var(--accent,#c7a36b);font-size:13px}
+@media(max-width:600px){.combat-gear-planner{padding:16px}.combat-gear-row{flex-direction:column}.combat-gear-row button{min-height:44px}.combat-gear-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}

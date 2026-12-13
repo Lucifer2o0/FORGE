@@ -529,7 +529,16 @@ function renderCombatGearResults(root,profile,market){
     group.append(caption,select,detail);controls.append(group);selections.set(slot,select);
     if(select.value){const selected=matching.find(item=>item.code===select.value);if(selected)detail.textContent=formatPrice(selected.median7d)+' coins · '+selected.trades7d+' trades / 7d';}
   });
-  planner.append(controls,summary);
+  const cheapestButton=document.createElement('button');
+  cheapestButton.type='button';cheapestButton.className='combat-gear-market-link';cheapestButton.textContent='AUTO-SELECT LOWEST-COST LOADOUT';
+  cheapestButton.addEventListener('click',()=>{
+    slots.forEach(([slot])=>{
+      const select=selections.get(slot);
+      const candidates=items.filter(item=>item.slot===slot&&Number.isFinite(item.median7d)).sort((a,b)=>a.median7d-b.median7d);
+      if(candidates.length){select.value=candidates[0].code;select.dispatchEvent(new Event('change'));}
+    });
+  });
+  planner.append(controls,cheapestButton,summary);
   const marketCard=document.createElement('article');marketCard.className='combat-gear-card';
   const marketHeading=document.createElement('h3');marketHeading.textContent='Equipment market · '+items.length+' items';
   marketCard.append(marketHeading);

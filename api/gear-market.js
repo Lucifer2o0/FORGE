@@ -31,13 +31,13 @@ function parseEquipment(html) {
     const code = codeMatch[1].toLowerCase();
     const price7d = parseNumber(cells[4]);
     const trades7d = parseNumber(cells[2]);
-    if (price7d === null || trades7d === null || trades7d <= 0) continue;
+    // Keep catalog rows even when there were no 7-day trades; missing medians stay null.
     const base = code.replace(/[1-6]$/, "");
     const tierNumber = code.match(/[1-6]$/)?.[0] ?? null;
     rows.push({
       code, name: label, slot: ["boots", "chest", "gloves", "helmet", "pants"].includes(base) ? base : "weapon",
       rarity: tierNumber ? RARITY_BY_CODE[tierNumber] : "Weapon",
-      trades7d, median7d: price7d, median30d: parseNumber(cells[3]),
+      trades7d: trades7d ?? 0, median7d: price7d, median30d: parseNumber(cells[3]),
       lastSale: parseNumber(cells[5])
     });
   }

@@ -331,15 +331,15 @@ tfoot td{font-weight:600;color:var(--accent-light);background:var(--bg)}
           <div class="field">
             <span class="lbl" id="obj-l">Build objective</span>
             <div class="seg" role="radiogroup" aria-labelledby="obj-l">
-              <label><input type="radio" name="obj" value="damage" checked><span><i class="ico"><svg class="ic" aria-hidden="true"><use href="#i-damage"/></svg></i><i style="font-style:normal"><b>MAX DAMAGE</b><small>Most damage your budget allows</small></i></span></label>
-              <label><input type="radio" name="obj" value="loot"><span><i class="ico"><svg class="ic" aria-hidden="true"><use href="#i-loot"/></svg></i><i style="font-style:normal"><b>MAX LOOT</b><small>Most hits, so most cases</small></i></span></label>
+              <label><input type="radio" name="obj" value="damage" checked><span><i class="ico"><svg class="ic" aria-hidden="true"><use href="#i-damage"/></svg></i><i style="font-style:normal"><b>MAX DAMAGE</b><small>Best damage for the money, or the most your limit allows</small></i></span></label>
+              <label><input type="radio" name="obj" value="loot"><span><i class="ico"><svg class="ic" aria-hidden="true"><use href="#i-loot"/></svg></i><i style="font-style:normal"><b>MAX LOOT</b><small>Most hits for the money, so most cases</small></i></span></label>
             </div>
           </div>
 
           <div class="field">
             <label class="lbl" for="limit">Money limit (€) · optional</label>
             <input id="limit" type="number" inputmode="decimal" min="0" step="0.01" placeholder="No limit">
-            <span class="hint">The build never costs more than this. Leave blank for the strongest build that is still cost-efficient.</span>
+            <span class="hint">The build never costs more than this. Leave it blank for no limit at all: you get the best damage for the money from the rarities you ticked.</span>
           </div>
         </section>
 
@@ -390,7 +390,7 @@ var GAME = {
   dayHours: 24,
   regenPerHour: 0.10,   // health and hunger regenerate 10% of max per hour
   maxOptionsPerSlot: 8, // listings kept per slot after removing the ones that are worse and more expensive
-  efficiencyTolerance: 1.5 // with no money limit: cost per 1K damage may be up to 1.5x the most efficient build
+  valueTie: 0.02       // with no money limit: builds within 2% of the best cost per 1K damage count as equal value; the stronger wins
 };
 var SLOTS = [
   { id:'weapon', label:'Weapon', desc:'Attack and crit chance', icon:'weapon' },
@@ -568,7 +568,9 @@ function optimize(c){
   var gear = c.market.gear, use = c.use, L = {};
   ['weapon','helmet','gloves','chest','pants','boots'].forEach(function(s){
     var allowed = (gear[s] || []).filter(function(it){ var r = rarityOf(it.tier); return !r || c.rar[r.id]; });
-    L[s] = use[s] ? [null].concat(prune(allowed, s === 'weapon' ? ['attack','crit'] : ['stat'])) : [null];
+    /* a slot always gets gear from the ticked rarities; it is left empty only when the market has none of them */
+    var options = use[s] ? prune(allowed, s === 'weapon' ? ['attack','crit'] : ['stat']) : [];
+    L[s] = options.length ? options : [null];
   });
   var ammoKeys = use.ammo ? [null,'light','ammo','heavy'].filter(function(key){ return key === null || Number.isFinite(Number(c.market.ammo[key])) && Number(c.market.ammo[key]) > 0; }) : [null];
   var foods = (c.food === 'auto' ? ['bread','steak','cookedFish'] : [c.food]).filter(function(key){ return Number.isFinite(Number(c.market.food[key])) && Number(c.market.food[key]) > 0; });
@@ -592,30 +594,28 @@ function optimize(c){
     }}}}}}
   }
 
-  /* pass 1: cheapest build overall, and the lowest cost per unit of score (per damage or per hit) */
-  var cheapest = null, cheapestCost = Infinity, minRatio = Infinity;
-  scan(function(score, cost, sel){
-    if (cost < cheapestCost){ cheapestCost = cost; cheapest = sel.slice(); }
-    if (score > 0 && cost / score < minRatio) minRatio = cost / score;
-  });
+  /* cheapest build overall (fallback when nothing fits the money limit) */
+  var cheapest = null, cheapestCost = Infinity;
+  scan(function(score, cost, sel){ if (cost < cheapestCost){ cheapestCost = cost; cheapest = sel.slice(); } });
 
-  /* pass 2: strongest build. With a money limit: the best one inside it.
-     Without a limit: the best one whose cost per unit stays within GAME.efficiencyTolerance of the most efficient build. */
-  function pass2(maxRatio){
-    var best = null, bestScore = -1, bestCost = Infinity;
+  var best = null, bestScore = -1, bestCost = Infinity;
+  if (limit < Infinity){
+    /* with a money limit: the strongest build that fits inside it */
     scan(function(score, cost, sel){
-      if (cost > limit || (score > 0 && cost / score > maxRatio)) return;
+      if (cost > limit) return;
       var eps = 1e-9 * Math.max(1, score);
-      if (score > bestScore + eps || (Math.abs(score - bestScore) <= eps && cost < bestCost)){
-        bestScore = score; bestCost = cost; best = sel.slice();
-      }
+      if (score > bestScore + eps || (Math.abs(score - bestScore) <= eps && cost < bestCost)){ bestScore = score; bestCost = cost; best = sel.slice(); }
     });
-    return best;
+  } else {
+    /* no money limit: no cap at all. Pick the best value: lowest cost per 1K damage (per hit for loot).
+       Builds within GAME.valueTie of the best value count as equal, and the stronger one wins. */
+    var bestRatio = Infinity;
+    scan(function(score, cost){ if (score > 0 && cost / score < bestRatio) bestRatio = cost / score; });
+    scan(function(score, cost, sel){
+      if (!(score > 0) || cost / score > bestRatio * (1 + GAME.valueTie)) return;
+      if (score > bestScore || (score === bestScore && cost < bestCost)){ bestScore = score; bestCost = cost; best = sel.slice(); }
+    });
   }
-  var best = pass2(c.limit > 0 ? Infinity : minRatio * GAME.efficiencyTolerance);
-  /* if the efficiency rule left the player with no gear at all (for example only Mythic is ticked), honor their choice */
-  var hasGear = L.weapon.length + L.helmet.length + L.gloves.length + L.chest.length + L.pants.length + L.boots.length > 6;
-  if (best && hasGear && c.limit <= 0 && !best.slice(0,6).some(function(x){ return x; })) best = pass2(Infinity) || best;
   var overLimit = !best;
   var pick = best || cheapest;
   var res = evalSel(pick[0],pick[1],pick[2],pick[3],pick[4],pick[5],pick[6],pick[7],c,true);

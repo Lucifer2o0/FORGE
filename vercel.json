@@ -21,6 +21,10 @@
   ],
   "rewrites": [
     {
+      "source": "/combat",
+      "destination": "/gear/index.html"
+    },
+    {
       "source": "/(combat|market|build|player|war|analyzer|military-units|alliances|country)",
       "destination": "/index.html"
     }

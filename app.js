@@ -92,10 +92,7 @@ async function loadHomeDashboard(){
 let warRefreshTimer=null;
 function selectTab(key,navigate=true){
 if(key==='analyzer')key='war';
-if(key==='gear'){
-  if(window.location.pathname!=='/gear/' && window.location.pathname!=='/gear/index.html') window.location.assign('/gear/');
-  return;
-}
+
 if(warRefreshTimer){clearInterval(warRefreshTimer);warRefreshTimer=null;}
 const m=modules[key];if(!m)return;
 const targetPath=key==='home'?'/':'/'+key;
@@ -105,8 +102,9 @@ const home=key==='home';
 document.querySelector('.family-hero').hidden=!home;
 document.querySelector('.home-dashboard').hidden=!home;
 document.querySelector('.page-heading').hidden=home;
-document.querySelector('.search-panel').hidden=false;
+document.querySelector('.search-panel').hidden=key==='gear';
 document.querySelector('.content-grid').hidden=home;
+const assetsCard=document.querySelector('.assets-card');if(assetsCard)assetsCard.hidden=key==='gear';
 document.querySelector('footer').hidden=false;
 if(home){loadHomeDashboard();return;}
 document.querySelector('#section-name').textContent=m.title.toUpperCase();
@@ -116,6 +114,7 @@ document.querySelector('#module-kicker').textContent=m.kicker;
 document.querySelector('#module-title').textContent=m.module;
 document.querySelector('#module-symbol').textContent=m.symbol;
 document.querySelector('#module-content').innerHTML='<div class="empty-state"><div class="empty-icon">'+m.symbol+'</div><strong>'+m.empty+'</strong><span>'+m.detail+'</span></div>';
+if(key==='gear'){const frame=moduleContent.querySelector('.gear-embedded-frame');window.addEventListener('message',function gearHeight(event){if(event.origin!==window.location.origin||event.data?.type!=='sheikhdom-gear-height')return;if(frame&&frame.contentWindow===event.source)frame.style.height=Math.max(800,Number(event.data.height)||800)+'px';});}
 if(key==='market')loadEcoPrices();
 if(key==='build')renderBuildStart();
 if(key==='war'){loadWarOverview(new URLSearchParams(window.location.search).get('battle'));warRefreshTimer=setInterval(()=>{if(window.location.pathname==='/war')loadWarOverview(new URLSearchParams(window.location.search).get('battle'));},30000);}

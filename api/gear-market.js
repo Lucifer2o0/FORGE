@@ -60,19 +60,29 @@ export default async function handler(req, res) {
     });
     if (!response.ok) throw new Error("Equipment market source returned " + response.status);
     const [html, config] = await Promise.all([response.text(), api.gameConfig.getGameConfig()]);
-    const items = parseEquipment(html).map(item => {
-      const raw = config?.items?.[item.code] ?? {};
-      const skills = raw.skills ?? {};
-      const stats = {};
-      for (const [key, value] of Object.entries(skills)) {
-        const amount = typeof value === "number" ? value : Number(value?.total ?? value?.value);
-        if (Number.isFinite(amount)) stats[key] = amount;
+    const catalog = parseEquipment(html);
+    const items = await Promise.all(catalog.map(async item => {
+      let stats = {};
+      try {
+        const average = await api.gameStat.getEquipmentAvgByCode({ itemCode: item.code });
+        const payload = average?.stats ?? average?.averageStats ?? average?.data ?? average;
+        if (payload && typeof payload === "object" && !Array.isArray(payload)) {
+          for (const [key, value] of Object.entries(payload)) {
+            const amount = typeof value === "number" ? value : Number(value?.average ?? value?.total ?? value?.value);
+            if (Number.isFinite(amount)) stats[key] = amount;
+          }
+        } else if (typeof payload === "number" && Number.isFinite(payload)) {
+          const base = item.code.replace(/[1-6]$/, "");
+          const key = ({ boots: "dodge", gloves: "precision", helmet: "criticalDamages", chest: "armor", pants: "armor" })[base];
+          if (key) stats[key] = payload;
+          else stats.attack = payload;
+        }
+      } catch (error) {
+        console.warn("Equipment average stats unavailable for " + item.code + ":", error?.message ?? error);
       }
-      if (raw.attack !== undefined) stats.attack = Number(raw.attack);
-      if (raw.criticalChance !== undefined) stats.criticalChance = Number(raw.criticalChance);
-      if (raw.crit !== undefined) stats.crit = Number(raw.crit);
-      return { ...item, stats: Object.keys(stats).length ? stats : null, url: null };
-    });
+      // The official gameStat endpoint supplies rolled-stat averages; no guessed stats are added.
+      return { ...item, stats: Object.keys(stats).length ? stats : null, url: "https://warera.realmarijn.nl/market/" + item.code };
+    }));
     if (!items.length) throw new Error("Could not parse live equipment trades from the source.");
     res.setHeader("Cache-Control", "public, s-maxage=300, stale-while-revalidate=600");
     return res.status(200).json({

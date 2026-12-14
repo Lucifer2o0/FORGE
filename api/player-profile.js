@@ -1,4 +1,5 @@
 import { createAPIClient } from "@wareraprojects/api";
+import { getGameConfig } from "./_shared.js";
 
 const api = createAPIClient({
   apiKey: process.env.WARERA_API_KEY,
@@ -26,7 +27,7 @@ export default async function handler(req, res) {
     const [user, equipment, config, weeklyHistory, monthlyHistory] = await Promise.all([
       api.user.getUserById({ userId }),
       api.inventory.fetchCurrentEquipment({ userId }),
-      api.gameConfig.getGameConfig(),
+      getGameConfig(api),
       typeof api.rankingSnapshot?.getHistory === "function"
         ? api.rankingSnapshot.getHistory({ entityId: userId, rankingType: "userDamages", range: "7d" }).catch(() => null)
         : Promise.resolve(null),

@@ -36,6 +36,12 @@ https://forge-blue-three.vercel.app
 
 The GitHub repository is connected to Vercel. Pushes to `main` trigger production deployments. GitHub Actions installs dependencies and runs syntax checks. GitHub Pages alone cannot run the `api/` serverless routes.
 
+## Background data refresh
+
+- `api/_shared.js` caches slow-changing WarEra data (countries, game config, finished rounds) in memory per warm instance.
+- The Gear equipment market is built by `/api/gear-market?refresh=1` (needs `Authorization: Bearer $CRON_SECRET`) and stored in Vercel Blob; visitors read the stored copy and fall back to a live build if it is missing or older than 3 hours.
+- Vercel Cron refreshes it daily. `.github/workflows/refresh-data.yml` refreshes it every 30 minutes once the repository secrets `SITE_URL` and `CRON_SECRET` are set (same `CRON_SECRET` as on Vercel).
+
 ## Known limits
 
 - War currently displays country IDs; country-name resolution is not yet wired.

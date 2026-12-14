@@ -1,4 +1,5 @@
 import { createAPIClient } from "@wareraprojects/api";
+import { getAllCountries, getFinishedRound } from "./_shared.js";
 
 const api = createAPIClient({
   apiKey: process.env.WARERA_API_KEY,
@@ -59,18 +60,30 @@ export default async function handler(req, res) {
 
     const battle = battleResult.value;
     const countryIds = [...new Set([battle.attacker?.country, battle.defender?.country].filter(id => typeof id === "string"))];
-    const countryResults = await Promise.allSettled(countryIds.map(countryId => api.country.getCountryById({ countryId })));
+    // Country names come from the cached country list; only a country missing
+    // from that list is looked up individually.
+    const countryList = await getAllCountries(api).catch(() => []);
     const countries = new Map();
+    for (const country of countryList) {
+      if (countryIds.includes(country?._id)) countries.set(country._id, { name: country.name ?? null, code: country.code ?? null });
+    }
+    const missingIds = countryIds.filter(id => !countries.has(id));
+    const countryResults = await Promise.allSettled(missingIds.map(countryId => api.country.getCountryById({ countryId })));
     countryResults.forEach((result, index) => {
       if (result.status === "fulfilled" && result.value) {
-        countries.set(countryIds[index], { name: result.value.name ?? null, code: result.value.code ?? null });
+        countries.set(missingIds[index], { name: result.value.name ?? null, code: result.value.code ?? null });
       }
     });
     const live = liveResult.status === "fulfilled" ? liveResult.value : null;
+    // Only finished rounds go into the history (and its long-lived cache).
+    const activeRoundIds = new Set([
+      live?.round?.roundId,
+      typeof battle.currentRound === "string" ? battle.currentRound : battle.currentRound?._id
+    ].filter(Boolean));
     const historyIds = Array.isArray(battle.rounds)
-      ? battle.rounds.filter(id => typeof id === "string" && (!battle.isActive || id !== battle.currentRound)).slice(-3)
+      ? battle.rounds.filter(id => typeof id === "string" && (!battle.isActive || !activeRoundIds.has(id))).slice(-3)
       : [];
-    const historyResults = await Promise.allSettled(historyIds.map(roundId => api.round.getById({ roundId })));
+    const historyResults = await Promise.allSettled(historyIds.map(roundId => getFinishedRound(api, roundId)));
     const roundHistory = historyResults.filter(result => result.status === "fulfilled" && result.value).map(result => {
       const winner = result.value.wonBy ?? null;
       const winnerSide = winner === battle.attacker?.country || String(winner).toLowerCase() === "attacker" ? "attacker"
@@ -118,7 +131,6 @@ export default async function handler(req, res) {
           wonRounds: numberOrNull(battle.defender?.wonRoundsCount)
         }
       },
-      roundHistory,
       roundHistory,
       round: live?.round ? {
         id: live.round.roundId ?? roundId,

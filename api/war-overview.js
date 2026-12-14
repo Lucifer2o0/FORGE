@@ -1,4 +1,5 @@
 import { createAPIClient } from "@wareraprojects/api";
+import { getAllCountries, getFinishedRound, mapLimit } from "./_shared.js";
 
 const api = createAPIClient({
   apiKey: process.env.WARERA_API_KEY,
@@ -26,7 +27,7 @@ export default async function handler(req, res) {
     const warIds = [...new Set(battles.map(battle => battle?.war).filter(id => typeof id === "string"))].slice(0, 20);
     const [warResults, countriesResult] = await Promise.all([
       Promise.allSettled(warIds.map(warId => api.war.getById({ warId }))),
-      Promise.resolve().then(() => api.country.getAllCountries()).then(value => ({ status: "fulfilled", value })).catch(reason => ({ status: "rejected", reason }))
+      getAllCountries(api).then(value => ({ status: "fulfilled", value })).catch(reason => ({ status: "rejected", reason }))
     ]);
     const wars = new Map();
     const countries = new Map();
@@ -41,15 +42,18 @@ export default async function handler(req, res) {
       if (result.status === "fulfilled" && result.value) wars.set(warIds[index], result.value);
     });
 
-    const items = await Promise.all(battles.map(async battle => {
+    // At most 6 battles load their round history at once; finished rounds are
+    // cached, so a warm instance only fetches rounds it has not seen yet.
+    const items = await mapLimit(battles, 6, async battle => {
       const war = typeof battle?.war === "string" ? wars.get(battle.war) : null;
       const attackerCountryId = battle?.attacker?.country ?? null;
       const defenderCountryId = battle?.defender?.country ?? null;
-      const activeRoundId = battle?.currentRound && typeof battle.currentRound === "object" ? battle.currentRound._id : null;
+      const activeRoundId = battle?.currentRound && typeof battle.currentRound === "object" ? battle.currentRound._id
+        : typeof battle?.currentRound === "string" ? battle.currentRound : null;
       const historyIds = Array.isArray(battle?.rounds)
         ? battle.rounds.filter(id => typeof id === "string" && id !== activeRoundId).slice(-3)
         : [];
-      const historyResults = await Promise.allSettled(historyIds.map(roundId => api.round.getById({ roundId })));
+      const historyResults = await Promise.allSettled(historyIds.map(roundId => getFinishedRound(api, roundId)));
       const currentRound = battle?.currentRound && typeof battle.currentRound === "object" ? battle.currentRound : null;
       const roundHistory = historyResults
         .filter(result => result.status === "fulfilled" && result.value)
@@ -112,11 +116,11 @@ export default async function handler(req, res) {
           }
         } : null
       };
-    }));
+    });
 
-    const activeWarIds = new Set(items.map(item => item.warId).filter(Boolean));
+    const activeWarIds = new Set(items.filter(Boolean).map(item => item.warId).filter(Boolean));
     return send(res, 200, {
-      items,
+      items: items.filter(Boolean),
       activeWars: activeWarIds.size,
       countryCount: countries.size,
       fetchedAt: new Date().toISOString()

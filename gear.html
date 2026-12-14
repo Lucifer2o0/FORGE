@@ -470,6 +470,9 @@ function loadMarket(){
     });
     var food={bread:prices.bread,steak:prices.steak,cookedFish:prices.cookedFish};
     var ammo={light:prices.lightAmmo,ammo:prices.ammo,heavy:prices.heavyAmmo};
+    window.GEAR_LIVE_PILL_PRICE = Number(prices.pill);
+    $('pill').checked = false;
+    $('pill').disabled = !(Number.isFinite(window.GEAR_LIVE_PILL_PRICE) && window.GEAR_LIVE_PILL_PRICE > 0);
     if(!Object.values(gear).some(function(list){return list.length;}))throw new Error('Live equipment prices or official item stats are unavailable; no estimated gear was inserted.');
     if(!Object.values(food).some(function(v){return Number.isFinite(v)&&v>0;}))throw new Error('Live food prices are unavailable; the optimizer cannot calculate a real build cost.');
     return {source:'live',updatedAt:equipment.updatedAt||general.fetchedAt||null,goldRate:null,food:food,ammo:ammo,pill:null,gear:gear};
@@ -541,8 +544,9 @@ function optimize(c){
     var allowed = (gear[s] || []).filter(function(it){ var r = rarityOf(it.tier); return !r || c.rar[r.id]; });
     L[s] = use[s] ? [null].concat(prune(allowed, s === 'weapon' ? ['attack','crit'] : ['stat'])) : [null];
   });
-  var ammoKeys = use.ammo ? [null,'light','ammo','heavy'] : [null];
-  var foods = c.food === 'auto' ? ['bread','steak','cookedFish'] : [c.food];
+  var ammoKeys = use.ammo ? [null,'light','ammo','heavy'].filter(function(key){ return key === null || Number.isFinite(Number(c.market.ammo[key])) && Number(c.market.ammo[key]) > 0; }) : [null];
+  var foods = (c.food === 'auto' ? ['bread','steak','cookedFish'] : [c.food]).filter(function(key){ return Number.isFinite(Number(c.market.food[key])) && Number(c.market.food[key]) > 0; });
+  if (!foods.length) throw new Error('No live price is available for the selected food.');
   var limit = c.limit > 0 ? c.limit : Infinity;
   var loot = c.objective === 'loot';
 
@@ -626,10 +630,10 @@ function buildGearList(){
   row(null, 'Ammo', 'Extra attack per hit', 'ammo', true, 'ammo');
 }
 
-function showPlayer(p, demo){
+function showPlayer(p){
   PLAYER = p;
   $('p-name').textContent = p.username;
-  $('p-sub').textContent = demo ? 'Sample profile · skills loaded in the background' : 'Skills loaded in the background';
+  $('p-sub').textContent = 'Skills loaded from the public WarEra profile';
   $('a-level').textContent = p.level || '–';
   $('a-rank').textContent = p.militaryRank != null ? p.militaryRank : '–';
   $('a-rankb').textContent = p.rankBonus == null ? 'Unavailable' : '+' + p.rankBonus + '%';
@@ -664,7 +668,7 @@ function readSetup(){
   document.querySelectorAll('#gear-list input').forEach(function(i){ if (i.dataset.key !== 'ammo'){ rar[i.dataset.key] = i.checked; if (i.checked) anyRarity = true; } });
   if (!anyRarity){ setErr('build-err','Tick at least one rarity, otherwise there is no gear to build with.'); return null; }
   var use = { weapon:true, helmet:true, chest:true, pants:true, gloves:true, boots:true, ammo: $('use-ammo').checked };
-  var pill = $('pill').checked;
+  var pill = $('pill').checked && Number.isFinite(Number(window.GEAR_LIVE_PILL_PRICE)) && Number(window.GEAR_LIVE_PILL_PRICE) > 0;
   return {
     p: PLAYER.s, rank: (PLAYER.rankBonus || 0) / 100, country: country / 100, bounty: bounty, pill: pill,
     pillMult: pill ? 1 + GAME.pillBonus : 1, hours: pill ? GAME.pillHours : GAME.dayHours,
@@ -683,8 +687,8 @@ function build(c){
   }).then(function(res){
     renderResult(res, c);
     $('result').scrollIntoView({ behavior:'smooth', block:'start' });
-  }).catch(function(){
-    setErr('build-err','Something went wrong while building. Try again.');
+  }).catch(function(error){
+    setErr('build-err', (error && error.message) || 'Live market data is unavailable. No sample prices are used.');
   }).then(function(){ btn.disabled = false; btn.textContent = 'Build your gear ↗'; });
 }
 
@@ -702,7 +706,7 @@ function renderResult(r, c){
   var box = $('result'); box.textContent = ''; box.hidden = false;
   var m = c.market, loot = c.objective === 'loot';
   var cases = r.hits * c.p.lootChance / 100, elite = r.hits * c.p.lootChance / 10000;
-  var bountyIn = r.dmg / 1000 * c.bounty * m.goldRate;
+  var bountyIn = Number.isFinite(Number(m.goldRate)) ? r.dmg / 1000 * c.bounty * Number(m.goldRate) : 0;
   var net = r.cost - bountyIn;
 
   var head = h('div','res-head');
@@ -798,7 +802,7 @@ function renderResult(r, c){
   [ 'Cost is the gear you actually wear out (price × durability used). "Buy now" is what you pay up front for whole items.',
     'Each hit costs 1% durability on a weapon and on armor pieces you did not dodge, and uses one ammo.',
     'Health and hunger regenerate 10% per hour, and the build fights for the whole window, eating whenever health runs low.',
-    'Rules come from community guides for an earlier game version and prices may be a sample. Compare with your own numbers before spending.'
+    'Only live WarEra profile values and prices returned by connected market sources are used. Any unavailable value is excluded rather than estimated.'
   ].forEach(function(x){ notes.appendChild(h('li',null,x)); });
   box.appendChild(notes);
 }
@@ -816,12 +820,11 @@ $('hasBounty').addEventListener('change', function(){ $('bounty-box').hidden = !
 $('setup').addEventListener('submit', function(e){
   e.preventDefault();
   if (!PLAYER) return;
-  var c = readSetup(); if (c) build(c);
+  var c = readSetup(); if (c) { try { build(c); } catch(error) { setErr('build-err', error.message); } }
 });
 
 var q = new URLSearchParams(location.search);
-if (q.has('demo')) showPlayer(normPlayer(DEMO_PLAYER), true);
-else if (q.get('player')){ $('username').value = q.get('player'); openPlayer(q.get('player')); }
+if (q.get('player')){ $('username').value = q.get('player'); openPlayer(q.get('player')); }
 else { try { var last = localStorage.getItem('sheikhdom.player'); if (last) $('username').value = last; } catch(e){} }
 })();
 </script>

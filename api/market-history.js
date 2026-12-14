@@ -58,16 +58,26 @@ export default async function handler(req,res){
       });
       history.snapshots=retained;
     }
-    const target=now-24*60*60*1000;
-    const baseline=snapshots.reduce((best,s)=>{
+    // Compare two actual daily snapshots, not a snapshot against the visitor's
+    // page-load time. The latter made the 3-hour tolerance fail for most of
+    // the day when the scheduled capture ran around midnight.
+    const currentSnapshot=snapshots.at(-1)||null;
+    const target=currentSnapshot?Number(currentSnapshot.timestamp)-24*60*60*1000:NaN;
+    const baseline=snapshots.slice(0,-1).reduce((best,s)=>{
       const distance=Math.abs(Number(s.timestamp)-target);
       return !best||distance<best.distance?{snapshot:s,distance}:best;
     },null);
-    const baselineFresh=baseline && baseline.distance<=3*60*60*1000;
+    const baselineFresh=Boolean(
+      currentSnapshot&&baseline&&Number.isFinite(target)&&baseline.distance<=3*60*60*1000&&
+      now-Number(currentSnapshot.timestamp)<=27*60*60*1000
+    );
     const baselineSnapshot=baselineFresh?baseline.snapshot:null;
+    const currentSnapshotPrices=baselineFresh?currentSnapshot.prices||{}:{};
     const enriched=items.map(item=>{
       const previous=baselineFresh?Number(baselineSnapshot.prices?.[item.code]):NaN;
-      const change24h=Number.isFinite(previous)&&previous>0?((item.price-previous)/previous)*100:null;
+      const capturedCurrent=baselineFresh?Number(currentSnapshotPrices[item.code]):NaN;
+      const change24h=Number.isFinite(previous)&&previous>0&&Number.isFinite(capturedCurrent)&&capturedCurrent>0
+        ?((capturedCurrent-previous)/previous)*100:null;
       return {...item,change24h};
     });
     return send(res,200,{
@@ -75,6 +85,7 @@ export default async function handler(req,res){
       fetchedAt:new Date(now).toISOString(),
       historyReady:Boolean(baselineFresh),
       baselineAt:baselineFresh?new Date(Number(baselineSnapshot.timestamp)).toISOString():null,
+      currentSnapshotAt:baselineFresh?new Date(Number(currentSnapshot.timestamp)).toISOString():null,
       historySamples:snapshots.length
     });
   }catch(error){

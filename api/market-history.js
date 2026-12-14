@@ -23,8 +23,8 @@ async function readHistory(){
 async function currentPrices(){
   const prices=await api.itemTrading.getPrices({});
   return Object.entries(prices??{})
-    .filter(([code,price])=>Object.hasOwn(labels,code)&&Number.isFinite(Number(price))&&Number(price)>0)
-    .map(([code,price])=>({code,name:labels[code],price:Number(price)}))
+    .map(([code,raw])=>({code,name:labels[code],price:Number(typeof raw === "number" ? raw : raw?.price)}))
+    .filter(item=>Object.hasOwn(labels,item.code)&&Number.isFinite(item.price)&&item.price>0)
     .sort((a,b)=>a.name.localeCompare(b.name));
 }
 export default async function handler(req,res){

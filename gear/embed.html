@@ -413,7 +413,8 @@ function loadMarket(){
     var gear={weapon:[],helmet:[],chest:[],pants:[],gloves:[],boots:[]};
     (equipment.items||[]).forEach(function(item){
       if (!Number.isFinite(Number(item.median7d)) || Number(item.median7d)<=0 || !item.stats) return;
-      var stats=item.stats, slot=item.slot, tier=tierMap[item.rarity]||'gray';
+      var weaponTier={knife:'gray',gun:'green',rifle:'blue',sniper:'purple',tank:'yellow',jet:'red'};
+      var stats=item.stats, slot=item.slot, tier=tierMap[item.rarity]||weaponTier[item.code]||'gray';
       if(!gear[slot])return;
       if(slot==='weapon'){
         var attack=Number(stats.attack ?? stats.averageAttack),crit=Number(stats.criticalChance ?? stats.crit ?? stats.criticalChanceAverage);
@@ -428,13 +429,13 @@ function loadMarket(){
     });
     var food={bread:prices.bread,steak:prices.steak,cookedFish:prices.cookedFish};
     var ammo={light:prices.lightAmmo,ammo:prices.ammo,heavy:prices.heavyAmmo};
-    window.GEAR_LIVE_PILL_PRICE = Number(prices.pill);
+    window.GEAR_LIVE_PILL_PRICE = Number(prices.cocain ?? prices.pill);   // the pill's item code in WarEra is "cocain"
     // The damage option is independent from market-price availability.
     // Keep the user's checkbox choice and never disable it because a quote is missing.
     $('pill').disabled = false;
     if(!gear.weapon.length)throw new Error('WarEra did not return official weapon attack and critical stats; the build cannot be calculated without them.');
     if(!Object.values(food).some(function(v){return Number.isFinite(v)&&v>0;}))throw new Error('Live food prices are unavailable; the optimizer cannot calculate a real build cost.');
-    return {source:'live',updatedAt:equipment.updatedAt||general.fetchedAt||null,goldRate:1,goldRateBasis:'WarEra in-game currency (same unit as market prices and bounty)',grain:Number(prices.grain)||null,food:food,ammo:ammo,pill:Number(prices.pill)||null,gear:gear};
+    return {source:'live',updatedAt:equipment.updatedAt||general.fetchedAt||null,goldRate:1,goldRateBasis:'WarEra in-game currency (same unit as market prices and bounty)',grain:Number(prices.grain)||null,food:food,ammo:ammo,pill:Number(prices.cocain ?? prices.pill)||null,gear:gear};
   });
 }
 
@@ -627,7 +628,7 @@ function readSetup(){
   document.querySelectorAll('#gear-list input').forEach(function(i){ if (i.dataset.key !== 'ammo'){ rar[i.dataset.key] = i.checked; if (i.checked) anyRarity = true; } });
   if (!anyRarity){ setErr('build-err','Tick at least one rarity, otherwise there is no gear to build with.'); return null; }
   var use = { weapon:true, helmet:true, chest:true, pants:true, gloves:true, boots:true, ammo: $('use-ammo').checked };
-  var pill = $('pill').checked && Number.isFinite(Number(window.GEAR_LIVE_PILL_PRICE)) && Number(window.GEAR_LIVE_PILL_PRICE) > 0;
+  var pill = $('pill').checked;
   return {
     p: PLAYER.s, rank: (PLAYER.rankBonus || 0) / 100, country: country / 100, bounty: bounty, pill: pill,
     pillMult: pill ? 1 + GAME.pillBonus : 1, hours: pill ? GAME.pillHours : GAME.dayHours,

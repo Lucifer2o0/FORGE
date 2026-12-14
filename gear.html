@@ -479,7 +479,8 @@ function loadMarket(){
     var gear={weapon:[],helmet:[],chest:[],pants:[],gloves:[],boots:[]};
     (equipment.items||[]).forEach(function(item){
       if (!Number.isFinite(Number(item.median7d)) || Number(item.median7d)<=0 || !item.stats) return;
-      var stats=item.stats, slot=item.slot, tier=tierMap[item.rarity]||'gray';
+      var weaponTier={knife:'gray',gun:'green',rifle:'blue',sniper:'purple',tank:'yellow',jet:'red'};
+      var stats=item.stats, slot=item.slot, tier=tierMap[item.rarity]||weaponTier[item.code]||'gray';
       if(!gear[slot])return;
       if(slot==='weapon'){
         var attack=Number(stats.attack),crit=Number(stats.criticalChance ?? stats.crit);
@@ -494,12 +495,12 @@ function loadMarket(){
     });
     var food={bread:prices.bread,steak:prices.steak,cookedFish:prices.cookedFish};
     var ammo={light:prices.lightAmmo,ammo:prices.ammo,heavy:prices.heavyAmmo};
-    window.GEAR_LIVE_PILL_PRICE = Number(prices.pill);
-    $('pill').checked = false;
-    $('pill').disabled = !(Number.isFinite(window.GEAR_LIVE_PILL_PRICE) && window.GEAR_LIVE_PILL_PRICE > 0);
+    window.GEAR_LIVE_PILL_PRICE = Number(prices.cocain ?? prices.pill);   // the pill's item code in WarEra is "cocain"
+    // Taking a pill changes the damage window to its 8h buff; that must not depend on a price quote.
+    $('pill').disabled = false;
     if(!Object.values(gear).some(function(list){return list.length;}))throw new Error('Live equipment prices or official item stats are unavailable; no estimated gear was inserted.');
     if(!Object.values(food).some(function(v){return Number.isFinite(v)&&v>0;}))throw new Error('Live food prices are unavailable; the optimizer cannot calculate a real build cost.');
-    return {source:'live',updatedAt:equipment.updatedAt||general.fetchedAt||null,goldRate:1,goldRateBasis:'WarEra in-game currency (same unit as market prices and bounty)',grain:Number(prices.grain)||null,food:food,ammo:ammo,pill:Number(prices.pill)||null,gear:gear};
+    return {source:'live',updatedAt:equipment.updatedAt||general.fetchedAt||null,goldRate:1,goldRateBasis:'WarEra in-game currency (same unit as market prices and bounty)',grain:Number(prices.grain)||null,food:food,ammo:ammo,pill:Number(prices.cocain ?? prices.pill)||null,gear:gear};
   });
 }
 
@@ -536,7 +537,8 @@ function evalSel(w,h,gl,ch,pa,bo,am,fd,c,full){
   var cEquip = (h ? h.price * wearO : 0) + (gl ? gl.price * wearO : 0) + (ch ? ch.price * wearO : 0) + (pa ? pa.price * wearO : 0) + (bo ? bo.price * wearO : 0);
   var cAmmo = am ? m.ammo[am] * hits : 0;
   var cFood = foodN * m.food[fd];
-  var cPill = c.pill ? m.pill : 0;
+  var pillPriceAvailable = Number.isFinite(Number(m.pill)) && Number(m.pill) > 0;
+  var cPill = c.pill && pillPriceAvailable ? Number(m.pill) : 0;
   var cost = cWeapon + cEquip + cAmmo + cFood + cPill;
 
   if (!full){ R.dmg = dmg; R.cost = cost; R.hits = hits; return R; }
@@ -692,7 +694,7 @@ function readSetup(){
   document.querySelectorAll('#gear-list input').forEach(function(i){ if (i.dataset.key !== 'ammo'){ rar[i.dataset.key] = i.checked; if (i.checked) anyRarity = true; } });
   if (!anyRarity){ setErr('build-err','Tick at least one rarity, otherwise there is no gear to build with.'); return null; }
   var use = { weapon:true, helmet:true, chest:true, pants:true, gloves:true, boots:true, ammo: $('use-ammo').checked };
-  var pill = $('pill').checked && Number.isFinite(Number(window.GEAR_LIVE_PILL_PRICE)) && Number(window.GEAR_LIVE_PILL_PRICE) > 0;
+  var pill = $('pill').checked;
   return {
     p: PLAYER.s, rank: (PLAYER.rankBonus || 0) / 100, country: country / 100, bounty: bounty, pill: pill,
     pillMult: pill ? 1 + GAME.pillBonus : 1, hours: pill ? GAME.pillHours : GAME.dayHours,
@@ -818,7 +820,8 @@ function renderResult(r, c){
   var foodSlot = { label:'Food', icon:'food' }, pillSlot = { label:'Pill', icon:'pill' };
   upfront += Math.ceil(r.foodN) * m.food[r.food];
   row(foodSlot, true, FOOD_NAME[r.food] + ' · +' + Math.round(GAME.food[r.food] * 100) + '% HP', f2(r.foodN) + ' pcs', m.food[r.food], r.cFood, '', null);
-  if (c.pill){ upfront += m.pill; row(pillSlot, true, '+60% DMG for 8h', '1 pill', m.pill, r.cPill, '', null); }
+  if (c.pill && Number.isFinite(Number(m.pill)) && Number(m.pill) > 0){ upfront += Number(m.pill); row(pillSlot, true, '+60% DMG for 8h', '1 pill', Number(m.pill), r.cPill, '', null); }
+  else if (c.pill) row(pillSlot, null, '+60% DMG for 8h', '1 pill', 0, 0, '', null, 'Active; live price unavailable — excluded from cost');
   else row(pillSlot, null, '', '', 0, 0, '', null, 'Not used');
   t.appendChild(tb);
   var tf = h('tfoot'), trf = h('tr'); var td1 = h('td',null,'Total'); td1.colSpan = 4; trf.appendChild(td1);

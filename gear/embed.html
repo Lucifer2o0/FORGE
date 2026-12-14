@@ -189,8 +189,21 @@ tfoot td{font-weight:600;color:var(--accent-light);background:var(--bg)}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 
-html,body{background:transparent!important;min-height:0!important}.wrap{max-width:none!important;padding-left:0!important;padding-right:0!important}
-</style></head><body><svg aria-hidden="true" style="position:absolute;width:0;height:0" xmlns="http://www.w3.org/2000/svg"><defs><symbol id="i-weapon" viewBox="0 0 24 24"><path d="M14 4l6 6M3 21l7-7m-3-3 6-6 7 7-6 6z"/></symbol><symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11z"/></symbol><symbol id="i-armor" viewBox="0 0 24 24"><path d="M6 4h12l4 5-10 12L2 9z"/><path d="M2 9h20"/></symbol><symbol id="i-damage" viewBox="0 0 24 24"><path d="M12 2l2 6 6-2-3.5 5.2L22 14l-6.3 1 .3 6.4-4-4.6-4 4.6.3-6.4L2 14l5.5-2.8L4 6l6 2z"/></symbol><symbol id="i-loot" viewBox="0 0 24 24"><path d="M6 4h12l4 5-10 12L2 9z"/><path d="M2 9h20M9 4l-2 5 5 12 5-12-2-5"/></symbol></defs></svg><div id="gear-embed"><section class="wrap" id="gate" aria-labelledby="gate-h">
+html,body{background:transparent!important;min-height:0!important;height:auto!important;overflow:hidden!important}body{margin:0!important;padding:0!important}.wrap{max-width:none!important;padding-left:0!important;padding-right:0!important}
+</style></head><body><svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+  <symbol id="i-weapon" viewBox="0 0 24 24"><path d="M12 2l3 9-3 4-3-4z"/><path d="M7.5 15h9"/><path d="M12 15v6"/></symbol>
+  <symbol id="i-ammo" viewBox="0 0 24 24"><path d="M8 21V10c0-2.5 1.8-5 4-7 2.2 2 4 4.5 4 7v11z"/><path d="M8 16h8"/></symbol>
+  <symbol id="i-helmet" viewBox="0 0 24 24"><path d="M4 15a8 8 0 0 1 16 0v2H4z"/><path d="M4 17v2.5h16V17M12 7v4"/></symbol>
+  <symbol id="i-chest" viewBox="0 0 24 24"><path d="M8 3L4 6l2 4v11h12V10l2-4-4-3c0 2-1.8 3-4 3S8 5 8 3z"/></symbol>
+  <symbol id="i-pants" viewBox="0 0 24 24"><path d="M7 3h10l1 18h-5l-1-9-1 9H6z"/></symbol>
+  <symbol id="i-gloves" viewBox="0 0 24 24"><path d="M7 21V10a2 2 0 0 1 4 0V4a2 2 0 0 1 4 0v6l3-1a2 2 0 0 1 2 3l-2 9z"/></symbol>
+  <symbol id="i-boots" viewBox="0 0 24 24"><path d="M6 3h7v8l6 3v5H4V6z"/><path d="M4 16h15"/></symbol>
+  <symbol id="i-food" viewBox="0 0 24 24"><path d="M4 11a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v2a3 3 0 0 1-3 3v3H7v-3a3 3 0 0 1-3-3z"/></symbol>
+  <symbol id="i-pill" viewBox="0 0 24 24"><g transform="rotate(-40 12 12)"><rect x="3" y="8" width="18" height="8" rx="4"/><path d="M12 8v8"/></g></symbol>
+   <symbol id="i-gem" viewBox="0 0 24 24"><path d="M6 4h12l4 5-10 12L2 9z"/><path d="M2 9h20"/></symbol>
+  <symbol id="i-damage" viewBox="0 0 24 24"><path d="M12 2l2 6 6-2-3.5 5.2L22 14l-6.3 1 .3 6.4-4-4.6-4 4.6.3-6.4L2 14l5.5-2.8L4 6l6 2z"/></symbol>
+  <symbol id="i-loot" viewBox="0 0 24 24"><path d="M6 4h12l4 5-10 12L2 9z"/><path d="M2 9h20M9 4l-2 5 5 12 5-12-2-5"/></symbol>
+</defs></svg><div id="gear-embed"><section class="wrap" id="gate" aria-labelledby="gate-h">
     <div class="gate-card">
       <div class="txt">
         <span class="eyebrow">Step 1</span>
@@ -578,7 +591,6 @@ function showPlayer(p){
 function openPlayer(name){
   var btn = $('gate-btn'); setErr('gate-err',''); btn.disabled = true; btn.textContent = 'Loading…';
   loadPlayer(name).then(function(p){
-    try { localStorage.setItem('sheikhdom.player', name); } catch(e){}
     showPlayer(p, false);
   }).catch(function(e){ setErr('gate-err', (e && e.message) || 'Could not load this player.'); })
     .then(function(){ btn.disabled = false; btn.textContent = 'Load player ↗'; });
@@ -762,7 +774,8 @@ $('setup').addEventListener('submit', function(e){
 
 var q = new URLSearchParams(location.search);
 if (q.get('player')){ $('username').value = q.get('player'); openPlayer(q.get('player')); }
-else { try { var last = localStorage.getItem('sheikhdom.player'); if (last) $('username').value = last; } catch(e){} }
+else { $('username').value = ''; }
   document.addEventListener('click',function(event){var link=event.target.closest('a[href]');if(!link)return;var target=new URL(link.href,location.href);if(target.origin===location.origin && !target.pathname.startsWith('/api/')){event.preventDefault();parent.postMessage({type:'sheikhdom-gear-navigate',path:target.pathname+target.search+target.hash},location.origin);}});
-  try { new ResizeObserver(function(){ parent.postMessage({type:'sheikhdom-gear-height',height:document.documentElement.scrollHeight}, location.origin); }).observe(document.documentElement); } catch(e) {}
+  function reportGearHeight(){ var nodes=Array.from(document.body.children); var bottom=0; nodes.forEach(function(node){if(node.hidden)return;var rect=node.getBoundingClientRect();bottom=Math.max(bottom,rect.bottom+window.scrollY);});var height=Math.max(260,Math.ceil(bottom+4));parent.postMessage({type:'sheikhdom-gear-height',height:height},location.origin); }
+  try { var ro=new ResizeObserver(reportGearHeight);ro.observe(document.body);Array.from(document.body.children).forEach(function(node){ro.observe(node);});window.addEventListener('load',reportGearHeight);window.addEventListener('resize',reportGearHeight);setTimeout(reportGearHeight,50);setTimeout(reportGearHeight,300); } catch(e) { setTimeout(reportGearHeight,100); }
 })();</script></body></html>

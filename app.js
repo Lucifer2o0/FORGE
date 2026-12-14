@@ -92,6 +92,10 @@ async function loadHomeDashboard(){
 let warRefreshTimer=null;
 function selectTab(key,navigate=true){
 if(key==='analyzer')key='war';
+if(key==='combat'){
+  if(window.location.pathname!=='/combat/index.html') window.location.assign('/combat/index.html');
+  return;
+}
 if(warRefreshTimer){clearInterval(warRefreshTimer);warRefreshTimer=null;}
 const m=modules[key];if(!m)return;
 const targetPath=key==='home'?'/':'/'+key;
@@ -121,7 +125,7 @@ if(key==='military-units')renderMilitaryUnitsPage(new URLSearchParams(window.loc
 if(key==='alliances')renderAlliancesPage(new URLSearchParams(window.location.search).get('id'));
 if(key==='country')renderCountryPage(new URLSearchParams(window.location.search).get('id'));
 }
-navItems.forEach(link=>link.addEventListener('click',event=>{if(!link.dataset.tab)return;event.preventDefault();selectTab(link.dataset.tab);}));
+navItems.forEach(link=>link.addEventListener('click',event=>{if(!link.dataset.tab||link.dataset.tab==='combat')return;event.preventDefault();selectTab(link.dataset.tab);}));
 const communityToggle=document.querySelector('.community-toggle');
 if(communityToggle)communityToggle.addEventListener('click',()=>{const menu=document.querySelector('#community-menu');const open=menu.classList.toggle('is-open');communityToggle.setAttribute('aria-expanded',String(open));});
 document.addEventListener('click',event=>{const menu=document.querySelector('#community-menu');if(menu&&!menu.contains(event.target)){menu.classList.remove('is-open');communityToggle?.setAttribute('aria-expanded','false');}});

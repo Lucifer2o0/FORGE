@@ -714,7 +714,7 @@ function renderResult(r, c){
 
   var head = h('div','res-head');
   head.appendChild(h('h2',null, loot ? 'Max loot build' : 'Max damage build'));
-  var tag = h('span','tag' + (m.source === 'live' ? ' live' : ''), m.source === 'live' ? 'Live prices' + (m.updatedAt ? ' · ' + new Date(m.updatedAt).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}) : '') : 'Sample prices');
+  var tag = h('span','tag' + (m.source === 'live' ? ' live' : ''), m.source === 'live' ? 'Live prices' + (m.updatedAt ? ' · ' + new Date(m.updatedAt).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}) : '') : 'Prices unavailable');
   head.appendChild(tag); box.appendChild(head);
 
   if (r.overLimit) box.appendChild(h('p','note','Nothing fits inside your money limit, so this is the cheapest build available. Raise the limit or untick fewer slots to see stronger options.'));

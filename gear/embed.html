@@ -276,15 +276,15 @@ html,body{background:transparent!important;min-height:0!important;height:auto!im
           <div class="field">
             <span class="lbl" id="obj-l">Build objective</span>
             <div class="seg" role="radiogroup" aria-labelledby="obj-l">
-              <label><input type="radio" name="obj" value="damage" checked><span><i class="ico"><svg class="ic" aria-hidden="true"><use href="#i-damage"/></svg></i><i style="font-style:normal"><b>MAX DAMAGE</b><small>Best damage for the money, or the most your limit allows</small></i></span></label>
-              <label><input type="radio" name="obj" value="loot"><span><i class="ico"><svg class="ic" aria-hidden="true"><use href="#i-loot"/></svg></i><i style="font-style:normal"><b>MAX LOOT</b><small>Most hits for the money, so most cases</small></i></span></label>
+              <label><input type="radio" name="obj" value="damage" checked><span><i class="ico"><svg class="ic" aria-hidden="true"><use href="#i-damage"/></svg></i><i style="font-style:normal"><b>MAX DAMAGE</b><small>Most damage your money limit allows (no limit = strongest build)</small></i></span></label>
+              <label><input type="radio" name="obj" value="loot"><span><i class="ico"><svg class="ic" aria-hidden="true"><use href="#i-loot"/></svg></i><i style="font-style:normal"><b>MAX LOOT</b><small>Most hits, so most cases</small></i></span></label>
             </div>
           </div>
 
           <div class="field">
             <label class="lbl" for="limit">Money limit (€) · optional</label>
             <input id="limit" type="number" inputmode="decimal" min="0" step="0.01" placeholder="No limit">
-            <span class="hint">The build never costs more than this. Leave it blank for no limit at all: you get the best damage for the money from the rarities you ticked.</span>
+            <span class="hint">The build never costs more than this. Leave it blank for no limit: you get the strongest build from the rarities you ticked, whatever it costs.</span>
           </div>
         </section>
 
@@ -324,7 +324,6 @@ var GAME = {
   dayHours: 24,
   regenPerHour: 0.10,   // health and hunger regenerate 10% of max per hour
   maxOptionsPerSlot: 8, // listings kept per slot after removing the ones that are worse and more expensive
-  valueTie: 0.02       // with no money limit: builds within 2% of the best cost per 1K damage count as equal value; the stronger wins
 };
 var SLOTS = [
   { id:'weapon', label:'Weapon', desc:'Attack and crit chance', icon:'weapon' },
@@ -533,24 +532,14 @@ function optimize(c){
   var cheapest = null, cheapestCost = Infinity;
   scan(function(score, cost, sel){ if (cost < cheapestCost){ cheapestCost = cost; cheapest = sel.slice(); } });
 
+  /* the strongest build (most damage, or most hits for loot) whose cost fits the limit.
+     An empty money limit means unlimited: no cost cap at all. Equal strength → the cheaper build wins. */
   var best = null, bestScore = -1, bestCost = Infinity;
-  if (limit < Infinity){
-    /* with a money limit: the strongest build that fits inside it */
-    scan(function(score, cost, sel){
-      if (cost > limit) return;
-      var eps = 1e-9 * Math.max(1, score);
-      if (score > bestScore + eps || (Math.abs(score - bestScore) <= eps && cost < bestCost)){ bestScore = score; bestCost = cost; best = sel.slice(); }
-    });
-  } else {
-    /* no money limit: no cap at all. Pick the best value: lowest cost per 1K damage (per hit for loot).
-       Builds within GAME.valueTie of the best value count as equal, and the stronger one wins. */
-    var bestRatio = Infinity;
-    scan(function(score, cost){ if (score > 0 && cost / score < bestRatio) bestRatio = cost / score; });
-    scan(function(score, cost, sel){
-      if (!(score > 0) || cost / score > bestRatio * (1 + GAME.valueTie)) return;
-      if (score > bestScore || (score === bestScore && cost < bestCost)){ bestScore = score; bestCost = cost; best = sel.slice(); }
-    });
-  }
+  scan(function(score, cost, sel){
+    if (cost > limit) return;
+    var eps = 1e-9 * Math.max(1, score);
+    if (score > bestScore + eps || (Math.abs(score - bestScore) <= eps && cost < bestCost)){ bestScore = score; bestCost = cost; best = sel.slice(); }
+  });
   var overLimit = !best;
   var pick = best || cheapest;
   var res = evalSel(pick[0],pick[1],pick[2],pick[3],pick[4],pick[5],pick[6],pick[7],c,true);

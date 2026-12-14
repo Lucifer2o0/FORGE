@@ -61,31 +61,65 @@ export default async function handler(req, res) {
     if (!response.ok) throw new Error("Equipment market source returned " + response.status);
     const html = await response.text();
     const catalog = parseEquipment(html);
+    async function averageTradedStats(item) {
+      const response = await api.transaction.getPaginatedTransactions({
+        transactionType: "itemMarket", itemCode: item.code, limit: 100
+      });
+      const rows = Array.isArray(response) ? response[0]
+        : Array.isArray(response?.items) ? response.items
+        : Array.isArray(response?.transactions) ? response.transactions
+        : Array.isArray(response?.results) ? response.results : [];
+      const totals = {}, counts = {};
+      const cutoff = Date.now() - 30 * 24 * 60 * 60 * 1000;
+      for (const transaction of rows) {
+        const created = Date.parse(transaction?.createdAt ?? transaction?.updatedAt ?? "");
+        if (Number.isFinite(created) && created < cutoff) continue;
+        const skills = transaction?.item?.skills ?? transaction?.skills ?? transaction?.item?.stats ?? {};
+        for (const key of ["attack", "criticalChance", "criticalDamages", "armor", "precision", "dodge"]) {
+          const value = Number(skills?.[key]);
+          if (Number.isFinite(value)) {
+            totals[key] = (totals[key] ?? 0) + value;
+            counts[key] = (counts[key] ?? 0) + 1;
+          }
+        }
+      }
+      return Object.fromEntries(Object.keys(totals).map(key => [key, totals[key] / counts[key]]));
+    }
     const items = await Promise.all(catalog.map(async item => {
       let stats = {};
       try {
-        const average = await api.gameStat.getEquipmentAvgByCode({ itemCode: item.code });
-        const payload = average?.averageStats ?? average?.stats ?? average?.skills ?? average?.data ?? average;
-        const base = item.code.replace(/[1-6]$/, "");
-        const primaryKey = ({ boots: "dodge", gloves: "precision", helmet: "criticalDamages", chest: "armor", pants: "armor" })[base];
-        if (payload && typeof payload === "object" && !Array.isArray(payload)) {
-          const source = payload.skills ?? payload.stats ?? payload.averages ?? payload;
-          for (const [key, value] of Object.entries(source)) {
-            const amount = typeof value === "number" ? value : Number(value?.average ?? value?.avg ?? value?.total ?? value?.value);
-            if (Number.isFinite(amount)) stats[key] = amount;
-          }
-          if (primaryKey && !Number.isFinite(stats[primaryKey])) {
-            const scalar = Number(payload.average ?? payload.avg ?? payload.value);
-            if (Number.isFinite(scalar)) stats[primaryKey] = scalar;
-          }
-        } else if (typeof payload === "number" && Number.isFinite(payload) && primaryKey) {
-          stats[primaryKey] = payload;
-        }
+        stats = await averageTradedStats(item);
       } catch (error) {
-        console.warn("Equipment average stats unavailable for " + item.code + ":", error?.message ?? error);
+        console.warn("Recent equipment transaction stats unavailable for " + item.code + ":", error?.message ?? error);
       }
-      // Keep only official averages returned by WarEra; never synthesize missing bonuses.
-      return { ...item, stats: Object.keys(stats).length ? stats : null, url: "https://warera.realmarijn.nl/market/" + item.code };
+      if (!Object.keys(stats).length) {
+        try {
+          const average = await api.gameStat.getEquipmentAvgByCode({ itemCode: item.code });
+          const payload = average?.averageStats ?? average?.stats ?? average?.skills ?? average?.data ?? average;
+          const base = item.code.replace(/[1-6]$/, "");
+          const primaryKey = ({ boots: "dodge", gloves: "precision", helmet: "criticalDamages", chest: "armor", pants: "armor" })[base];
+          if (payload && typeof payload === "object" && !Array.isArray(payload)) {
+            const source = payload.skills ?? payload.stats ?? payload.averages ?? payload;
+            for (const [key, value] of Object.entries(source)) {
+              const amount = typeof value === "number" ? value : Number(value?.average ?? value?.avg ?? value?.total ?? value?.value);
+              if (Number.isFinite(amount)) stats[key] = amount;
+            }
+            if (primaryKey && !Number.isFinite(stats[primaryKey])) {
+              const scalar = Number(payload.average ?? payload.avg ?? payload.value);
+              if (Number.isFinite(scalar)) stats[primaryKey] = scalar;
+            }
+          } else if (typeof payload === "number" && Number.isFinite(payload) && primaryKey) {
+            stats[primaryKey] = payload;
+          }
+        } catch (error) {
+          console.warn("Official equipment average unavailable for " + item.code + ":", error?.message ?? error);
+        }
+      }
+      return {
+        ...item, stats: Object.keys(stats).length ? stats : null,
+        statsBasis: "average of up to 100 recent completed item-market transactions (30-day window)",
+        url: "https://warera.realmarijn.nl/market/" + item.code
+      };
     }));
     if (!items.length) throw new Error("Could not parse live equipment trades from the source.");
     res.setHeader("Cache-Control", "public, s-maxage=300, stale-while-revalidate=600");

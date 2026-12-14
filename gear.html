@@ -682,8 +682,11 @@ function build(c){
   var btn = $('build'); btn.disabled = true; btn.textContent = 'Loading market prices…';
   loadMarket().then(function(m){
     c.market = m;
+    c.pill = Boolean(c.pill && Number.isFinite(Number(m.pill)) && Number(m.pill) > 0);
+    c.pillMult = c.pill ? 1 + GAME.pillBonus : 1;
+    c.hours = c.pill ? GAME.pillHours : GAME.dayHours;
     btn.textContent = 'Calculating…';
-    return new Promise(function(done){ setTimeout(function(){ done(optimize(c)); }, 30); });
+    return new Promise(function(done, reject){ setTimeout(function(){ try { done(optimize(c)); } catch(error) { reject(error); } }, 30); });
   }).then(function(res){
     renderResult(res, c);
     $('result').scrollIntoView({ behavior:'smooth', block:'start' });

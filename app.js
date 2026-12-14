@@ -1046,7 +1046,9 @@ function buildModeNote(mode){return mode==='war'?'WAR: points go where they add 
 const buildFallbackValues={attack:[100,25],precision:[50,5],criticalChance:[10,5],criticalDamages:[100,20],armor:[0,6],dodge:[0,4],health:[100,10],hunger:[4,1],lootChance:[5,2],energy:[30,10],production:[10,3],companies:[2,1],management:[4,2]};
 function buildSkillValue(key,level){const v=buildSkillConfig(key)?.value?.[level];if(Number.isFinite(v))return v;const f=buildFallbackValues[key];return f?f[0]+f[1]*level:level;}
 // Bonus from equipment and other sources on top of the skill level, kept fixed while planning.
-function buildSkillExtra(key){const s=buildProfile?.skills?.[key];if(!s||!Number.isFinite(s.total)||!Number.isFinite(s.level))return 0;return Math.max(0,s.total-buildSkillValue(key,s.level));}
+// Only additive parts are used (gear, strategic, prestige). WarEra's attack total also
+// carries ammo, pill and rank multipliers, which scale every build equally.
+function buildSkillExtra(key){const s=buildProfile?.skills?.[key];if(!s)return 0;const parts=['weapon','equipment','strategic','prestige'].map(f=>s[f]).filter(Number.isFinite);if(parts.length)return parts.reduce((a,b)=>a+b,0);if(key==='attack'||key==='precision'||!Number.isFinite(s.total)||!Number.isFinite(s.level))return 0;return Math.max(0,s.total-buildSkillValue(key,s.level));}
 function buildStat(key,level){return buildSkillValue(key,level)+buildSkillExtra(key);}
 function buildDamagePerHit(l){
   const precision=buildStat('precision',l.precision??0),attack=buildStat('attack',l.attack??0)+4*Math.max(0,precision-100);

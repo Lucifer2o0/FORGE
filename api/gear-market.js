@@ -61,22 +61,69 @@ export default async function handler(req, res) {
     if (!response.ok) throw new Error("Equipment market source returned " + response.status);
     const html = await response.text();
     const catalog = parseEquipment(html);
+    // Official game configuration contains the stat ranges for every equipment code.
+    // Transaction item.skills, when present, is preferred because it represents a real traded item.
+    const gameConfig = await api.gameConfig.getGameConfig();
+    function valuesFrom(value) {
+      if (Array.isArray(value)) return value.map(Number).filter(Number.isFinite);
+      if (value && typeof value === "object") {
+        for (const key of ["average", "avg", "value", "total"]) {
+          if (value[key] != null && Number.isFinite(Number(value[key]))) return [Number(value[key])];
+        }
+      }
+      return value != null && Number.isFinite(Number(value)) ? [Number(value)] : [];
+    }
+    function average(values) {
+      const nums = valuesFrom(values);
+      return nums.length ? nums.reduce((sum, n) => sum + n, 0) / nums.length : null;
+    }
+    function findConfigItem(items, code) {
+      if (!items || typeof items !== "object") return null;
+      if (!Array.isArray(items) && items[code]) return items[code];
+      const values = Array.isArray(items) ? items : Object.values(items);
+      return values.find(entry => entry && (entry.code === code || entry.itemCode === code)) || null;
+    }
+    function officialConfigStats(item) {
+      const configItem = findConfigItem(gameConfig?.items ?? gameConfig?.data?.items, item.code);
+      const dynamic = configItem?.dynamicStats ?? configItem?.stats ?? {};
+      const stats = {};
+      for (const key of ["attack", "criticalChance", "criticalDamages", "armor", "precision", "dodge"]) {
+        const value = average(dynamic[key]);
+        if (value != null) stats[key] = value;
+      }
+      return stats;
+    }
     async function averageTradedStats(item) {
       const response = await api.transaction.getPaginatedTransactions({
         transactionType: "itemMarket", itemCode: item.code, limit: 100
       });
-      const rows = Array.isArray(response) ? response[0]
-        : Array.isArray(response?.items) ? response.items
-        : Array.isArray(response?.transactions) ? response.transactions
-        : Array.isArray(response?.results) ? response.results : [];
+      function transactionRows(payload, depth = 0) {
+        if (depth > 4 || payload == null) return [];
+        if (Array.isArray(payload)) {
+          if (payload.length === 2 && Array.isArray(payload[0])) return payload[0];
+          return payload;
+        }
+        if (typeof payload !== "object") return [];
+        for (const key of ["items", "transactions", "results", "data"]) {
+          if (payload[key] != null) {
+            const found = transactionRows(payload[key], depth + 1);
+            if (found.length) return found;
+          }
+        }
+        return [];
+      }
+      const rows = transactionRows(response);
       const totals = {}, counts = {};
       const cutoff = Date.now() - 30 * 24 * 60 * 60 * 1000;
       for (const transaction of rows) {
-        const created = Date.parse(transaction?.createdAt ?? transaction?.updatedAt ?? "");
+        const created = Date.parse(transaction?.createdAt ?? transaction?.updatedAt ?? transaction?.offerCreatedAt ?? "");
         if (Number.isFinite(created) && created < cutoff) continue;
-        const skills = transaction?.item?.skills ?? transaction?.skills ?? transaction?.item?.stats ?? {};
+        const equipment = transaction?.item ?? transaction?.equipment ?? {};
+        const skills = equipment?.skills ?? equipment?.stats ?? transaction?.skills ?? transaction?.stats ?? {};
         for (const key of ["attack", "criticalChance", "criticalDamages", "armor", "precision", "dodge"]) {
-          const value = Number(skills?.[key]);
+          const raw = skills?.[key];
+          if (raw == null || raw === "") continue;
+          const value = Number(raw);
           if (Number.isFinite(value)) {
             totals[key] = (totals[key] ?? 0) + value;
             counts[key] = (counts[key] ?? 0) + 1;
@@ -92,32 +139,15 @@ export default async function handler(req, res) {
       } catch (error) {
         console.warn("Recent equipment transaction stats unavailable for " + item.code + ":", error?.message ?? error);
       }
-      if (!Object.keys(stats).length) {
-        try {
-          const average = await api.gameStat.getEquipmentAvgByCode({ itemCode: item.code });
-          const payload = average?.averageStats ?? average?.stats ?? average?.skills ?? average?.data ?? average;
-          const base = item.code.replace(/[1-6]$/, "");
-          const primaryKey = ({ boots: "dodge", gloves: "precision", helmet: "criticalDamages", chest: "armor", pants: "armor" })[base];
-          if (payload && typeof payload === "object" && !Array.isArray(payload)) {
-            const source = payload.skills ?? payload.stats ?? payload.averages ?? payload;
-            for (const [key, value] of Object.entries(source)) {
-              const amount = typeof value === "number" ? value : Number(value?.average ?? value?.avg ?? value?.total ?? value?.value);
-              if (Number.isFinite(amount)) stats[key] = amount;
-            }
-            if (primaryKey && !Number.isFinite(stats[primaryKey])) {
-              const scalar = Number(payload.average ?? payload.avg ?? payload.value);
-              if (Number.isFinite(scalar)) stats[primaryKey] = scalar;
-            }
-          } else if (typeof payload === "number" && Number.isFinite(payload) && primaryKey) {
-            stats[primaryKey] = payload;
-          }
-        } catch (error) {
-          console.warn("Official equipment average unavailable for " + item.code + ":", error?.message ?? error);
-        }
+      const configuredStats = officialConfigStats(item);
+      for (const [key, value] of Object.entries(configuredStats)) {
+        if (!Number.isFinite(stats[key])) stats[key] = value;
       }
       return {
         ...item, stats: Object.keys(stats).length ? stats : null,
-        statsBasis: "average of up to 100 recent completed item-market transactions (30-day window)",
+        statsBasis: Object.keys(stats).length
+          ? "WarEra item-market transaction stats, supplemented by official gameConfig dynamic-stat averages"
+          : "official WarEra gameConfig dynamic-stat averages",
         url: "https://warera.realmarijn.nl/market/" + item.code
       };
     }));

@@ -139,15 +139,19 @@ export default async function handler(req, res) {
       } catch (error) {
         console.warn("Recent equipment transaction stats unavailable for " + item.code + ":", error?.message ?? error);
       }
+      const transactionStatKeys = Object.keys(stats);
       const configuredStats = officialConfigStats(item);
+      let configuredStatCount = 0;
       for (const [key, value] of Object.entries(configuredStats)) {
-        if (!Number.isFinite(stats[key])) stats[key] = value;
+        if (!Number.isFinite(stats[key])) { stats[key] = value; configuredStatCount += 1; }
       }
       return {
         ...item, stats: Object.keys(stats).length ? stats : null,
-        statsBasis: Object.keys(stats).length
+        statsBasis: transactionStatKeys.length && configuredStatCount
           ? "WarEra item-market transaction stats, supplemented by official gameConfig dynamic-stat averages"
-          : "official WarEra gameConfig dynamic-stat averages",
+          : transactionStatKeys.length
+            ? "average of real WarEra item-market transaction equipment stats (30-day window)"
+            : "average of official WarEra gameConfig dynamic-stat values",
         url: "https://warera.realmarijn.nl/market/" + item.code
       };
     }));

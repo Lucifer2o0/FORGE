@@ -403,7 +403,7 @@ function loadMarket(){
       var stats=item.stats, slot=item.slot, tier=tierMap[item.rarity]||'gray';
       if(!gear[slot])return;
       if(slot==='weapon'){
-        var attack=Number(stats.attack),crit=Number(stats.criticalChance ?? stats.crit);
+        var attack=Number(stats.attack ?? stats.averageAttack),crit=Number(stats.criticalChance ?? stats.crit ?? stats.criticalChanceAverage);
         if(!Number.isFinite(attack)||!Number.isFinite(crit))return;
         gear.weapon.push({id:item.code,name:item.name,tier:tier,attack:attack,crit:crit,price:Number(item.median7d),url:item.url||null});
       }else{
@@ -418,7 +418,7 @@ function loadMarket(){
     window.GEAR_LIVE_PILL_PRICE = Number(prices.pill);
     $('pill').checked = false;
     $('pill').disabled = !(Number.isFinite(window.GEAR_LIVE_PILL_PRICE) && window.GEAR_LIVE_PILL_PRICE > 0);
-    if(!Object.values(gear).some(function(list){return list.length;}))throw new Error('Live equipment prices or official item stats are unavailable; no estimated gear was inserted.');
+    if(!gear.weapon.length)throw new Error('WarEra did not return official weapon attack and critical stats; the build cannot be calculated without them.');
     if(!Object.values(food).some(function(v){return Number.isFinite(v)&&v>0;}))throw new Error('Live food prices are unavailable; the optimizer cannot calculate a real build cost.');
     return {source:'live',updatedAt:equipment.updatedAt||general.fetchedAt||null,goldRate:1,goldRateBasis:'WarEra in-game currency (same unit as market prices and bounty)',grain:Number(prices.grain)||null,food:food,ammo:ammo,pill:Number(prices.pill)||null,gear:gear};
   });

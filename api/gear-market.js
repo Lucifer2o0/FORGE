@@ -59,28 +59,32 @@ export default async function handler(req, res) {
       signal: AbortSignal.timeout(12000)
     });
     if (!response.ok) throw new Error("Equipment market source returned " + response.status);
-    const [html, config] = await Promise.all([response.text(), api.gameConfig.getGameConfig()]);
+    const html = await response.text();
     const catalog = parseEquipment(html);
     const items = await Promise.all(catalog.map(async item => {
       let stats = {};
       try {
         const average = await api.gameStat.getEquipmentAvgByCode({ itemCode: item.code });
-        const payload = average?.stats ?? average?.averageStats ?? average?.data ?? average;
+        const payload = average?.averageStats ?? average?.stats ?? average?.skills ?? average?.data ?? average;
+        const base = item.code.replace(/[1-6]$/, "");
+        const primaryKey = ({ boots: "dodge", gloves: "precision", helmet: "criticalDamages", chest: "armor", pants: "armor" })[base];
         if (payload && typeof payload === "object" && !Array.isArray(payload)) {
-          for (const [key, value] of Object.entries(payload)) {
-            const amount = typeof value === "number" ? value : Number(value?.average ?? value?.total ?? value?.value);
+          const source = payload.skills ?? payload.stats ?? payload.averages ?? payload;
+          for (const [key, value] of Object.entries(source)) {
+            const amount = typeof value === "number" ? value : Number(value?.average ?? value?.avg ?? value?.total ?? value?.value);
             if (Number.isFinite(amount)) stats[key] = amount;
           }
-        } else if (typeof payload === "number" && Number.isFinite(payload)) {
-          const base = item.code.replace(/[1-6]$/, "");
-          const key = ({ boots: "dodge", gloves: "precision", helmet: "criticalDamages", chest: "armor", pants: "armor" })[base];
-          if (key) stats[key] = payload;
-          else stats.attack = payload;
+          if (primaryKey && !Number.isFinite(stats[primaryKey])) {
+            const scalar = Number(payload.average ?? payload.avg ?? payload.value);
+            if (Number.isFinite(scalar)) stats[primaryKey] = scalar;
+          }
+        } else if (typeof payload === "number" && Number.isFinite(payload) && primaryKey) {
+          stats[primaryKey] = payload;
         }
       } catch (error) {
         console.warn("Equipment average stats unavailable for " + item.code + ":", error?.message ?? error);
       }
-      // The official gameStat endpoint supplies rolled-stat averages; no guessed stats are added.
+      // Keep only official averages returned by WarEra; never synthesize missing bonuses.
       return { ...item, stats: Object.keys(stats).length ? stats : null, url: "https://warera.realmarijn.nl/market/" + item.code };
     }));
     if (!items.length) throw new Error("Could not parse live equipment trades from the source.");

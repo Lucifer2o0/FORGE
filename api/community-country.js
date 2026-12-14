@@ -1,4 +1,5 @@
 import { createAPIClient } from "@wareraprojects/api";
+import { getAllCountries } from "./_shared.js";
 
 const api = createAPIClient({ apiKey: process.env.WARERA_API_KEY, timeoutMs: 20000 });
 const finite = value => value!==null && value!==undefined && value!=="" && Number.isFinite(Number(value)) ? Number(value) : null;
@@ -11,7 +12,7 @@ export default async function handler(req,res){
   try{
     const [country,allCountries]=await Promise.all([
       api.country.getCountryById({countryId}),
-      api.country.getAllCountries().catch(()=>[])
+      getAllCountries(api).catch(()=>[])
     ]);
     if(!country)return send(res,404,{error:"Country not found."});
     const rankings=country.rankings??{},weekly=finite(rankings.weeklyCountryDamages?.value);

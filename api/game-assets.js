@@ -1,4 +1,5 @@
 import { createAPIClient } from "@wareraprojects/api";
+import { getGameConfig } from "./_shared.js";
 
 const api = createAPIClient({
   apiKey: process.env.WARERA_API_KEY,
@@ -36,7 +37,7 @@ export default async function handler(req, res) {
   }
 
   try {
-    const config = await api.gameConfig.getGameConfig();
+    const config = await getGameConfig(api);
     const items = config?.items && typeof config.items === "object" ? config.items : {};
     const candidates = new Map();
 

@@ -1,4 +1,5 @@
 import { createAPIClient } from "@wareraprojects/api";
+import { getAllCountries } from "./_shared.js";
 
 const api = createAPIClient({ apiKey: process.env.WARERA_API_KEY, timeoutMs: 20000 });
 async function fetchAllianceBonuses(allianceId){
@@ -38,7 +39,7 @@ export default async function handler(req,res){
     if(!/^[a-f0-9]{24}$/i.test(allianceId))return send(res,400,{error:"Invalid alliance ID."});
     const [alliance,countries,bonusResult]=await Promise.all([
       api.alliance.getById({allianceId}),
-      api.country.getAllCountries().catch(()=>[]),
+      getAllCountries(api).catch(()=>[]),
       fetchAllianceBonuses(allianceId).catch(()=>null)
     ]);
     if(!alliance)return send(res,404,{error:"Alliance not found."});

@@ -1,19 +1,16 @@
 import { createAPIClient } from "@wareraprojects/api";
+import { cached, getAllCountries, getGameConfig, mapLimit, MINUTE } from "./_shared.js";
 
 const api = createAPIClient({ apiKey: process.env.WARERA_API_KEY, timeoutMs: 20000 });
+// Short-lived so health/hunger bars stay current; it lets the unit owner and
+// the same member reuse one lookup instead of two.
+const getUser = userId => cached("user:"+userId, MINUTE, () => api.user.getUserById({ userId }));
 const send = (res,status,body) => {
   res.setHeader("Cache-Control",status===200?"public, s-maxage=120, stale-while-revalidate=300":"no-store");
   return res.status(status).json(body);
 };
 const finite = value => value!==null && value!==undefined && value!=="" && Number.isFinite(Number(value)) ? Number(value) : null;
 const list = value => Array.isArray(value) ? value : Array.isArray(value?.items) ? value.items : [];
-async function mapLimit(items,limit,fn){
-  const out=new Array(items.length);let next=0;
-  await Promise.all(Array.from({length:Math.min(limit,items.length)},async()=>{
-    while(true){const index=next++;if(index>=items.length)return;try{out[index]=await fn(items[index],index);}catch{out[index]=null;}}
-  }));
-  return out;
-}
 function buildType(skills={}){
   const level=key=>finite(skills?.[key]?.level)??0;
   const war=level("attack")+level("precision")+level("criticalChance")+level("criticalDamages")+level("armor")+level("dodge");
@@ -51,13 +48,13 @@ export default async function handler(req,res){
     const [unit,memberRows,countries,config]=await Promise.all([
       api.mu.getById({muId}),
       api.muMember.getByMu({muId}).catch(()=>[]),
-      api.country.getAllCountries().catch(()=>[]),
-      api.gameConfig.getGameConfig().catch(()=>({}))
+      getAllCountries(api).catch(()=>[]),
+      getGameConfig(api).catch(()=>({}))
     ]);
     if(!unit)return send(res,404,{error:"Military unit not found."});
     const rawOwnerId=unit.ownerId??unit.user??null;
     const ownerId=typeof rawOwnerId==="string"?rawOwnerId:rawOwnerId?._id??null;
-    const owner=ownerId?await api.user.getUserById({userId:ownerId}).catch(()=>null):null;
+    const owner=ownerId?await getUser(ownerId).catch(()=>null):null;
     const countryList=Array.isArray(countries)?countries:Object.values(countries??{});
     const countryId=unit.countryId??(typeof unit.country==="string"?unit.country:unit.country?._id)??null;
     const country=countryList.find(item=>item?._id===countryId)??null;
@@ -65,7 +62,7 @@ export default async function handler(req,res){
       const userId=typeof row?.user==="string"?row.user:row?.user?._id;
       if(!userId)return null;
       const [user,skillSheet]=await Promise.all([
-        api.user.getUserById({userId}),
+        getUser(userId),
         (typeof api.user.getUserSkills === "function" ? api.user.getUserSkills({userId}).catch(()=>null) : Promise.resolve(null))
       ]);
       if(!user)return null;

@@ -4,7 +4,7 @@ import { get, put } from "@vercel/blob";
 const api = createAPIClient({ apiKey: process.env.WARERA_API_KEY, timeoutMs: 15000 });
 const HISTORY_PATH = "market/history-v1.json";
 const labels = {
-  ammo:"Ammo", bread:"Bread", case1:"Basic case", case2:"Advanced case", coca:"Coca",
+  ammo:"Ammo", bread:"Bread", pill:"Pill", case1:"Basic case", case2:"Advanced case", coca:"Coca",
   cocain:"Cocaine", concrete:"Concrete", cookedFish:"Cooked fish", fish:"Fish", grain:"Grain",
   heavyAmmo:"Heavy ammo", iron:"Iron", lead:"Lead", lightAmmo:"Light ammo", limestone:"Limestone",
   livestock:"Livestock", oil:"Oil", paper:"Paper", petroleum:"Petroleum", scraps:"Scraps",

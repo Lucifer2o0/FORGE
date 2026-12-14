@@ -436,7 +436,7 @@ function normPlayer(p){
   return {
     username: String(p.username || 'Player'), avatarUrl: p.avatarUrl || null,
     level: Number(p.level) || 0, militaryRank: p.militaryRank != null ? p.militaryRank : null,
-    rankBonus: null,
+    rankBonus: p.rankBonusPercent != null ? Number(p.rankBonusPercent) : null,
     s: { attack:skill('attack'), precision:skill('precision'), criticalChance:skill('criticalChance'),
          criticalDamage:skill('criticalDamages') || skill('criticalDamage'), armor:skill('armor'), dodge:skill('dodge'),
          health:skill('health') || 100, hunger:skill('hunger'), lootChance:skill('lootChance') }
@@ -475,7 +475,7 @@ function loadMarket(){
     $('pill').disabled = !(Number.isFinite(window.GEAR_LIVE_PILL_PRICE) && window.GEAR_LIVE_PILL_PRICE > 0);
     if(!Object.values(gear).some(function(list){return list.length;}))throw new Error('Live equipment prices or official item stats are unavailable; no estimated gear was inserted.');
     if(!Object.values(food).some(function(v){return Number.isFinite(v)&&v>0;}))throw new Error('Live food prices are unavailable; the optimizer cannot calculate a real build cost.');
-    return {source:'live',updatedAt:equipment.updatedAt||general.fetchedAt||null,goldRate:null,food:food,ammo:ammo,pill:null,gear:gear};
+    return {source:'live',updatedAt:equipment.updatedAt||general.fetchedAt||null,goldRate:1,goldRateBasis:'WarEra in-game currency (same unit as market prices and bounty)',grain:Number(prices.grain)||null,food:food,ammo:ammo,pill:Number(prices.pill)||null,gear:gear};
   });
 }
 
@@ -728,7 +728,8 @@ function renderResult(r, c){
   ]));
   k.appendChild(kpi('Cost', eur(r.cost), [
     ['Food', eur(r.cFood)], [r.ammo ? AMMO_NAME[r.ammo] : 'Ammo', eur(r.cAmmo)],
-    ['Weapons', eur(r.cWeapon)], ['Equipment', eur(r.cEquip)], ['Pill', eur(r.cPill)]
+    ['Weapons', eur(r.cWeapon)], ['Equipment', eur(r.cEquip)], ['Pill', eur(r.cPill)],
+    ['Live grain price', m.grain == null ? 'Unavailable' : f2(m.grain) + ' CC']
   ]));
   var perK = r.dmg > 0 ? r.cost / (r.dmg / 1000) : 0;
   k.appendChild(kpi('Cost per 1K damage', eur(perK), c.bounty > 0 || c.bounty === 0 && $('hasBounty').checked ? [
@@ -806,7 +807,7 @@ function renderResult(r, c){
     'Each hit costs 1% durability on a weapon and on armor pieces you did not dodge, and uses one ammo.',
     'Health and hunger regenerate 10% per hour, and the build fights for the whole window, eating whenever health runs low.',
     'Only live WarEra profile values and prices returned by connected market sources are used. Any unavailable value is excluded rather than estimated.',
-    'Military-rank damage bonus and gold-to-euro conversion are not exposed by the connected public data, so they are not included in the calculation.'
+    'Military-rank bonus is read directly from the player attack skill militaryRankPercent field. Market costs and bounty use the same in-game currency unit (CC); the € symbol is the planner display convention, not a real-money cash-out quote.'
   ].forEach(function(x){ notes.appendChild(h('li',null,x)); });
   box.appendChild(notes);
 }

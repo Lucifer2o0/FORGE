@@ -107,7 +107,9 @@ export default async function handler(req, res) {
           totalSkillPoints: user.leveling?.totalSkillPoints ?? null,
           prestige: user.leveling?.prestige ?? 0
         },
-        militaryRank: user.militaryRank ?? null, skills, equipment: equipped
+        militaryRank: user.militaryRank ?? null,
+        rankBonusPercent: numberOrNull(rawSkills.attack?.militaryRankPercent),
+        skills, equipment: equipped
       }
     });
   } catch (error) {

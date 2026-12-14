@@ -578,3 +578,8 @@ body:before{
 
 /* Keep native hidden sections hidden when component styles set display. */
 [hidden]{display:none!important}
+
+/* Gear Planner content inside Sheikhdom's shared application shell */
+.gear-embedded-frame{display:block;width:100%;height:900px;border:0;background:transparent;overflow:hidden}
+.content-grid:has(.gear-embedded-frame){grid-template-columns:minmax(0,1fr)}
+.content-grid:has(.gear-embedded-frame) .main-card{width:100%;max-width:none}

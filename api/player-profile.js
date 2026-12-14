@@ -8,7 +8,7 @@ const api = createAPIClient({
 
 const SKILLS = [
   "attack", "precision", "criticalChance", "criticalDamages", "armor", "dodge",
-  "health", "hunger", "lootChance", "energy", "entrepreneurship", "production",
+  "health", "hunger", "lootChance", "energy", "production",
   "companies", "management"
 ];
 
@@ -64,9 +64,38 @@ export default async function handler(req, res) {
         total: numberOrNull(skill.total),
         value: numberOrNull(skill.value),
         currentBarValue: numberOrNull(skill.currentBarValue),
-        hourlyBarRegen: numberOrNull(skill.hourlyBarRegen)
+        hourlyBarRegen: numberOrNull(skill.hourlyBarRegen),
+        // Breakdown of "total". WarEra's total already includes worn gear, overflow,
+        // military rank, ammo and pill effects, so calculators need the parts.
+        weapon: numberOrNull(skill.weapon),
+        equipment: numberOrNull(skill.equipment),
+        overflow: numberOrNull(skill.overflow),
+        limited: numberOrNull(skill.limited),
+        strategic: numberOrNull(skill.strategic),
+        prestige: numberOrNull(skill.prestige),
+        ammoPercent: numberOrNull(skill.ammoPercent),
+        buffsPercent: numberOrNull(skill.buffsPercent),
+        debuffsPercent: numberOrNull(skill.debuffsPercent),
+        militaryRankPercent: numberOrNull(skill.militaryRankPercent),
+        totalAfterSoftCap: numberOrNull(skill.totalAfterSoftCap)
       }];
     }));
+
+    // Official per-level costs, values and unlock levels from the game config,
+    // so the Build planner prices skills exactly like the game does.
+    const skillConfig = Object.fromEntries(SKILLS.map(key => {
+      const levels = config?.skills?.[key]?.levels;
+      if (!levels || typeof levels !== "object") return [key, null];
+      const steps = Object.keys(levels).map(Number).filter(Number.isInteger).sort((a, b) => a - b);
+      if (!steps.length || steps[0] !== 0) return [key, null];
+      return [key, {
+        maxLevel: steps[steps.length - 1],
+        totalCost: steps.map(n => numberOrNull(levels[n]?.totalCost)),
+        value: steps.map(n => numberOrNull(levels[n]?.value)),
+        unlockAtLevel: steps.map(n => numberOrNull(levels[n]?.unlockAtLevel)),
+        softCap: numberOrNull(config.skills[key].softCap)
+      }];
+    }).filter(([, v]) => v));
 
     const equipmentEntries = Array.isArray(equipment)
       ? equipment.map(item => [item.slot ?? item.type ?? "item", item])
@@ -110,7 +139,7 @@ export default async function handler(req, res) {
         },
         militaryRank: user.militaryRank ?? null,
         rankBonusPercent: numberOrNull(rawSkills.attack?.militaryRankPercent),
-        skills, equipment: equipped
+        skills, skillConfig, equipment: equipped
       }
     });
   } catch (error) {

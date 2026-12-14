@@ -308,7 +308,8 @@ html,body{background:transparent!important;min-height:0!important;height:auto!im
 'use strict';
 
 /* ============================================================
-   1. GAME RULES — taken from community guides (v0.25). Check them against your own calculator.
+   1. GAME RULES — checked 2026-12-14 against the live WarEra game config (ammo, pill, food, health cost,
+      armor/dodge soft cap 40, +4 overflow) and player stat breakdowns (attack total = base × ammo × pill × rank).
    ============================================================ */
 var GAME = {
   hitHp: 10,            // health lost by one hit with no armor and no dodge
@@ -379,14 +380,24 @@ function loadPlayer(name){
 }
 function normPlayer(p){
   var raw = p.skills || {};
-  function skill(key){ var s = raw[key] || {}; return Number(s.total ?? s.value ?? s.currentBarValue) || 0; }
+  function num(v){ v = Number(v); return Number.isFinite(v) ? v : 0; }
+  /* WarEra's skill "total" already includes the gear the player wears now, precision/crit overflow,
+     the military-rank bonus and any active ammo or pill. The planner adds gear, rank, ammo and pill itself,
+     so it starts from the skill value plus the bonuses that do not come from gear (strategic, prestige). */
+  function base(key){
+    var s = raw[key] || {};
+    if (s.value == null && s.total == null) return 0;
+    if (s.value == null) return num(s.total) - num(s.weapon) - num(s.equipment) - num(s.overflow) - num(s.limited);
+    return num(s.value) + num(s.strategic) + num(s.prestige);
+  }
+  function bar(key){ var s = raw[key] || {}; return num(s.total ?? s.value); }
   return {
     username: String(p.username || 'Player'), avatarUrl: p.avatarUrl || null,
     level: Number(p.level) || 0, militaryRank: p.militaryRank != null ? p.militaryRank : null,
     rankBonus: p.rankBonusPercent != null ? Number(p.rankBonusPercent) : null,
-    s: { attack:skill('attack'), precision:skill('precision'), criticalChance:skill('criticalChance'),
-         criticalDamage:skill('criticalDamages') || skill('criticalDamage'), armor:skill('armor'), dodge:skill('dodge'),
-         health:skill('health') || 100, hunger:skill('hunger'), lootChance:skill('lootChance') }
+    s: { attack:base('attack') || 100, precision:base('precision') || 50, criticalChance:base('criticalChance') || 10,
+         criticalDamage:base('criticalDamages') || base('criticalDamage') || 100, armor:base('armor'), dodge:base('dodge'),
+         health:bar('health') || 100, hunger:bar('hunger') || 4, lootChance:bar('lootChance') }
   };
 }
 
@@ -689,7 +700,7 @@ function renderResult(r, c){
   box.appendChild(k);
 
   box.appendChild(h('p','note', c.pill
-    ? 'Damage is the pill window alone (' + GAME.pillHours + 'h at +60%). After it your damage drops by 60% for 16 hours, so plan the rest of the day without it.'
+    ? 'Damage is the pill window alone (' + GAME.pillHours + 'h at +60%). After it your damage drops by 60% for 15.5 hours, so plan the rest of the day without it.'
     : 'No pill selected: the build covers a full ' + GAME.dayHours + ' hours at normal damage.'));
 
   var chips = h('div','chips6');

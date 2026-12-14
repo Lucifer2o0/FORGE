@@ -571,17 +571,23 @@ function renderCombatGearResults(root,profile,market){
 
 function renderCombatDamageSimulator(root,profile){
   const skills=profile.skills||{};
+  const num=v=>Number.isFinite(Number(v))?Number(v):0;
   const getSkill=(key,fallback)=>{const value=skills[key]?.total??skills[key]?.value;return Number.isFinite(Number(value))?Number(value):fallback;};
+  // WarEra's "total" already includes overflow, military rank, ammo and pill. The simulator applies those
+  // itself, so it is prefilled with the pre-multiplier parts (skill + worn gear + strategic bonuses).
+  const getBase=(key,fallback)=>{const s=skills[key];if(!s||(s.value==null&&s.total==null))return fallback;if(s.value==null)return num(s.total)-num(s.overflow)-num(s.limited);return num(s.value)+num(s.weapon)+num(s.equipment)+num(s.strategic)+num(s.prestige);};
+  const rankPercent=Number.isFinite(Number(profile.rankBonusPercent))?Number(profile.rankBonusPercent):num(skills.attack?.militaryRankPercent);
   const panel=document.createElement('article');panel.className='combat-gear-card combat-gear-simulator';
   const title=document.createElement('h3');title.textContent='Damage & survivability simulator';
   const note=document.createElement('p');note.className='combat-gear-source';
-  note.textContent='Expected-value model based on published WarEra combat mechanics. Profile totals are prefilled where available; you can adjust them. Selected market gear is not assigned invented stat bonuses.';
+  note.textContent='Expected-value model checked against live WarEra game config and player stat breakdowns. Skill + worn gear values are prefilled (before rank, ammo and pill); you can adjust them. Selected market gear is not assigned invented stat bonuses. Single hits vary a little around this average.';
   panel.append(title,note);
   const fields=[
-    ['attack','Attack total',getSkill('attack',100),0,10000,''],
-    ['precision','Precision %',getSkill('precision',50),0,100,'%'],
-    ['critChance','Critical chance %',getSkill('criticalChance',10),0,100,'%'],
-    ['critDamage','Critical damage bonus %',getSkill('criticalDamages',100),0,1000,'%'],
+    ['attack','Attack (skill + weapon)',getBase('attack',100),0,10000,''],
+    ['precision','Precision % (skill + gloves)',getBase('precision',50),0,200,'%'],
+    ['critChance','Critical chance % (skill + weapon)',getBase('criticalChance',10),0,200,'%'],
+    ['critDamage','Critical damage bonus % (skill + helmet)',getBase('criticalDamages',100),0,1000,'%'],
+    ['rank','Military rank bonus %',rankPercent,0,500,'%'],
     ['armor','Armor points',getSkill('armor',0),0,1000,''],
     ['dodge','Dodge points',getSkill('dodge',0),0,1000,''],
     ['health','Current health',getSkill('health',100),1,100000,''],
@@ -606,28 +612,30 @@ function renderCombatDamageSimulator(root,profile){
   const pill=document.createElement('select');
   [['1','No pill modifier'],['1.6','Buff active (+60%)'],['0.4','Debuff active (−60%)']].forEach(([v,l])=>{const o=document.createElement('option');o.value=v;o.textContent=l;pill.append(o);});
   pillLabel.append(pill);
+  // Start from the player's current ammo and pill state so the first result matches their live attack.
+  const ammoNow={10:'1.1',20:'1.2',40:'1.4'}[num(skills.attack?.ammoPercent)];if(ammoNow)ammo.value=ammoNow;
+  if(num(skills.attack?.buffsPercent)>0)pill.value='1.6';else if(num(skills.attack?.debuffsPercent)>0)pill.value='0.4';
   const bonusLabel=document.createElement('label');bonusLabel.textContent='Other battle bonus %';
   const bonus=document.createElement('input');bonus.type='number';bonus.min='0';bonus.max='200';bonus.value='0';bonus.step='1';bonusLabel.append(bonus);
   options.append(ammoLabel,pillLabel,bonusLabel);
   const output=document.createElement('div');output.className='combat-gear-sim-output';
   const results=document.createElement('div');results.className='combat-gear-sim-results';
   const caveat=document.createElement('p');caveat.className='combat-gear-source';
-  caveat.textContent='Model assumptions: misses deal half base damage and cannot crit; precision above 100% adds +4 attack per overflow point; crit chance above 100% adds +4 crit damage per overflow point; armor and dodge use total ÷ (total + 40); health loss is at least 1 per non-dodged attack. Battle bonuses are entered as one combined percentage and are not inferred.';
+  caveat.textContent='Formula: attack = (skill + weapon + 4 × precision over 100%) × ammo × pill × (1 + rank bonus) × (1 + battle bonus). A landed hit crits for × (1 + crit damage %), with +4 crit damage per crit chance point over 100%. Misses deal half damage and cannot crit. Armor and dodge use total ÷ (total + 40); a non-dodged attack costs 10 health × (1 − armor). Battle bonuses (country, orders, alliance, MU HQ…) are entered as one combined percentage and are not inferred.';
   function calculate(){
     const n=key=>Math.max(0,Number(controls[key].value)||0);
     const rawPrecision=n('precision');
     const rawCrit=n('critChance');
-    const attack=(n('attack')+Math.max(0,rawPrecision-100)*4)*Number(ammo.value)*Number(pill.value)*(1+Math.min(200,Math.max(0,Number(bonus.value)||0))/100);
+    const attack=(n('attack')+Math.max(0,rawPrecision-100)*4)*Number(ammo.value)*Number(pill.value)*(1+n('rank')/100)*(1+Math.min(200,Math.max(0,Number(bonus.value)||0))/100);
     const precision=Math.min(100,rawPrecision)/100;
     const crit=Math.min(100,rawCrit)/100;
     const critBonus=(n('critDamage')+Math.max(0,rawCrit-100)*4)/100;
     const armor=n('armor')/(n('armor')+40);
     const dodge=n('dodge')/(n('dodge')+40);
-    const hitDamage=attack*(1+crit*critBonus);
     const expectedPerAttack=attack*((1-precision)*0.5+precision*(1+crit*critBonus));
     const shots=n('shots');
     const expectedTotal=expectedPerAttack*shots;
-    const expectedHealthLoss=(1-dodge)*Math.max(1,10*(1-armor));
+    const expectedHealthLoss=(1-dodge)*10*(1-armor);
     const expectedHealth=expectedHealthLoss*shots;
     const survival=expectedHealthLoss>0?Math.floor(n('health')/expectedHealthLoss):Infinity;
     const values=[
@@ -1014,11 +1022,19 @@ const buildSkillMeta=[
   ['attack','Attack','war'],['precision','Precision','war'],['criticalChance','Critical chance','war'],
   ['criticalDamages','Critical damage','war'],['armor','Armor','war'],['dodge','Dodge','war'],
   ['health','Health','both'],['hunger','Hunger','both'],['lootChance','Loot chance','both'],
-  ['energy','Energy','eco'],['entrepreneurship','Entrepreneurship','eco'],
-  ['production','Production','eco'],['companies','Companies','eco']
+  ['energy','Energy','eco'],['production','Production','eco'],
+  ['companies','Companies','eco'],['management','Management','eco']
 ];
 let buildProfile=null;
-function buildSkillPoints(level){return level*(level+1)/2;}
+// Skill prices come from the official game config (totalCost per level). The
+// triangular fallback (level n costs n points) is only used if the config is missing.
+function buildSkillConfig(key){return buildProfile?.skillConfig?.[key]||null;}
+function buildSkillMax(key){const max=buildSkillConfig(key)?.maxLevel;return Number.isInteger(max)&&max>0?max:10;}
+function buildSkillPoints(level,key){const cost=buildSkillConfig(key)?.totalCost?.[level];return Number.isFinite(cost)?cost:level*(level+1)/2;}
+function buildSkillUnlocked(key,level){const need=buildSkillConfig(key)?.unlockAtLevel?.[level],have=Number(buildProfile?.level);return !Number.isFinite(need)||!Number.isFinite(have)||have>=need;}
+// Share of the skill's full range reached at `level`, using the real per-level values.
+function cfmtSkill(v){return Number.isInteger(v)?String(v):String(Math.round(v*1000)/1000);}
+function buildSkillGain(key,level){const v=buildSkillConfig(key)?.value,max=buildSkillMax(key);if(Array.isArray(v)&&Number.isFinite(v[0])&&Number.isFinite(v[level])&&Number.isFinite(v[max])&&v[max]!==v[0])return (v[level]-v[0])/(v[max]-v[0]);return level/max;}
 function renderBuildStart(){
   buildProfile=null;moduleContent.replaceChildren();
   const gate=document.createElement('section');gate.className='build-lookup-gate';
@@ -1072,7 +1088,7 @@ function renderBuildProfile(){
   const p=buildProfile;moduleContent.replaceChildren();buildLocks={};buildLastPlan=null;buildDirection='war';
   const available=buildSkillMeta.filter(([key])=>Number.isFinite(p.skills?.[key]?.level));
   const unknown=buildSkillMeta.filter(([key])=>!Number.isFinite(p.skills?.[key]?.level));
-  const investedBudget=available.reduce((sum,[key])=>sum+buildSkillPoints(p.skills[key].level),0);
+  const investedBudget=available.reduce((sum,[key])=>sum+buildSkillPoints(p.skills[key].level,key),0);
   const buildOriginalLevels=Object.fromEntries(available.map(([key])=>[key,p.skills[key].level]));
   const currentBudget=Number.isFinite(p.leveling?.totalSkillPoints)?p.leveling.totalSkillPoints:investedBudget;
   const gate=document.createElement('div');gate.className='build-gate';
@@ -1091,7 +1107,7 @@ function renderBuildProfile(){
   const statStrip=document.createElement('div');statStrip.className='build-stat-strip';
   [['TOTAL POINTS',currentBudget.toLocaleString()],['POINTS USED',investedBudget.toLocaleString()],['FREE POINTS',Math.max(0,currentBudget-investedBudget).toLocaleString()],['SKILLS FOUND',available.length+'/'+buildSkillMeta.length]].forEach(([k,v])=>{const tile=document.createElement('div');tile.className='build-stat-tile';const val=document.createElement('strong');val.textContent=v;const lab=document.createElement('span');lab.textContent=k;tile.append(val,lab);statStrip.append(tile);});
   moduleContent.append(statStrip);
-  function investedNow(){return available.reduce((sum,[key])=>sum+buildSkillPoints(p.skills[key].level),0);}
+  function investedNow(){return available.reduce((sum,[key])=>sum+buildSkillPoints(p.skills[key].level,key),0);}
   const refreshSkillMeters=[];
   function refreshBudget(){
     const tiles=statStrip.querySelectorAll('.build-stat-tile');
@@ -1136,8 +1152,8 @@ function renderBuildProfile(){
       const lock=document.createElement('button');lock.type='button';lock.className='build-lock';lock.setAttribute('aria-pressed','false');lock.setAttribute('aria-label','Lock '+label);lock.textContent='♙';lock.addEventListener('click',()=>{buildLocks[key]=!buildLocks[key];lock.setAttribute('aria-pressed',String(!!buildLocks[key]));lock.textContent=buildLocks[key]?'🔒':'♙';card.classList.toggle('is-locked',!!buildLocks[key]);paintSkill();summary();});
       top.append(nm,lock);
       const level=document.createElement('div');level.className='build-skill-level';level.textContent=String(skill.level);
-      const meter=document.createElement('div');meter.className='build-skill-meter';meter.setAttribute('role','img');meter.setAttribute('aria-label',label+' level '+skill.level+' of 10');const segments=[];
-      for(let i=0;i<10;i++){const segment=document.createElement('i');segment.className='build-meter-segment';meter.append(segment);segments.push(segment);}
+      const meter=document.createElement('div');meter.className='build-skill-meter';meter.setAttribute('role','img');meter.setAttribute('aria-label',label+' level '+skill.level+' of '+buildSkillMax(key));const segments=[];
+      for(let i=0;i<buildSkillMax(key);i++){const segment=document.createElement('i');segment.className='build-meter-segment';meter.append(segment);segments.push(segment);}
       const delta=document.createElement('span');delta.className='build-skill-delta';delta.hidden=true;
       const bottom=document.createElement('div');bottom.className='build-skill-bottom';
       const minus=document.createElement('button');minus.type='button';minus.className='build-step-button';minus.textContent='−';minus.setAttribute('aria-label','Decrease '+label);
@@ -1145,17 +1161,16 @@ function renderBuildProfile(){
       const plus=document.createElement('button');plus.type='button';plus.className='build-step-button';plus.textContent='+';plus.setAttribute('aria-label','Increase '+label);
       function paintSkill(){
         const current=p.skills[key].level,change=current-(buildOriginalLevels[key]??current);
-        level.textContent=String(current);cost.textContent=buildSkillPoints(current)+' PTS USED';
-        meter.setAttribute('aria-label',label+' level '+current+' of 10');
+        level.textContent=String(current);cost.textContent=buildSkillPoints(current,key)+' PTS USED';
+        meter.setAttribute('aria-label',label+' level '+current+' of '+buildSkillMax(key));
         segments.forEach((segment,index)=>{const base=buildOriginalLevels[key]??current;segment.classList.toggle('is-filled',index<current);segment.classList.toggle('is-up',change>0&&index>=base&&index<current);segment.classList.toggle('is-down',change<0&&index>=current&&index<base);});
         delta.hidden=change===0;delta.textContent=change>0?'+'+change:String(change);delta.classList.toggle('is-positive',change>0);delta.classList.toggle('is-negative',change<0);
-        minus.disabled=current<=0;plus.disabled=current>=10||investedNow()+buildSkillPoints(current+1)-buildSkillPoints(current)>currentBudget;
-        card.classList.toggle('is-locked',!!buildLocks[key]);lock.setAttribute('aria-pressed',String(!!buildLocks[key]));
-        minus.disabled=current<=0||!!buildLocks[key];plus.disabled=current>=10||!!buildLocks[key]||investedNow()+buildSkillPoints(current+1)-buildSkillPoints(current)>currentBudget;
+                card.classList.toggle('is-locked',!!buildLocks[key]);lock.setAttribute('aria-pressed',String(!!buildLocks[key]));
+        minus.disabled=current<=0||!!buildLocks[key];plus.disabled=current>=buildSkillMax(key)||!!buildLocks[key]||!buildSkillUnlocked(key,current+1)||investedNow()+buildSkillPoints(current+1,key)-buildSkillPoints(current,key)>currentBudget;
       }
       refreshSkillMeters.push(paintSkill);
       minus.addEventListener('click',()=>{if(buildLocks[key]||p.skills[key].level<=0)return;p.skills[key].level--;buildLastPlan=null;paintSkill();refreshBudget();summary();});
-      plus.addEventListener('click',()=>{if(buildLocks[key]||p.skills[key].level>=10)return;const extra=buildSkillPoints(p.skills[key].level+1)-buildSkillPoints(p.skills[key].level);if(investedNow()+extra>currentBudget)return;p.skills[key].level++;buildLastPlan=null;paintSkill();refreshBudget();summary();});
+      plus.addEventListener('click',()=>{if(buildLocks[key]||p.skills[key].level>=buildSkillMax(key)||!buildSkillUnlocked(key,p.skills[key].level+1))return;const extra=buildSkillPoints(p.skills[key].level+1,key)-buildSkillPoints(p.skills[key].level,key);if(investedNow()+extra>currentBudget)return;p.skills[key].level++;buildLastPlan=null;paintSkill();refreshBudget();summary();});
       bottom.append(minus,cost,plus);card.append(top,level,delta,meter,bottom);grid.append(card);paintSkill();
     });
     section.append(grid);skillArea.append(section);
@@ -1166,22 +1181,23 @@ function renderBuildProfile(){
       ?{attack:10,precision:9,criticalChance:9,criticalDamages:9,armor:7,dodge:7,health:3,hunger:2,lootChance:2}
       :buildDirection==='looter'
         ?{lootChance:15,health:9,hunger:8,attack:3,precision:3,criticalChance:3,criticalDamages:3,armor:3,dodge:3}
-        :{energy:10,entrepreneurship:9,production:10,companies:9};
+        :{production:10,companies:10,energy:9,management:8};
     const locked=available.filter(([key])=>buildLocks[key]);
     const open=available.filter(([key])=>!buildLocks[key]);
     const eligible=open.filter(([key,,group])=>buildDirection==='war'?(group==='war'||group==='both'):buildDirection==='looter'?(group==='both'||group==='war'):group==='eco');
     const excluded=open.filter(([key])=>!eligible.some(([eligibleKey])=>eligibleKey===key));
-    const fixedCost=locked.reduce((sum,[key])=>sum+buildSkillPoints(p.skills[key].level),0);
+    const fixedCost=locked.reduce((sum,[key])=>sum+buildSkillPoints(p.skills[key].level,key),0);
     const pool=currentBudget-fixedCost;
     if(pool<0)throw new Error('Locked skills exceed the available skill-point budget.');
     let dp=Array(pool+1).fill(null);dp[0]={score:0,levels:{}};
     eligible.forEach(([key])=>{
       const next=Array(pool+1).fill(null);
       for(let spent=0;spent<=pool;spent++)if(dp[spent]){
-        for(let level=0;level<=10;level++){
-          const cost=buildSkillPoints(level);if(spent+cost>pool)break;
+        for(let level=0;level<=buildSkillMax(key);level++){
+          if(!buildSkillUnlocked(key,level))break;
+          const cost=buildSkillPoints(level,key);if(spent+cost>pool)break;
           const weight=weights[key]||0;
-          const score=weight*(level-(level*(level-1)*0.035));
+          const score=weight*10*buildSkillGain(key,level);
           const total=dp[spent].score+score;
           if(!next[spent+cost]||total>next[spent+cost].score)next[spent+cost]={score:total,levels:{...dp[spent].levels,[key]:level}};
         }
@@ -1210,7 +1226,7 @@ function renderBuildProfile(){
       buildLastPlan=calculate();
       available.forEach(([key])=>{p.skills[key].level=buildLastPlan.target[key]??0;});
       refreshBudget();
-      renderBuildRecommendation(buildDirection,buildLastPlan.target,buildLastPlan.unspent);
+      renderBuildRecommendation(buildDirection,buildLastPlan.target,buildLastPlan.unspent,buildOriginalLevels);
       summary();
       sayBuildStatus('Build calculated. Skill cards now show the recommended levels; increases and decreases are highlighted.');
     }catch(error){sayBuildStatus(error.message);}
@@ -1220,7 +1236,7 @@ function renderBuildProfile(){
   function sayBuildStatus(message){let status=plan.querySelector('.build-status');if(!status){status=document.createElement('p');status.className='build-status';plan.append(status);}status.textContent=message;}
   summary();
 }
-function renderBuildRecommendation(mode,target,unspent){
+function renderBuildRecommendation(mode,target,unspent,buildOriginalLevels){
   const p=buildProfile;const rows=buildSkillMeta.filter(([key])=>Number.isFinite(p.skills?.[key]?.level));
   moduleContent.querySelector('.build-recommendation')?.remove();
   const section=document.createElement('section');section.className='build-recommendation';
@@ -1228,23 +1244,24 @@ function renderBuildRecommendation(mode,target,unspent){
   const title=document.createElement('h3');title.textContent=(mode==='war'?'WAR':mode==='looter'?'LOOTER':'ECO')+' BUILD RECOMMENDATION';
   const tag=document.createElement('span');tag.textContent='LOCKED ATTRIBUTES PRESERVED';heading.append(title,tag);section.append(heading);
   const desc=document.createElement('p');desc.className='build-note';
-  desc.textContent=mode==='war'?'A balanced combat-oriented redistribution prioritizing attack, precision, critical damage and survivability.':mode==='looter'?'A support-first redistribution prioritizing Loot chance, then health and hunger, with combat as a secondary priority.':'An economy-oriented redistribution prioritizing energy, production, entrepreneurship and companies.';
+  desc.textContent=mode==='war'?'A balanced combat-oriented redistribution prioritizing attack, precision, critical damage and survivability.':mode==='looter'?'A support-first redistribution prioritizing Loot chance, then health and hunger, with combat as a secondary priority.':'An economy-oriented redistribution prioritizing production, companies, energy and management.';
   section.append(desc);
   const table=document.createElement('div');table.className='build-skill-table';
   const header=document.createElement('div');header.className='build-skill-row build-skill-header';
-  ['SKILL','CURRENT','BUILD','LOCKED','TOTAL VALUE'].forEach(t=>{const cell=document.createElement('span');cell.textContent=t;header.append(cell);});table.append(header);
+  ['SKILL','CURRENT','BUILD','LOCKED','SKILL VALUE'].forEach(t=>{const cell=document.createElement('span');cell.textContent=t;header.append(cell);});table.append(header);
   rows.forEach(([key,label])=>{
     const row=document.createElement('div');row.className='build-skill-row';
     const skill=document.createElement('strong');skill.textContent=label;
     const cur=document.createElement('span');cur.textContent=buildOriginalLevels[key];
     const build=document.createElement('b');build.textContent=target[key]??'—';
     const lock=document.createElement('span');lock.textContent=buildLocks[key]?'LOCKED':'—';
-    const total=document.createElement('span');total.textContent=p.skills[key].total??'—';
+    const values=buildSkillConfig(key)?.value,from=values?.[buildOriginalLevels[key]],to=values?.[target[key]];
+    const total=document.createElement('span');total.textContent=Number.isFinite(from)&&Number.isFinite(to)?(from===to?cfmtSkill(to):cfmtSkill(from)+' → '+cfmtSkill(to)):(p.skills[key].total??'—');
     row.append(skill,cur,build,lock,total);table.append(row);
   });
   section.append(table);
   const foot=document.createElement('p');foot.className='build-note';
-  foot.textContent='Planning estimate based on your current verified skill-point budget. Locked attributes remain unchanged; all remaining points are redistributed only among unlocked available attributes. Total value is the current API value, not a prediction. Country bonuses, equipment and buffs can affect in-game results.';
+  foot.textContent='Planning estimate based on your current verified skill-point budget. Locked attributes remain unchanged; all remaining points are redistributed only among unlocked available attributes. Skill value is the base value from the official WarEra skill table at each level, before equipment. Country bonuses, equipment and buffs can affect in-game results.';
   section.append(foot);moduleContent.append(section);
 }
 const form=document.querySelector('#player-search');

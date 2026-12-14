@@ -14,7 +14,7 @@ const list = value => Array.isArray(value) ? value : Array.isArray(value?.items)
 function buildType(skills={}){
   const level=key=>finite(skills?.[key]?.level)??0;
   const war=level("attack")+level("precision")+level("criticalChance")+level("criticalDamages")+level("armor")+level("dodge");
-  const eco=level("entrepreneurship")+level("production")+level("companies")+level("management");
+  const eco=level("energy")+level("production")+level("companies")+level("management");
   return war===eco?"Balanced":war>eco?"War":"Eco";
 }
 function remaining(until){
@@ -76,7 +76,7 @@ export default async function handler(req,res){
       const buffCodes=Array.isArray(buffs.buffCodes)?buffs.buffCodes:[];
       const pillStatus=buffCodes.length&&buffs.buffEndAt?remaining(buffs.buffEndAt):buffs.buffEndAt?remaining(buffs.buffEndAt):"Ready";
       const combat=["attack","precision","criticalChance","criticalDamages","armor","dodge"].reduce((sum,key)=>sum+(finite(skills?.[key]?.level)??0),0);
-      const eco=["entrepreneurship","production","companies","management"].reduce((sum,key)=>sum+(finite(skills?.[key]?.level)??0),0);
+      const eco=["energy","production","companies","management"].reduce((sum,key)=>sum+(finite(skills?.[key]?.level)??0),0);
       return {
         id:userId,username:user.username??"Unknown player",avatar:user.avatarUrl??null,level:finite(user.leveling?.level),
         health:{current:finite(skills?.health?.currentBarValue),max:finite(gameSettings?.maxHealth??config?.maxHealth??skills?.health?.value)},

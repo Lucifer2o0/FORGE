@@ -192,7 +192,7 @@ tfoot td{font-weight:600;color:var(--accent-light);background:var(--bg)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 
 html,body{background:transparent!important;min-height:0!important;height:auto!important;overflow:hidden!important}body{margin:0!important;padding:0!important}.wrap{max-width:none!important;padding-left:0!important;padding-right:0!important}
-</style></head><body><svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+</style><link rel="stylesheet" href="/warera-assets.css"></head><body><svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
   <symbol id="i-weapon" viewBox="0 0 24 24"><path d="M12 2l3 9-3 4-3-4z"/><path d="M7.5 15h9"/><path d="M12 15v6"/></symbol>
   <symbol id="i-ammo" viewBox="0 0 24 24"><path d="M8 21V10c0-2.5 1.8-5 4-7 2.2 2 4 4.5 4 7v11z"/><path d="M8 16h8"/></symbol>
   <symbol id="i-helmet" viewBox="0 0 24 24"><path d="M4 15a8 8 0 0 1 16 0v2H4z"/><path d="M4 17v2.5h16V17M12 7v4"/></symbol>
@@ -303,7 +303,7 @@ html,body{background:transparent!important;min-height:0!important;height:auto!im
 
     <!-- STEP 3: result -->
     <section class="result" id="result" aria-live="polite" hidden></section>
-  </section></div><script>
+  </section></div><script src="/warera-assets.js"></script><script>
 (function(){
 'use strict';
 
@@ -714,8 +714,8 @@ function renderResult(r, c){
   thead.appendChild(trh); t.appendChild(thead);
   var tb = h('tbody'), upfront = 0;
 
-  function row(slot, item, stats, use, price, cost, tier, url, skipText){
-    var tr = h('tr', item ? '' : 'skip'), td = h('td'), sl = h('span','slot'); sl.appendChild(ico(slot.icon)); sl.appendChild(h('span',null,slot.label)); td.appendChild(sl); tr.appendChild(td);
+  function row(slot, item, stats, use, price, cost, tier, url, skipText, code){
+    var tr = h('tr', item ? '' : 'skip'), td = h('td'), sl = h('span','slot'); var art = item && code && window.WarEraAssets ? WarEraAssets.itemIcon(code, { size:'sm', rarity: tier && rarityOf(tier) ? rarityOf(tier).id : null, alt:'' }) : null; sl.appendChild(art || ico(slot.icon)); sl.appendChild(h('span',null,slot.label)); td.appendChild(sl); tr.appendChild(td);
     var t2 = h('td'); var rr = tier && rarityOf(tier);
     if (item && rr){ t2.appendChild(h('span','badge ' + rr.color, rr.label)); } else t2.textContent = '—'; tr.appendChild(t2);
     tr.appendChild(h('td',null, item ? stats : skipText));
@@ -730,20 +730,20 @@ function renderResult(r, c){
     if (s.id === 'ammo'){
       if (!r.ammo){ row(s, null, '', '', 0, 0, '', null, 'Not used in this build'); return; }
       var n = Math.ceil(r.hits); upfront += n * m.ammo[r.ammo];
-      row(s, true, '+' + Math.round(GAME.ammo[r.ammo] * 100) + '% attack', int(n) + ' pcs', m.ammo[r.ammo], r.cAmmo, '', null); return;
+      row(s, true, '+' + Math.round(GAME.ammo[r.ammo] * 100) + '% attack', int(n) + ' pcs', m.ammo[r.ammo], r.cAmmo, '', null, '', r.ammo); return;
     }
     var it = r.sel[s.id];
     if (!it){ row(s, null, '', '', 0, 0, '', null, 'Not used in this build'); return; }
     var uses = s.id === 'weapon' ? r.wearW : r.wearO;
     upfront += Math.ceil(uses) * it.price;
-    row(s, true, STAT_TEXT[s.id](it), f2(uses) + (s.id === 'weapon' ? ' weapons' : ' sets') + ' · buy ' + Math.ceil(uses), it.price, it.price * uses, it.tier, it.url);
+    row(s, true, STAT_TEXT[s.id](it), f2(uses) + (s.id === 'weapon' ? ' weapons' : ' sets') + ' · buy ' + Math.ceil(uses), it.price, it.price * uses, it.tier, it.url, '', it.id);
   });
   /* consumables */
   var foodSlot = { label:'Food', icon:'food' }, pillSlot = { label:'Pill', icon:'pill' };
   upfront += Math.ceil(r.foodN) * m.food[r.food];
-  row(foodSlot, true, FOOD_NAME[r.food] + ' · +' + Math.round(GAME.food[r.food] * 100) + '% HP', f2(r.foodN) + ' pcs', m.food[r.food], r.cFood, '', null);
+  row(foodSlot, true, FOOD_NAME[r.food] + ' · +' + Math.round(GAME.food[r.food] * 100) + '% HP', f2(r.foodN) + ' pcs', m.food[r.food], r.cFood, '', null, '', r.food);
   if (c.pill && Number.isFinite(Number(m.pill)) && Number(m.pill) > 0){
-    upfront += Number(m.pill); row(pillSlot, true, '+60% DMG for 8h', '1 pill', Number(m.pill), r.cPill, '', null);
+    upfront += Number(m.pill); row(pillSlot, true, '+60% DMG for 8h', '1 pill', Number(m.pill), r.cPill, '', null, '', 'pill');
   } else if (c.pill){
     row(pillSlot, null, '+60% DMG for 8h', '1 pill', 0, 0, '', null, 'Active; live price unavailable — excluded from cost');
   } else row(pillSlot, null, '', '', 0, 0, '', null, 'Not used');

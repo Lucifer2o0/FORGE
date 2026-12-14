@@ -1,0 +1,29 @@
+/* Official WarEra item artwork (see warera-assets.js). Loaded after the page styles. */
+.wa-item{--wa-rc:#5b6b80;display:inline-grid;place-items:center;flex:0 0 auto;width:40px;height:40px;padding:3px;border:1px solid var(--wa-rc);border-radius:8px;background:radial-gradient(circle at 50% 35%,color-mix(in srgb,var(--wa-rc) 34%,transparent),rgba(6,12,20,.85) 72%);box-sizing:border-box;vertical-align:middle;line-height:0}
+.wa-item-img{display:block;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 2px 3px rgba(0,0,0,.45))}
+.wa-item-sm{width:28px;height:28px;padding:2px;border-radius:6px}
+.wa-item-md{width:48px;height:48px}
+.wa-item-lg{width:64px;height:64px;padding:6px;border-radius:10px}
+.wa-r-common{--wa-rc:#9a9184}.wa-r-uncommon{--wa-rc:#7fae4f}.wa-r-rare{--wa-rc:#4f97d6}.wa-r-epic{--wa-rc:#a46ad8}.wa-r-legendary{--wa-rc:#e0ad3a}.wa-r-mythic{--wa-rc:#e0554a}
+.wa-rank{display:inline-block;width:22px;height:22px;object-fit:contain;vertical-align:middle;margin-right:7px}
+/* Market list */
+.eco-price-identity{display:flex;align-items:center;gap:9px}
+.eco-price-identity span.wa-item{display:inline-grid!important}
+/* Gear planner card on Combat */
+.combat-gear-equipped span.wa-item{padding:2px;border:1px solid var(--wa-rc);border-radius:6px;font-size:0}
+.combat-gear-equipped .wa-chip{display:inline-flex;align-items:center;gap:8px;padding:4px 9px 4px 4px}
+.combat-gear-slot>span.wa-slot-preview{display:flex;justify-content:center;min-height:48px;letter-spacing:0}
+.combat-gear-slot>span.wa-slot-preview.is-empty{opacity:.45}
+td.wa-cell{display:flex;align-items:center;gap:9px}
+/* Player profile */
+.public-player-rank,.community-unit-rank{display:flex;align-items:center}
+.public-player-gear{margin:18px 0}
+.public-player-gear h3{margin:0 0 12px}
+.public-player-gear-row{display:flex;flex-wrap:wrap;gap:12px}
+.public-player-gear-item{display:flex;flex-direction:column;align-items:center;gap:5px;min-width:76px;text-align:center}
+.public-player-gear-item span{font:600 10px/1.2 'DM Mono',monospace;letter-spacing:.08em}
+.public-player-gear-item small{font-size:10px;text-transform:capitalize;opacity:.7}
+/* Home market movers */
+.home-market-row strong{display:flex;align-items:center;gap:9px;min-width:0}
+/* Gear planner result table */
+.slot .wa-item{margin-right:2px}

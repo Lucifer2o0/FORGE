@@ -6,15 +6,9 @@ const api = createAPIClient({
   timeoutMs: 15000
 });
 
+// Same rule the WarEra client uses: `${media}/itemsv2/${iconImg || code + ".webp"}?v=4`.
 const MEDIA_BASE = "https://media.warera.io/images/itemsv2";
-
-const weaponAssets = [
-  { code: "gun", label: "Gun", file: "gun.webp?v=2" },
-  { code: "rifle", label: "Rifle", file: "rifle.webp?v=2" },
-  { code: "sniper", label: "Sniper", file: "sniper.webp?v=2" },
-  { code: "knife", label: "Knife", file: "knife.webp?v=2" },
-  { code: "tank", label: "Tank", file: "tank.webp?v=2" }
-];
+const MEDIA_VERSION = "v=4";
 
 async function imageExists(url) {
   try {
@@ -41,30 +35,27 @@ export default async function handler(req, res) {
     const items = config?.items && typeof config.items === "object" ? config.items : {};
     const candidates = new Map();
 
-    for (const [code, item] of Object.entries(items)) {
-      const iconFile = item?.iconImg;
-      if (typeof iconFile !== "string" || !/^[a-z0-9_-]+\.webp$/i.test(iconFile)) continue;
-
-      const base = code.replace(/\d+$/, "");
-      if (!["helmet", "chest", "pants", "gloves", "boots", "bread"].includes(base)) continue;
-      const file = iconFile.replace(/\.webp$/i, ".png") + "?v=1";
-      const url = MEDIA_BASE + "/" + file;
-      if (!candidates.has(url)) {
-        candidates.set(url, {
-          code: base,
-          label: base.charAt(0).toUpperCase() + base.slice(1),
-          src: url
-        });
-      }
+    for (const [key, item] of Object.entries(items)) {
+      const code = typeof item?.code === "string" ? item.code : key;
+      if (!/^[A-Za-z0-9]+$/.test(code)) continue;
+      const iconFile = typeof item?.iconImg === "string" && /^[A-Za-z0-9_-]+\.webp$/.test(item.iconImg) ? item.iconImg : code + ".webp";
+      const url = MEDIA_BASE + "/" + iconFile + "?" + MEDIA_VERSION;
+      candidates.set(code, {
+        code,
+        label: code.replace(/([A-Z])/g, " $1").replace(/^./, c => c.toUpperCase()),
+        type: item?.type ?? null,
+        rarity: item?.rarity ?? null,
+        src: url
+      });
     }
 
-    for (const weapon of weaponAssets) {
-      const url = MEDIA_BASE + "/" + weapon.file;
-      candidates.set(url, { code: weapon.code, label: weapon.label, src: url });
+    // Many codes share one picture (helmet1..helmet6 all use helmet.webp), so check each file once.
+    const fileChecks = new Map();
+    for (const asset of candidates.values()) {
+      if (!fileChecks.has(asset.src)) fileChecks.set(asset.src, imageExists(asset.src));
     }
-
     const checked = await Promise.all(
-      [...candidates.values()].map(async asset => ({ asset, exists: await imageExists(asset.src) }))
+      [...candidates.values()].map(async asset => ({ asset, exists: await fileChecks.get(asset.src) }))
     );
     const assets = checked.filter(result => result.exists).map(result => result.asset);
 

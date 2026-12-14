@@ -463,14 +463,12 @@ button:disabled{opacity:.55;cursor:wait;transform:none!important}
 .home-change.up{color:#9baa68}.home-change.down{color:#cf765d}
 .home-market-note,.home-muted{font-size:12px;line-height:1.6;color:var(--text-muted);margin-top:12px}
 
-/* Keep the home market summary panel filled to the same bottom edge as
-   the live-war panel, distributing the available vertical space between rows. */
+/* Keep the market panel aligned with the neighboring war panel without
+   stretching individual price rows; use a little extra breathing room. */
 .home-panels{align-items:stretch}
-.home-panels>.home-panel:nth-child(2){display:flex;flex-direction:column;min-height:100%}
-.home-panels>.home-panel:nth-child(2) #home-market-movers{flex:1;display:flex;flex-direction:column;min-height:0}
-.home-panels>.home-panel:nth-child(2) .home-market-columns{flex:none}
-.home-panels>.home-panel:nth-child(2) .home-market-row{flex:1;min-height:48px}
-.home-panels>.home-panel:nth-child(2)>.home-market-note{margin-top:12px}
+.home-panels>.home-panel:nth-child(2){min-height:100%}
+.home-market-row{padding:15px 10px}
+.home-market-row strong,.home-market-row>span,.home-change{line-height:1.35}
 
 .home-family{max-width:1240px;margin:0 auto;display:grid;grid-template-columns:1.1fr .9fr;gap:38px;align-items:center}
 .home-family>div:first-child{display:flex;flex-direction:column;align-items:flex-start;gap:14px}

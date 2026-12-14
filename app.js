@@ -114,7 +114,7 @@ document.querySelector('#module-kicker').textContent=m.kicker;
 document.querySelector('#module-title').textContent=m.module;
 document.querySelector('#module-symbol').textContent=m.symbol;
 document.querySelector('#module-content').innerHTML='<div class="empty-state"><div class="empty-icon">'+m.symbol+'</div><strong>'+m.empty+'</strong><span>'+m.detail+'</span></div>';
-if(key==='gear'){const frame=moduleContent.querySelector('.gear-embedded-frame');window.addEventListener('message',function gearHeight(event){if(event.origin!==window.location.origin||event.data?.type!=='sheikhdom-gear-height')return;if(frame&&frame.contentWindow===event.source)frame.style.height=Math.max(800,Number(event.data.height)||800)+'px';});}
+if(key==='gear'){const frame=moduleContent.querySelector('.gear-embedded-frame');window.addEventListener('message',function gearBridge(event){if(event.origin!==window.location.origin||!frame||frame.contentWindow!==event.source)return;if(event.data?.type==='sheikhdom-gear-height'){frame.style.height=Math.max(800,Number(event.data.height)||800)+'px';}else if(event.data?.type==='sheikhdom-gear-navigate'&&typeof event.data.path==='string'){cgo(event.data.path);}});}
 if(key==='market')loadEcoPrices();
 if(key==='build')renderBuildStart();
 if(key==='war'){loadWarOverview(new URLSearchParams(window.location.search).get('battle'));warRefreshTimer=setInterval(()=>{if(window.location.pathname==='/war')loadWarOverview(new URLSearchParams(window.location.search).get('battle'));},30000);}

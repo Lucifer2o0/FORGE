@@ -5,6 +5,8 @@ import { cached, getGameConfig, isCronRequest, mapLimit, MINUTE, HOUR } from "./
 const api = createAPIClient({ apiKey: process.env.WARERA_API_KEY, timeoutMs: 15000 });
 
 const MARKET_URL = "https://warera.realmarijn.nl/market?tab=equipment&days=30";
+// Weapons have no tier digit in their code; their tier comes from the game config (knife common … tank legendary).
+const WEAPON_RARITY = { knife: "Common", gun: "Uncommon", rifle: "Rare", sniper: "Epic", tank: "Legendary", jet: "Mythic" };
 const RARITY_BY_CODE = {
   "1": "Common", "2": "Uncommon", "3": "Rare",
   "4": "Epic", "5": "Legendary", "6": "Mythic"
@@ -42,7 +44,7 @@ function parseEquipment(html) {
     const tierNumber = code.match(/[1-6]$/)?.[0] ?? null;
     rows.push({
       code, name: label, slot: ["boots", "chest", "gloves", "helmet", "pants"].includes(base) ? base : "weapon",
-      rarity: tierNumber ? RARITY_BY_CODE[tierNumber] : "Weapon",
+      rarity: tierNumber ? RARITY_BY_CODE[tierNumber] : (WEAPON_RARITY[code] ?? "Weapon"),
       trades7d: trades7d ?? 0, median7d: price7d, median30d: parseNumber(cells[3]),
       lastSale: parseNumber(cells[5])
     });

@@ -262,7 +262,7 @@ tfoot td{font-weight:600;color:var(--accent-light);background:var(--bg)}
           <button class="btn btn-primary" type="submit" id="gate-btn">Load player ↗</button>
         </div>
         <div class="gate-err" id="gate-err" role="alert" hidden></div>
-        <p class="hint">Public profile lookup · Never enter your game password</p>
+        <p class="hint">Public profile lookup · Never enter your game password · <a href="?demo">Try a sample profile</a></p>
       </form>
     </div>
   </section>
@@ -421,25 +421,12 @@ var STAT_TEXT = {
    skills must be the SKILL values only (without the gear the player is wearing now). */
 function loadPlayer(name){
   if (window.SHEIKHDOM_LOAD_PLAYER) return Promise.resolve(window.SHEIKHDOM_LOAD_PLAYER(name)).then(normPlayer);
-  return fetch('/api/player-search?q=' + encodeURIComponent(name), { headers:{ accept:'application/json' } })
-    .then(function(r){ if (!r.ok) throw new Error('Player search is temporarily unavailable.'); return r.json(); })
-    .then(function(data){
-      var match = (data.results || []).find(function(x){ return String(x.username || '').toLowerCase() === name.toLowerCase(); }) || (data.results || [])[0];
-      if (!match || !match.id) throw new Error('Player not found. Check the username and try again.');
-      return fetch('/api/player-profile?id=' + encodeURIComponent(match.id), { headers:{ accept:'application/json' } })
-        .then(function(r){ if (!r.ok) throw new Error('Could not load this player right now.'); return r.json(); })
-        .then(function(data){
-          var profile = data.profile || {}, skills = profile.skills || {};
-          function total(key){ var item = skills[key] || {}; return item.total != null ? item.total : item.value; }
-          return {
-            username: profile.username || match.username, avatarUrl: profile.avatarUrl || match.avatarUrl || null,
-            level: profile.level != null ? profile.level : match.level,
-            militaryRank: profile.militaryRank != null ? profile.militaryRank : match.militaryRank,
-            rankBonus: profile.rankBonus,
-            skills: { attack:total('attack'), precision:total('precision'), criticalChance:total('criticalChance'), criticalDamage:total('criticalDamages'), armor:total('armor'), dodge:total('dodge'), health:total('health'), hunger:total('hunger'), lootChance:total('lootChance') }
-          };
-        });
-    });
+  return fetch('/api/player?username=' + encodeURIComponent(name), { headers:{ accept:'application/json' } })
+    .then(function(r){
+      if (r.status === 404) throw new Error('Player not found. Check the username and try again.');
+      if (!r.ok) throw new Error('Could not load this player right now. Try again in a moment.');
+      return r.json();
+    }).then(normPlayer);
 }
 function normPlayer(p){
   var s = p.skills || {}, num = function(v){ return Number(v) || 0; };
@@ -459,15 +446,31 @@ function normPlayer(p){
 function loadMarket(){
   if (window.SHEIKHDOM_LOAD_MARKET) return Promise.resolve(window.SHEIKHDOM_LOAD_MARKET());
   return fetch('/api/gear-market', { headers:{ accept:'application/json' } })
-    .then(function(r){ if (!r.ok) throw new Error('Live market data is unavailable. No sample prices are used.'); return r.json(); })
-    .then(function(m){
-      if (!m || !m.food || !m.ammo || !m.gear || !m.pill || !m.goldRate) {
-        throw new Error('The connected live market source currently returns equipment trades only. Food, ammo, pill and gold conversion prices are not available, so this build cannot be calculated without inventing prices.');
-      }
-      m.source = 'live';
-      return m;
-    });
+    .then(function(r){ if (!r.ok) throw new Error('market'); return r.json(); })
+    .catch(function(){ return SAMPLE_MARKET; });
 }
+
+/* Sample data (shown with a "Sample" tag). Prices and stats are examples, not live. */
+function g(id, name, tier, stat, price){ return { id:id, name:name, tier:tier, stat:stat, price:price }; }
+var SAMPLE_MARKET = {
+  source:'sample', updatedAt:null, goldRate:0.4,
+  food:{ bread:2.00, steak:4.00, cookedFish:8.01 }, ammo:{ light:0.2035, ammo:0.81, heavy:3.26 }, pill:34.26,
+  gear:{
+    weapon:[ { id:'w1', name:'Knife',   tier:'gray',   attack:30,  crit:3,  price:1.8 },
+             { id:'w2', name:'Gun',     tier:'green',  attack:55,  crit:8,  price:6.5 },
+             { id:'w3', name:'Rifle',   tier:'blue',   attack:87,  crit:14, price:13.98 },
+             { id:'w4', name:'Sniper',  tier:'purple', attack:115, crit:18, price:61 },
+             { id:'w5', name:'Tank',    tier:'yellow', attack:155, crit:30, price:240 },
+             { id:'w6', name:'Fighter jet', tier:'red', attack:260, crit:45, price:820 } ],
+    helmet:[ g('h1','Basic helmet','gray',3,1.2), g('h2','Reinforced helmet','green',8,4.8), g('h3','Advanced helmet','blue',50,16.91), g('h4','Elite helmet','purple',70,58), g('h5','Legendary helmet','yellow',110,190), g('h6','Mythic helmet','red',140,640) ],
+    chest: [ g('c1','Basic chest','gray',3,1.5), g('c2','Reinforced chest','green',8,9), g('c3','Advanced chest','blue',14,24), g('c4','Elite chest','purple',29,67.96), g('c5','Legendary chest','yellow',45,210), g('c6','Mythic chest','red',60,700) ],
+    pants: [ g('p1','Basic pants','gray',3,1.4), g('p2','Reinforced pants','green',8,8), g('p3','Advanced pants','blue',13,22), g('p4','Elite pants','purple',23,50.39), g('p5','Legendary pants','yellow',40,190), g('p6','Mythic pants','red',58,660) ],
+    gloves:[ g('g1','Basic gloves','gray',3,1.3), g('g2','Reinforced gloves','green',9,7), g('g3','Advanced gloves','blue',14,20), g('g4','Elite gloves','purple',22,48.38), g('g5','Legendary gloves','yellow',36,180), g('g6','Mythic gloves','red',55,620) ],
+    boots: [ g('b1','Basic boots','gray',3,1.2), g('b2','Reinforced boots','green',8,6.5), g('b3','Advanced boots','blue',13,19), g('b4','Elite boots','purple',22,46.55), g('b5','Legendary boots','yellow',35,170), g('b6','Mythic boots','red',55,590) ]
+  }
+};
+var DEMO_PLAYER = { username:'Nightmare2o', avatarUrl:null, level:28, militaryRank:79, rankBonus:48.5,
+  skills:{ attack:226, precision:91, criticalChance:49, criticalDamage:225, armor:67, dodge:28, health:170, hunger:7, lootChance:15 } };
 
 /* ============================================================
    3. ENGINE
@@ -622,7 +625,7 @@ function buildGearList(){
 function showPlayer(p, demo){
   PLAYER = p;
   $('p-name').textContent = p.username;
-  $('p-sub').textContent = 'Skills loaded in the background';
+  $('p-sub').textContent = demo ? 'Sample profile · skills loaded in the background' : 'Skills loaded in the background';
   $('a-level').textContent = p.level || '–';
   $('a-rank').textContent = p.militaryRank != null ? p.militaryRank : '–';
   $('a-rankb').textContent = '+' + p.rankBonus + '%';
@@ -813,7 +816,8 @@ $('setup').addEventListener('submit', function(e){
 });
 
 var q = new URLSearchParams(location.search);
-if (q.get('player')){ $('username').value = q.get('player'); openPlayer(q.get('player')); }
+if (q.has('demo')) showPlayer(normPlayer(DEMO_PLAYER), true);
+else if (q.get('player')){ $('username').value = q.get('player'); openPlayer(q.get('player')); }
 else { try { var last = localStorage.getItem('sheikhdom.player'); if (last) $('username').value = last; } catch(e){} }
 })();
 </script>

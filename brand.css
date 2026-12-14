@@ -929,3 +929,9 @@ button:disabled{opacity:.55;cursor:wait;transform:none!important}
 }
 /* The nav must not clip the Community dropdown (it scrolled instead of opening at mid widths) */
 .top-nav{overflow:visible}
+
+/* Build planner: three stat tiles, goal estimate line */
+.build-stat-strip{grid-template-columns:repeat(3,minmax(0,1fr))}
+.build-goal-line{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:12px 0 4px;padding:11px 13px;border:1px solid #3a2f24;border-radius:7px;background:#0d0b09}
+.build-goal-line span{font:9px 'DM Mono';letter-spacing:.6px;color:var(--muted)}
+.build-goal-line b{font-size:15px;color:#e6d3b3}

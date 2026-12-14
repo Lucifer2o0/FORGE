@@ -1,3 +1,7 @@
+import { createAPIClient } from "@wareraprojects/api";
+
+const api = createAPIClient({ apiKey: process.env.WARERA_API_KEY, timeoutMs: 15000 });
+
 const MARKET_URL = "https://warera.realmarijn.nl/market?tab=equipment&days=30";
 const RARITY_BY_CODE = {
   "1": "Common", "2": "Uncommon", "3": "Rare",
@@ -55,8 +59,20 @@ export default async function handler(req, res) {
       signal: AbortSignal.timeout(12000)
     });
     if (!response.ok) throw new Error("Equipment market source returned " + response.status);
-    const html = await response.text();
-    const items = parseEquipment(html);
+    const [html, config] = await Promise.all([response.text(), api.gameConfig.getGameConfig()]);
+    const items = parseEquipment(html).map(item => {
+      const raw = config?.items?.[item.code] ?? {};
+      const skills = raw.skills ?? {};
+      const stats = {};
+      for (const [key, value] of Object.entries(skills)) {
+        const amount = typeof value === "number" ? value : Number(value?.total ?? value?.value);
+        if (Number.isFinite(amount)) stats[key] = amount;
+      }
+      if (raw.attack !== undefined) stats.attack = Number(raw.attack);
+      if (raw.criticalChance !== undefined) stats.criticalChance = Number(raw.criticalChance);
+      if (raw.crit !== undefined) stats.crit = Number(raw.crit);
+      return { ...item, stats: Object.keys(stats).length ? stats : null, url: null };
+    });
     if (!items.length) throw new Error("Could not parse live equipment trades from the source.");
     res.setHeader("Cache-Control", "public, s-maxage=300, stale-while-revalidate=600");
     return res.status(200).json({

@@ -225,7 +225,6 @@ tfoot td{font-weight:600;color:var(--accent-light);background:var(--bg)}
       <span class="brand-t"><b>Sheikhdom</b><span>شيخدوم</span></span>
     </a>
     <nav class="main" aria-label="Main">
-      <a href="/combat"><i aria-hidden="true">⚔</i>Combat</a>
       <a href="/market"><i aria-hidden="true">◈</i>Market</a>
       <a href="/build"><i aria-hidden="true">⌘</i>Build</a>
       <a href="/gear" aria-current="page"><i aria-hidden="true">⬡</i>Gear</a>
@@ -262,7 +261,7 @@ tfoot td{font-weight:600;color:var(--accent-light);background:var(--bg)}
           <button class="btn btn-primary" type="submit" id="gate-btn">Load player ↗</button>
         </div>
         <div class="gate-err" id="gate-err" role="alert" hidden></div>
-        <p class="hint">Public profile lookup · Never enter your game password · <a href="?demo">Try a sample profile</a></p>
+        <p class="hint">Public profile lookup · Never enter your game password</p>
       </form>
     </div>
   </section>
@@ -352,7 +351,7 @@ tfoot td{font-weight:600;color:var(--accent-light);background:var(--bg)}
 <footer>
   <div class="wrap foot">
     <div class="foot-l"><span class="logo"><img src="logo.webp" alt="Sheikhdom wolf emblem" width="40" height="40"></span><span>© Sheikhdom — شيخدوم</span></div>
-    <nav aria-label="Footer"><a href="/combat">Combat</a><a href="/market">Market</a><a href="/build">Build</a><a href="/gear">Gear</a><a href="/player">Player</a><a href="/war">War</a><a href="/analyzer">Analyzer</a></nav>
+    <nav aria-label="Footer"><a href="/market">Market</a><a href="/build">Build</a><a href="/gear">Gear</a><a href="/player">Player</a><a href="/war">War</a><a href="/analyzer">Analyzer</a></nav>
   </div>
   <div class="wrap disclaimer">Independent project · Not affiliated with WarEra</div>
 </footer>
@@ -420,57 +419,62 @@ var STAT_TEXT = {
    skills: { attack, precision, criticalChance, criticalDamage, armor, dodge, health, hunger, lootChance } }
    skills must be the SKILL values only (without the gear the player is wearing now). */
 function loadPlayer(name){
-  if (window.SHEIKHDOM_LOAD_PLAYER) return Promise.resolve(window.SHEIKHDOM_LOAD_PLAYER(name)).then(normPlayer);
-  return fetch('/api/player?username=' + encodeURIComponent(name), { headers:{ accept:'application/json' } })
-    .then(function(r){
-      if (r.status === 404) throw new Error('Player not found. Check the username and try again.');
-      if (!r.ok) throw new Error('Could not load this player right now. Try again in a moment.');
-      return r.json();
-    }).then(normPlayer);
+  return fetch('/api/player-search?q=' + encodeURIComponent(name), { headers:{ accept:'application/json' } })
+    .then(function(r){ if (!r.ok) throw new Error('Player search is temporarily unavailable.'); return r.json(); })
+    .then(function(data){
+      var matches = Array.isArray(data.results) ? data.results : [];
+      var player = matches.find(function(x){ return String(x.username || '').toLowerCase() === name.toLowerCase(); });
+      if (!player) throw new Error('Player not found. Check the username and try again.');
+      return fetch('/api/player-profile?id=' + encodeURIComponent(player.id), { headers:{ accept:'application/json' } })
+        .then(function(r){ if (!r.ok) throw new Error('Could not load this player profile.'); return r.json(); })
+        .then(function(data){ if (!data.profile) throw new Error('Player profile data is unavailable.'); return normPlayer(data.profile); });
+    });
 }
 function normPlayer(p){
-  var s = p.skills || {}, num = function(v){ return Number(v) || 0; };
+  var raw = p.skills || {};
+  function skill(key){ var s = raw[key] || {}; return Number(s.total ?? s.value ?? s.currentBarValue) || 0; }
   return {
     username: String(p.username || 'Player'), avatarUrl: p.avatarUrl || null,
-    level: num(p.level), militaryRank: p.militaryRank != null ? p.militaryRank : null, rankBonus: num(p.rankBonus),
-    s: { attack:num(s.attack), precision:num(s.precision), criticalChance:num(s.criticalChance), criticalDamage:num(s.criticalDamage),
-         armor:num(s.armor), dodge:num(s.dodge), health:num(s.health) || 100, hunger:num(s.hunger), lootChance:num(s.lootChance) }
+    level: Number(p.level) || 0, militaryRank: p.militaryRank != null ? p.militaryRank : null,
+    rankBonus: null,
+    s: { attack:skill('attack'), precision:skill('precision'), criticalChance:skill('criticalChance'),
+         criticalDamage:skill('criticalDamages') || skill('criticalDamage'), armor:skill('armor'), dodge:skill('dodge'),
+         health:skill('health') || 100, hunger:skill('hunger'), lootChance:skill('lootChance') }
   };
 }
 
-/* Market: resolve to
-   { source:'live'|'sample', updatedAt, goldRate (€ per gold),
-     food:{bread,steak,cookedFish}, ammo:{light,ammo,heavy}, pill,
-     gear:{ weapon:[{id,name,tier,attack,crit,price,url?}], helmet:[{id,name,tier,stat,price,url?}], chest, pants, gloves, boots } }
-   tier is one of gray, green, blue, purple, yellow, red. Send the listings you want considered (cheapest rolls of each tier). */
+/* Live market adapter: only prices and equipment records returned by project APIs are used. */
 function loadMarket(){
-  if (window.SHEIKHDOM_LOAD_MARKET) return Promise.resolve(window.SHEIKHDOM_LOAD_MARKET());
-  return fetch('/api/gear-market', { headers:{ accept:'application/json' } })
-    .then(function(r){ if (!r.ok) throw new Error('market'); return r.json(); })
-    .catch(function(){ return SAMPLE_MARKET; });
+  return Promise.all([
+    fetch('/api/gear-market', { headers:{ accept:'application/json' } }).then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.error||'Live equipment prices are unavailable.');return d;});}),
+    fetch('/api/market-history', { headers:{ accept:'application/json' } }).then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.error||'Live consumable prices are unavailable.');return d;});})
+  ]).then(function(results){
+    var equipment=results[0], general=results[1], prices={};
+    (general.items||[]).forEach(function(x){prices[x.code]=Number(x.price);});
+    var tierMap={Common:'gray',Uncommon:'green',Rare:'blue',Epic:'purple',Legendary:'yellow',Mythic:'red'};
+    var gear={weapon:[],helmet:[],chest:[],pants:[],gloves:[],boots:[]};
+    (equipment.items||[]).forEach(function(item){
+      if (!Number.isFinite(Number(item.median7d)) || Number(item.median7d)<=0 || !item.stats) return;
+      var stats=item.stats, slot=item.slot, tier=tierMap[item.rarity]||'gray';
+      if(!gear[slot])return;
+      if(slot==='weapon'){
+        var attack=Number(stats.attack),crit=Number(stats.criticalChance ?? stats.crit);
+        if(!Number.isFinite(attack)||!Number.isFinite(crit))return;
+        gear.weapon.push({id:item.code,name:item.name,tier:tier,attack:attack,crit:crit,price:Number(item.median7d),url:item.url||null});
+      }else{
+        var key={helmet:'criticalDamages',chest:'armor',pants:'armor',gloves:'precision',boots:'dodge'}[slot];
+        var stat=Number(stats[key] ?? stats.stat);
+        if(!Number.isFinite(stat))return;
+        gear[slot].push({id:item.code,name:item.name,tier:tier,stat:stat,price:Number(item.median7d),url:item.url||null});
+      }
+    });
+    var food={bread:prices.bread,steak:prices.steak,cookedFish:prices.cookedFish};
+    var ammo={light:prices.lightAmmo,ammo:prices.ammo,heavy:prices.heavyAmmo};
+    if(!Object.values(gear).some(function(list){return list.length;}))throw new Error('Live equipment prices or official item stats are unavailable; no estimated gear was inserted.');
+    if(!Object.values(food).some(function(v){return Number.isFinite(v)&&v>0;}))throw new Error('Live food prices are unavailable; the optimizer cannot calculate a real build cost.');
+    return {source:'live',updatedAt:equipment.updatedAt||general.fetchedAt||null,goldRate:null,food:food,ammo:ammo,pill:null,gear:gear};
+  });
 }
-
-/* Sample data (shown with a "Sample" tag). Prices and stats are examples, not live. */
-function g(id, name, tier, stat, price){ return { id:id, name:name, tier:tier, stat:stat, price:price }; }
-var SAMPLE_MARKET = {
-  source:'sample', updatedAt:null, goldRate:0.4,
-  food:{ bread:2.00, steak:4.00, cookedFish:8.01 }, ammo:{ light:0.2035, ammo:0.81, heavy:3.26 }, pill:34.26,
-  gear:{
-    weapon:[ { id:'w1', name:'Knife',   tier:'gray',   attack:30,  crit:3,  price:1.8 },
-             { id:'w2', name:'Gun',     tier:'green',  attack:55,  crit:8,  price:6.5 },
-             { id:'w3', name:'Rifle',   tier:'blue',   attack:87,  crit:14, price:13.98 },
-             { id:'w4', name:'Sniper',  tier:'purple', attack:115, crit:18, price:61 },
-             { id:'w5', name:'Tank',    tier:'yellow', attack:155, crit:30, price:240 },
-             { id:'w6', name:'Fighter jet', tier:'red', attack:260, crit:45, price:820 } ],
-    helmet:[ g('h1','Basic helmet','gray',3,1.2), g('h2','Reinforced helmet','green',8,4.8), g('h3','Advanced helmet','blue',50,16.91), g('h4','Elite helmet','purple',70,58), g('h5','Legendary helmet','yellow',110,190), g('h6','Mythic helmet','red',140,640) ],
-    chest: [ g('c1','Basic chest','gray',3,1.5), g('c2','Reinforced chest','green',8,9), g('c3','Advanced chest','blue',14,24), g('c4','Elite chest','purple',29,67.96), g('c5','Legendary chest','yellow',45,210), g('c6','Mythic chest','red',60,700) ],
-    pants: [ g('p1','Basic pants','gray',3,1.4), g('p2','Reinforced pants','green',8,8), g('p3','Advanced pants','blue',13,22), g('p4','Elite pants','purple',23,50.39), g('p5','Legendary pants','yellow',40,190), g('p6','Mythic pants','red',58,660) ],
-    gloves:[ g('g1','Basic gloves','gray',3,1.3), g('g2','Reinforced gloves','green',9,7), g('g3','Advanced gloves','blue',14,20), g('g4','Elite gloves','purple',22,48.38), g('g5','Legendary gloves','yellow',36,180), g('g6','Mythic gloves','red',55,620) ],
-    boots: [ g('b1','Basic boots','gray',3,1.2), g('b2','Reinforced boots','green',8,6.5), g('b3','Advanced boots','blue',13,19), g('b4','Elite boots','purple',22,46.55), g('b5','Legendary boots','yellow',35,170), g('b6','Mythic boots','red',55,590) ]
-  }
-};
-var DEMO_PLAYER = { username:'Nightmare2o', avatarUrl:null, level:28, militaryRank:79, rankBonus:48.5,
-  skills:{ attack:226, precision:91, criticalChance:49, criticalDamage:225, armor:67, dodge:28, health:170, hunger:7, lootChance:15 } };
 
 /* ============================================================
    3. ENGINE
@@ -628,7 +632,7 @@ function showPlayer(p, demo){
   $('p-sub').textContent = demo ? 'Sample profile · skills loaded in the background' : 'Skills loaded in the background';
   $('a-level').textContent = p.level || '–';
   $('a-rank').textContent = p.militaryRank != null ? p.militaryRank : '–';
-  $('a-rankb').textContent = '+' + p.rankBonus + '%';
+  $('a-rankb').textContent = p.rankBonus == null ? 'Unavailable' : '+' + p.rankBonus + '%';
   var av = $('av'); av.textContent = ''; av.appendChild(h('span',null,(p.username.charAt(0) || '?').toUpperCase()));
   var url = p.avatarUrl && safeUrl(p.avatarUrl);
   if (url){ var im = document.createElement('img'); im.alt = ''; im.referrerPolicy = 'no-referrer'; im.onload = function(){ av.textContent = ''; av.appendChild(im); }; im.src = url; }
@@ -662,7 +666,7 @@ function readSetup(){
   var use = { weapon:true, helmet:true, chest:true, pants:true, gloves:true, boots:true, ammo: $('use-ammo').checked };
   var pill = $('pill').checked;
   return {
-    p: PLAYER.s, rank: PLAYER.rankBonus / 100, country: country / 100, bounty: bounty, pill: pill,
+    p: PLAYER.s, rank: (PLAYER.rankBonus || 0) / 100, country: country / 100, bounty: bounty, pill: pill,
     pillMult: pill ? 1 + GAME.pillBonus : 1, hours: pill ? GAME.pillHours : GAME.dayHours,
     food: $('food').value, use: use, rar: rar,
     objective: document.querySelector('input[name=obj]:checked').value,

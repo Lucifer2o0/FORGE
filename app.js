@@ -408,14 +408,7 @@ function renderCombatSearchForm(){
     const id=input.value.trim();
     if(id)loadCombatDetails(id);
   });
-  const planner=document.createElement('section');
-  planner.className='combat-gear-planner';
-  planner.innerHTML='<div class="combat-gear-head"><div><span class="combat-gear-kicker">GEAR WORKSPACE</span><h2>Combat Gear Planner</h2><p>Load a public player profile and inspect real equipment-market medians. Missing or unavailable prices stay blank — no sample values.</p></div></div><form class="combat-gear-lookup" id="combat-gear-form"><label for="combat-gear-player">WARERA USERNAME</label><div class="combat-gear-row"><input id="combat-gear-player" name="username" placeholder="Enter player username" maxlength="40" autocomplete="off" required><button type="submit">LOAD PLAYER ↗</button></div></form><div class="combat-gear-status" id="combat-gear-status" aria-live="polite">Player and market data are loaded only when requested.</div><div class="combat-gear-results" id="combat-gear-results"></div>';
-  planner.querySelector('#combat-gear-form').addEventListener('submit',event=>{
-    event.preventDefault();
-    loadCombatGear(planner.querySelector('#combat-gear-player').value.trim(),planner);
-  });
-  moduleContent.append(intro,form,planner);
+  moduleContent.append(intro,form);
 }
 
 async function loadCombatGear(username,root){

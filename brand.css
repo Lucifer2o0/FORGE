@@ -885,3 +885,45 @@ button:disabled{opacity:.55;cursor:wait;transform:none!important}
   .top-nav>.nav-item,.top-nav .nav-item.community-toggle{padding:8px 4px;font-size:12px;letter-spacing:.4px}
   .top-nav .nav-caret{display:none}
 }
+
+/* Phone polish (Dec 2026, round 2) */
+.nav-caret{display:inline-block;width:6px;height:6px;margin-left:7px;font-size:0;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:translateY(-3px) rotate(45deg);opacity:.75}
+.nav-dropdown.is-open .nav-caret{transform:translateY(1px) rotate(225deg)}
+@media(max-width:620px){
+  /* compact header: smaller brand, lighter "Open WarEra" link, clear active tab */
+  .topbar{padding:10px 16px 0;row-gap:4px}
+  .logo-mark{width:38px;height:38px;flex-basis:38px}
+  .brand-lockup strong{font-size:18px}
+  .brand-lockup small{font-size:11px;margin-top:1px}
+  .game-link{min-height:36px;padding:0 12px;font-size:11px;border-radius:9px}
+  .top-nav .nav-item{min-height:42px}
+  .top-nav .nav-item.active{color:var(--accent-light);box-shadow:inset 0 -2px 0 var(--accent);border-radius:0}
+  /* hero: centered, no repeated name, smaller emblem so the next section shows */
+  .family-hero{flex-direction:column;margin:0 -16px;padding:30px 16px 36px;gap:22px;text-align:center}
+  .family-hero-name{display:none}
+  .family-hero-copy{gap:16px;align-items:center;align-self:stretch;width:100%}
+  .family-hero-title{text-align:center;align-items:center;font-size:clamp(28px,8.4vw,36px)}
+  .family-hero-description{text-align:center;font-size:16px}
+  .family-hero-actions{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .family-button{min-height:50px;padding:0 14px;font-size:15px;width:auto}
+  .family-hero-emblem{order:-1;flex-basis:auto;width:min(52vw,210px);max-width:210px;margin:0 auto}
+  /* tools as compact rows instead of tall cards */
+  .home-section{padding:40px 16px}
+  .home-section-head{margin-bottom:22px}
+  .home-tools-grid{gap:10px}
+  .home-tool-card{display:grid;grid-template-columns:34px minmax(0,1fr) auto;align-items:center;column-gap:12px;row-gap:2px;padding:14px 16px;min-height:0;border-radius:12px}
+  .home-tool-card>span{grid-row:1/3;font-size:22px;text-align:center}
+  .home-tool-card h3{margin:0;font-size:16px}
+  .home-tool-card p{grid-column:2;margin:0;font-size:13px;line-height:1.5}
+  .home-tool-card>b{grid-column:3;grid-row:1/3;margin:0;padding:0;font-size:0}
+  .home-tool-card>b:after{content:"↗";font-size:18px;color:var(--accent)}
+  #home-war-list>.home-war-card:nth-child(n+4){display:none}
+  .page-heading{align-items:flex-start;padding:28px 0 18px;gap:10px}
+  .page-heading>div{width:100%}
+  .heading-tag{text-align:left}
+  .nav-dropdown:has(.nav-subitem.active) .community-toggle{color:var(--accent-light);box-shadow:inset 0 -2px 0 var(--accent)}
+  .community-unit-summary{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .community-unit-summary .community-stat{padding:10px 8px}
+  /* tiny mono labels are hard to read on a phone */
+  .heading-tag,.search-foot,.asset-note,.panel-kicker{font-size:11px}
+}

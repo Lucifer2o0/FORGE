@@ -60,8 +60,14 @@ async function loadHomeDashboard(){
   }
   if(marketResult.status==='fulfilled'){
     const items=Array.isArray(marketResult.value.items)?marketResult.value.items:[];
-    const movers=items.filter(x=>Number.isFinite(x.change24h)).sort((a,b)=>Math.abs(b.change24h)-Math.abs(a.change24h)).slice(0,5);
-    const displayItems=movers.length?movers:items.slice(0,5);
+    const movers=items.filter(x=>Number.isFinite(x.change24h)).sort((a,b)=>Math.abs(b.change24h)-Math.abs(a.change24h));
+    // Show up to eight market items: strongest 24h movers first, then fill
+    // remaining slots with current-priced items that have no daily baseline yet.
+    const displayItems=[
+      ...movers,
+      ...items.filter(item=>!Number.isFinite(item.change24h))
+        .sort((a,b)=>a.name.localeCompare(b.name))
+    ].slice(0,8);
     if(marketBox){
       marketBox.replaceChildren();
       const columns=document.createElement('div');columns.className='home-market-columns';

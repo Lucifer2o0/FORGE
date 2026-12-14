@@ -1,0 +1,821 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0D0B09">
+<title>Gear Planner — Sheikhdom</title>
+<meta name="description" content="Enter your WarEra name, set the fight, and get the gear to use with current market prices.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Reem+Kufi:wght@500;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap">
+<style>
+/* Layout concept: setup in two cards (fight settings | gear checklist), one big Build button, then a result block in the order Damage / Cost / Bounty / Loot, usage chips, gear table. */
+:root{
+  --bg:#0D0B09; --surface:#1A1612; --border:#3A2F24;
+  --accent:#C8A57A; --accent-light:#E6D3B3; --accent-dark:#A8834F; --copper:#8C6A3F;
+  --text:#F2E8D5; --text-muted:#A89C88; --success:#7A8B4F; --danger:#B5503C;
+  --metal:linear-gradient(135deg,#E6D3B3,#C8A57A,#8C6A3F);
+  /* item rarity colors (game convention), used only on tier badges */
+  --r-gray:#A89C88; --r-green:#8FA55A; --r-blue:#7FA3C7; --r-purple:#AE92CF; --r-yellow:#D9B65A; --r-red:#D07460;
+  --display:'Cinzel','Reem Kufi',Georgia,serif;
+  --body:'IBM Plex Sans Arabic','Segoe UI',Tahoma,sans-serif;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{color-scheme:dark;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text);font-family:var(--body);font-size:16px;line-height:1.6;-webkit-text-size-adjust:100%}
+img{max-width:100%;display:block}
+a{color:var(--text-muted);text-decoration:none;transition:color .18s}
+a:hover{color:var(--accent-light)}
+button,input,select{font-family:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1,h2,h3,p,ol,ul,dl,dd{margin:0}
+ol,ul{padding:0;list-style:none}
+.wrap{max-width:1200px;margin:0 auto;padding-left:max(24px,env(safe-area-inset-left,0px));padding-right:max(24px,env(safe-area-inset-right,0px))}
+.ic{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto}
+.eyebrow{font-size:13px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--accent)}
+.num{font-variant-numeric:tabular-nums}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 24px;border-radius:10px;font-size:15px;font-weight:600;cursor:pointer;border:1px solid transparent;transition:background .18s,border-color .18s,color .18s}
+.btn-primary{background:var(--accent);color:var(--bg)}
+.btn-primary:hover:not(:disabled){background:var(--accent-dark)}
+.btn-ghost{background:transparent;color:var(--text);border-color:var(--border);font-weight:500}
+.btn-ghost:hover:not(:disabled){border-color:var(--accent);color:var(--accent-light)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn-lg{min-height:56px;font-size:17px;letter-spacing:.04em;width:100%}
+
+/* header / footer */
+header.top{border-bottom:1px solid var(--border)}
+.top-in{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;padding-block:16px}
+.brand{display:flex;align-items:center;gap:12px}
+.logo{width:44px;height:44px;border-radius:50%;overflow:hidden;border:1px solid var(--border);flex:0 0 auto}
+.logo img{width:100%;height:100%;object-fit:cover;transform:scale(1.08)}
+.brand-t{display:flex;flex-direction:column;line-height:1.15}
+.brand-t b{font-family:var(--display);font-size:22px;letter-spacing:.06em;color:var(--accent-light)}
+.brand-t span{font-family:'Reem Kufi',sans-serif;font-size:13px;font-weight:500;color:var(--text-muted)}
+nav.main{display:flex;flex-wrap:wrap;gap:6px 22px;font-size:15px}
+nav.main a{display:inline-flex;align-items:center;gap:6px;min-height:44px}
+nav.main i{font-style:normal;color:var(--accent);font-size:14px}
+nav.main a[aria-current="page"]{color:var(--accent-light);box-shadow:inset 0 -2px 0 var(--accent)}
+.open-link{font-size:13px;font-weight:600;letter-spacing:.1em;text-transform:uppercase}
+footer{background:var(--surface);border-top:1px solid var(--border);margin-top:72px}
+.foot{padding-block:32px;display:flex;flex-wrap:wrap;gap:20px;align-items:center;justify-content:space-between}
+.foot .logo{width:40px;height:40px}
+.foot-l{display:flex;align-items:center;gap:12px;font-size:14px;color:var(--text-muted)}
+.foot nav{display:flex;flex-wrap:wrap;gap:4px 20px;font-size:14px}
+.foot nav a{min-height:44px;display:inline-flex;align-items:center}
+.disclaimer{padding-bottom:28px;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--text-muted)}
+
+/* page head */
+.pagehead{padding-block:48px 28px;display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px}
+.pagehead h1{font-family:var(--display);font-size:clamp(34px,5vw,52px);line-height:1.1;font-weight:700;color:var(--accent-light);letter-spacing:.02em;margin-top:8px}
+.pagehead p{color:var(--text-muted);margin-top:8px;max-width:600px;font-size:17px}
+.tag{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--text-muted);border:1px solid var(--border);border-radius:999px;padding:3px 12px}
+.tag::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--accent)}
+.tag.live::before{background:var(--success)}
+
+/* cards & fields */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:24px;min-width:0}
+.card>h2{font-family:var(--display);font-size:22px;color:var(--accent-light);letter-spacing:.03em;margin-bottom:4px}
+.card>.sub{color:var(--text-muted);font-size:14px;margin-bottom:18px}
+.field{display:flex;flex-direction:column;gap:6px;margin-top:18px}
+.field label.lbl,.lbl{font-size:12px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--text-muted)}
+.field input[type=number],.field input[type=text],.field select{min-height:48px;width:100%;padding:0 14px;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:10px;font-size:16px}
+.field select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--text-muted) 50%),linear-gradient(135deg,var(--text-muted) 50%,transparent 50%);background-position:calc(100% - 20px) 21px,calc(100% - 15px) 21px;background-size:5px 5px;background-repeat:no-repeat;padding-right:36px}
+.field input::placeholder{color:var(--text-muted)}
+.field input[aria-invalid="true"]{border-color:var(--danger)}
+.hint{font-size:13px;color:var(--text-muted)}
+.err{font-size:13px;color:var(--text);display:flex;gap:8px;align-items:center}
+.err::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--danger);flex:0 0 auto}
+.check{display:flex;align-items:center;gap:12px;min-height:44px;cursor:pointer;font-size:16px}
+.check input{width:22px;height:22px;accent-color:var(--accent);flex:0 0 auto;cursor:pointer}
+.check small{font-size:12px;color:var(--text-muted);margin-left:2px}
+.sep{height:1px;background:var(--border);margin-top:20px}
+
+/* gate & strip */
+.gate-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:32px;display:flex;flex-wrap:wrap;gap:32px;align-items:center}
+.gate-card .txt{flex:1 1 320px;min-width:0;display:flex;flex-direction:column;gap:8px}
+.gate-card h2{font-family:var(--display);font-size:26px;color:var(--accent-light)}
+.gate-card p{color:var(--text-muted)}
+.gate-form{flex:1 1 360px;min-width:0;display:flex;flex-direction:column;gap:10px}
+.gate-row{display:flex;flex-wrap:wrap;gap:10px}
+.gate-row input{flex:1 1 220px;min-width:0;min-height:48px;padding:0 14px;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:10px;font-size:16px}
+.gate-row input::placeholder{color:var(--text-muted)}
+.gate-err{font-size:14px;border:1px solid var(--border);border-radius:10px;padding:10px 14px;display:flex;gap:10px;align-items:center;background:var(--bg)}
+.gate-err::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--danger);flex:0 0 auto}
+.strip{display:flex;flex-wrap:wrap;align-items:center;gap:16px;margin-bottom:24px}
+.strip .av{width:52px;height:52px;border-radius:50%;padding:2px;background:var(--metal);flex:0 0 auto}
+.strip .av div{width:100%;height:100%;border-radius:50%;background:var(--bg);display:flex;align-items:center;justify-content:center;font-family:var(--display);font-size:22px;font-weight:700;color:var(--accent-light);overflow:hidden}
+.strip .av img{width:100%;height:100%;object-fit:cover}
+.strip .nm{flex:1 1 200px;min-width:0;display:flex;flex-direction:column;line-height:1.3}
+.strip .nm b{font-family:var(--display);font-size:22px;color:var(--text);overflow-wrap:anywhere}
+.strip .nm span{font-size:13px;color:var(--text-muted)}
+
+/* setup layout */
+.setup{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:24px;align-items:start}
+.auto{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.auto div{border:1px solid var(--border);background:var(--bg);border-radius:12px;padding:12px 16px;display:flex;flex-direction:column;min-width:0}
+.auto .k{font-size:12px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--text-muted)}
+.auto b{font-family:var(--display);font-size:30px;line-height:1.15;color:var(--accent-light);font-variant-numeric:tabular-nums}
+.auto b small{font-family:var(--body);font-size:14px;font-weight:500;color:var(--text);margin-left:8px}
+.auto .ok{font-size:12px;color:var(--text-muted);display:flex;align-items:center;gap:6px}
+.auto .ok::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--success)}
+.seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.seg label{position:relative;display:block;cursor:pointer}
+.seg input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.seg span{display:flex;align-items:center;gap:12px;border:1px solid var(--border);background:var(--bg);border-radius:12px;padding:12px 14px;min-height:60px;transition:border-color .18s,background .18s}
+.seg label:hover span{border-color:var(--copper)}
+.seg input:checked+span{border-color:var(--accent);background:rgba(200,165,122,.08)}
+.seg input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
+.seg .ico{width:38px;height:38px;border-radius:10px;border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:22px;color:var(--accent);flex:0 0 auto}
+.seg input:checked+span .ico{background:var(--accent);border-color:var(--accent);color:var(--bg)}
+.seg b{font-family:var(--display);letter-spacing:.06em;font-size:16px;display:block;line-height:1.2}
+.seg small{display:block;font-size:12px;color:var(--text-muted);line-height:1.3}
+.gear-list{display:flex;flex-direction:column;gap:10px}
+.gear{display:flex;align-items:center;gap:14px;border:1px solid var(--border);background:var(--bg);border-radius:12px;padding:10px 14px;min-height:60px;cursor:pointer;transition:border-color .18s,opacity .18s}
+.gear:hover{border-color:var(--copper)}
+.gear{--rc:var(--accent)}
+.gear[data-c=gray]{--rc:var(--r-gray)}.gear[data-c=green]{--rc:var(--r-green)}.gear[data-c=blue]{--rc:var(--r-blue)}.gear[data-c=purple]{--rc:var(--r-purple)}.gear[data-c=yellow]{--rc:var(--r-yellow)}.gear[data-c=red]{--rc:var(--r-red)}
+.gear:has(input:checked){border-color:var(--rc)}
+.gear:has(input:not(:checked)){opacity:.6}
+.gear .gi{width:40px;height:40px;border-radius:10px;border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:23px;color:var(--accent);flex:0 0 auto}
+.gear .gi{color:var(--rc)}
+.gear:has(input:checked) .gi{background:var(--rc);border-color:var(--rc);color:var(--bg)}
+.gear .gt b{color:var(--rc)}
+.gear.plain .gt b{color:var(--text)}
+.gear-sep{font-size:12px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--text-muted);margin-top:8px}
+.gear .gt{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.3}
+.gear .gt b{font-weight:600}
+.gear .gt small{font-size:13px;color:var(--text-muted)}
+.gear input{width:22px;height:22px;accent-color:var(--rc);cursor:pointer;flex:0 0 auto}
+.gear:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+.buildbar{margin-top:24px;display:flex;flex-direction:column;gap:10px}
+
+/* result */
+.result{margin-top:40px;display:flex;flex-direction:column;gap:16px}
+.res-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px}
+.res-head h2{font-family:var(--display);font-size:30px;color:var(--accent-light);letter-spacing:.03em}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.kpi{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:18px 20px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.kpi h3{font-size:12px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--text-muted)}
+.kpi .big{font-family:var(--display);font-size:32px;line-height:1.1;font-weight:700;color:var(--accent-light);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.kpi dl{display:grid;grid-template-columns:1fr auto;gap:4px 12px;font-size:14px;border-top:1px solid var(--border);padding-top:10px}
+.kpi dt{color:var(--text-muted)}
+.kpi dd{text-align:right;font-variant-numeric:tabular-nums;font-weight:500}
+.note{font-size:14px;color:var(--text-muted);border:1px solid var(--border);border-radius:12px;padding:12px 16px;background:var(--surface)}
+.note b{color:var(--text);font-weight:600}
+.chips6{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
+.chip6{border:1px solid var(--border);border-radius:12px;padding:12px 16px;background:var(--surface);display:flex;flex-direction:column;min-width:0}
+.chip6 span{font-size:12px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--text-muted)}
+.chip6 b{font-size:20px;font-weight:600;color:var(--text);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.stack{display:flex;flex-wrap:wrap;gap:8px}
+.stack li{display:inline-flex;gap:8px;align-items:baseline;border:1px solid var(--border);border-radius:999px;padding:3px 14px;font-size:14px;background:var(--surface)}
+.stack li span{color:var(--text-muted)}
+.stack li b{font-variant-numeric:tabular-nums;color:var(--accent-light)}
+.tbl{overflow-x:auto;border:1px solid var(--border);border-radius:14px;background:var(--surface)}
+table{width:100%;border-collapse:collapse;font-size:15px;min-width:720px}
+caption{text-align:left;font-family:var(--display);font-size:20px;color:var(--accent-light);padding:18px 20px 8px}
+th{font-size:12px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--text-muted);text-align:left;padding:10px 20px}
+td{padding:13px 20px;border-top:1px solid var(--border);vertical-align:middle;font-variant-numeric:tabular-nums}
+td.r,th.r{text-align:right}
+tr.skip td{color:var(--text-muted)}
+.slot{display:flex;align-items:center;gap:10px;font-weight:600}
+.slot .ic{font-size:20px;color:var(--accent)}
+.badge{display:inline-block;font-size:12px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;border:1px solid currentColor;border-radius:6px;padding:1px 9px}
+.badge.gray{color:var(--r-gray)}.badge.green{color:var(--r-green)}.badge.blue{color:var(--r-blue)}.badge.purple{color:var(--r-purple)}.badge.yellow{color:var(--r-yellow)}.badge.red{color:var(--r-red)}
+tfoot td{font-weight:600;color:var(--accent-light);background:var(--bg)}
+.lnk{font-size:13px;margin-left:8px;color:var(--accent)}
+.notes{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--text-muted);list-style:disc;padding-left:20px}
+.notes li{list-style:disc}
+
+@media (max-width:1000px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.chips6{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:900px){.setup{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:640px){
+  .wrap{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+  .card{padding:18px}.gate-card{padding:20px}
+  .kpis{grid-template-columns:minmax(0,1fr)}.chips6{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .seg{grid-template-columns:minmax(0,1fr)}
+  .res-head h2{font-size:26px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+  <symbol id="i-weapon" viewBox="0 0 24 24"><path d="M12 2l3 9-3 4-3-4z"/><path d="M7.5 15h9"/><path d="M12 15v6"/></symbol>
+  <symbol id="i-ammo" viewBox="0 0 24 24"><path d="M8 21V10c0-2.5 1.8-5 4-7 2.2 2 4 4.5 4 7v11z"/><path d="M8 16h8"/></symbol>
+  <symbol id="i-helmet" viewBox="0 0 24 24"><path d="M4 15a8 8 0 0 1 16 0v2H4z"/><path d="M4 17v2.5h16V17M12 7v4"/></symbol>
+  <symbol id="i-chest" viewBox="0 0 24 24"><path d="M8 3L4 6l2 4v11h12V10l2-4-4-3c0 2-1.8 3-4 3S8 5 8 3z"/></symbol>
+  <symbol id="i-pants" viewBox="0 0 24 24"><path d="M7 3h10l1 18h-5l-1-9-1 9H6z"/></symbol>
+  <symbol id="i-gloves" viewBox="0 0 24 24"><path d="M7 21V10a2 2 0 0 1 4 0V4a2 2 0 0 1 4 0v6l3-1a2 2 0 0 1 2 3l-2 9z"/></symbol>
+  <symbol id="i-boots" viewBox="0 0 24 24"><path d="M6 3h7v8l6 3v5H4V6z"/><path d="M4 16h15"/></symbol>
+  <symbol id="i-food" viewBox="0 0 24 24"><path d="M4 11a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v2a3 3 0 0 1-3 3v3H7v-3a3 3 0 0 1-3-3z"/></symbol>
+  <symbol id="i-pill" viewBox="0 0 24 24"><g transform="rotate(-40 12 12)"><rect x="3" y="8" width="18" height="8" rx="4"/><path d="M12 8v8"/></g></symbol>
+   <symbol id="i-gem" viewBox="0 0 24 24"><path d="M6 4h12l4 5-10 12L2 9z"/><path d="M2 9h20"/></symbol>
+  <symbol id="i-damage" viewBox="0 0 24 24"><path d="M12 2l2 6 6-2-3.5 5.2L22 14l-6.3 1 .3 6.4-4-4.6-4 4.6.3-6.4L2 14l5.5-2.8L4 6l6 2z"/></symbol>
+  <symbol id="i-loot" viewBox="0 0 24 24"><path d="M6 4h12l4 5-10 12L2 9z"/><path d="M2 9h20M9 4l-2 5 5 12 5-12-2-5"/></symbol>
+</defs></svg>
+
+<header class="top">
+  <div class="wrap top-in">
+    <a class="brand" href="/" aria-label="Sheikhdom home">
+      <span class="logo"><img src="logo.webp" alt="Sheikhdom wolf emblem" width="44" height="44"></span>
+      <span class="brand-t"><b>Sheikhdom</b><span>شيخدوم</span></span>
+    </a>
+    <nav class="main" aria-label="Main">
+      <a href="/combat"><i aria-hidden="true">⚔</i>Combat</a>
+      <a href="/market"><i aria-hidden="true">◈</i>Market</a>
+      <a href="/build"><i aria-hidden="true">⌘</i>Build</a>
+      <a href="/gear" aria-current="page"><i aria-hidden="true">⬡</i>Gear</a>
+      <a href="/player"><i aria-hidden="true">◎</i>Player</a>
+      <a href="/war"><i aria-hidden="true">✳</i>War</a>
+      <a href="/analyzer"><i aria-hidden="true">⌁</i>Analyzer</a>
+    </nav>
+    <a class="open-link" href="https://www.warera.io/" target="_blank" rel="noopener noreferrer">Open WarEra ↗</a>
+  </div>
+</header>
+
+<main>
+  <div class="wrap pagehead">
+    <div>
+      <span class="eyebrow">Gear workspace</span>
+      <h1>Gear Planner</h1>
+      <p>Enter your name, set the fight, and get the exact gear to use with current market prices.</p>
+    </div>
+    <span class="tag">Independent project · Not affiliated with WarEra</span>
+  </div>
+
+  <!-- STEP 1: player -->
+  <section class="wrap" id="gate" aria-labelledby="gate-h">
+    <div class="gate-card">
+      <div class="txt">
+        <span class="eyebrow">Step 1</span>
+        <h2 id="gate-h">Who is fighting?</h2>
+        <p>Enter a public WarEra username. Your combat skills load in the background and are never shown on this page.</p>
+      </div>
+      <form class="gate-form" id="gate-form" autocomplete="off">
+        <label class="lbl" for="username">WarEra username</label>
+        <div class="gate-row">
+          <input id="username" name="username" type="text" placeholder="e.g. Nightmare2o" maxlength="40" required>
+          <button class="btn btn-primary" type="submit" id="gate-btn">Load player ↗</button>
+        </div>
+        <div class="gate-err" id="gate-err" role="alert" hidden></div>
+        <p class="hint">Public profile lookup · Never enter your game password</p>
+      </form>
+    </div>
+  </section>
+
+  <!-- STEP 2: setup -->
+  <section class="wrap" id="ws" aria-label="Gear workspace" hidden>
+    <div class="strip">
+      <div class="av" aria-hidden="true"><div id="av"><span>?</span></div></div>
+      <div class="nm"><b id="p-name">Player</b><span id="p-sub">Skills loaded in the background</span></div>
+      <button class="btn btn-ghost" type="button" id="change">Change player</button>
+    </div>
+
+    <form id="setup" novalidate>
+      <div class="setup">
+        <section class="card" aria-labelledby="fight-h">
+          <h2 id="fight-h">Fight setup</h2>
+          <p class="sub">Level and rank are filled in from your profile. Add what changes from fight to fight.</p>
+
+          <div class="auto">
+            <div><span class="k">Level</span><b id="a-level">–</b><span class="ok">Auto-filled</span></div>
+            <div><span class="k">Military rank</span><b><span id="a-rank">–</span><small id="a-rankb"></small></b><span class="ok">Auto-filled with its bonus</span></div>
+          </div>
+
+          <div class="field">
+            <label class="lbl" for="country">Country bonus (%)</label>
+            <input id="country" type="number" inputmode="decimal" min="0" step="0.1" placeholder="e.g. 50" required aria-describedby="country-h country-e">
+            <span class="hint" id="country-h">Total war bonus of the country you are fighting for.</span>
+            <span class="err" id="country-e" hidden></span>
+          </div>
+
+          <div class="field">
+            <label class="check"><input type="checkbox" id="hasBounty"><span>There is a contract or bounty on this fight</span></label>
+            <div id="bounty-box" hidden>
+              <label class="lbl" for="bounty">Bounty per 1K damage (gold)</label>
+              <input id="bounty" type="number" inputmode="decimal" min="0" step="0.001" placeholder="e.g. 0.25" style="margin-top:6px" aria-describedby="bounty-e">
+              <span class="err" id="bounty-e" hidden></span>
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="lbl" for="food">Food</label>
+            <select id="food">
+              <option value="auto">Auto: best option for this build</option>
+              <option value="bread">Bread (+10% HP)</option>
+              <option value="steak">Steak (+15% HP)</option>
+              <option value="cookedFish">Cooked fish (+20% HP)</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label class="check"><input type="checkbox" id="pill" checked><span>Use a pill <small>(+60% DMG)</small></span></label>
+          </div>
+
+          <div class="field">
+            <span class="lbl" id="obj-l">Build objective</span>
+            <div class="seg" role="radiogroup" aria-labelledby="obj-l">
+              <label><input type="radio" name="obj" value="damage" checked><span><i class="ico"><svg class="ic" aria-hidden="true"><use href="#i-damage"/></svg></i><i style="font-style:normal"><b>MAX DAMAGE</b><small>Most damage your budget allows</small></i></span></label>
+              <label><input type="radio" name="obj" value="loot"><span><i class="ico"><svg class="ic" aria-hidden="true"><use href="#i-loot"/></svg></i><i style="font-style:normal"><b>MAX LOOT</b><small>Most hits, so most cases</small></i></span></label>
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="lbl" for="limit">Money limit (€) · optional</label>
+            <input id="limit" type="number" inputmode="decimal" min="0" step="0.01" placeholder="No limit">
+            <span class="hint">The build never costs more than this. Leave blank for the strongest build that is still cost-efficient.</span>
+          </div>
+        </section>
+
+        <section class="card" aria-labelledby="gear-h">
+          <h2 id="gear-h">Gear to include</h2>
+          <p class="sub">Everything is ticked. Untick a rarity you don't want in your gear and it stays out of the build.</p>
+          <div class="gear-list" id="gear-list"></div>
+        </section>
+      </div>
+
+      <div class="buildbar">
+        <button class="btn btn-primary btn-lg" type="submit" id="build">Build your gear ↗</button>
+        <p class="err" id="build-err" role="alert" hidden></p>
+      </div>
+    </form>
+
+    <!-- STEP 3: result -->
+    <section class="result" id="result" aria-live="polite" hidden></section>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap foot">
+    <div class="foot-l"><span class="logo"><img src="logo.webp" alt="Sheikhdom wolf emblem" width="40" height="40"></span><span>© Sheikhdom — شيخدوم</span></div>
+    <nav aria-label="Footer"><a href="/combat">Combat</a><a href="/market">Market</a><a href="/build">Build</a><a href="/gear">Gear</a><a href="/player">Player</a><a href="/war">War</a><a href="/analyzer">Analyzer</a></nav>
+  </div>
+  <div class="wrap disclaimer">Independent project · Not affiliated with WarEra</div>
+</footer>
+
+<script>
+(function(){
+'use strict';
+
+/* ============================================================
+   1. GAME RULES — taken from community guides (v0.25). Check them against your own calculator.
+   ============================================================ */
+var GAME = {
+  hitHp: 10,            // health lost by one hit with no armor and no dodge
+  k: 40,                // effective armor / dodge = total / (total + k)
+  wear: 1,              // % durability lost per hit (weapons always; other gear only when the hit is not dodged)
+  missMult: 0.5,        // a miss (precision under 100%) deals half damage and cannot crit
+  overflow: 4,          // each point of precision above 100 = +4 attack; each crit chance above 100 = +4 crit damage
+  ammo: { light: 0.10, ammo: 0.20, heavy: 0.40 },
+  food: { bread: 0.10, steak: 0.15, cookedFish: 0.20 },   // share of max health restored per food
+  pillBonus: 0.60,
+  pillHours: 8,         // the pill buff window; the build is calculated for this window (24h without a pill)
+  dayHours: 24,
+  regenPerHour: 0.10,   // health and hunger regenerate 10% of max per hour
+  maxOptionsPerSlot: 8, // listings kept per slot after removing the ones that are worse and more expensive
+  efficiencyTolerance: 1.5 // with no money limit: cost per 1K damage may be up to 1.5x the most efficient build
+};
+var SLOTS = [
+  { id:'weapon', label:'Weapon', desc:'Attack and crit chance', icon:'weapon' },
+  { id:'ammo',   label:'Ammo',   desc:'Extra attack per hit',   icon:'ammo' },
+  { id:'helmet', label:'Helmet', desc:'Crit damage',            icon:'helmet' },
+  { id:'chest',  label:'Chest',  desc:'Armor',                  icon:'chest' },
+  { id:'pants',  label:'Pants',  desc:'Armor',                  icon:'pants' },
+  { id:'gloves', label:'Gloves', desc:'Precision',              icon:'gloves' },
+  { id:'boots',  label:'Boots',  desc:'Dodge',                  icon:'boots' }
+];
+/* item rarity: label shown to the player, color key used by the market data and the CSS */
+var RARITY = [
+  { id:'common',    color:'gray',   label:'Common',    desc:'Gray' },
+  { id:'uncommon',  color:'green',  label:'Uncommon',  desc:'Green' },
+  { id:'rare',      color:'blue',   label:'Rare',      desc:'Blue' },
+  { id:'epic',      color:'purple', label:'Epic',      desc:'Purple' },
+  { id:'legendary', color:'yellow', label:'Legendary', desc:'Gold' },
+  { id:'mythic',    color:'red',    label:'Mythic',    desc:'Red' }
+];
+function rarityOf(t){
+  t = String(t || '').toLowerCase();
+  for (var i = 0; i < RARITY.length; i++){ if (RARITY[i].id === t || RARITY[i].color === t) return RARITY[i]; }
+  return null;
+}
+var FOOD_NAME = { bread:'Bread', steak:'Steak', cookedFish:'Cooked fish' };
+var AMMO_NAME = { light:'Light ammo', ammo:'Ammo', heavy:'Heavy ammo' };
+var STAT_TEXT = {
+  weapon: function(i){ return 'attack: ' + i.attack + ', crit chance: ' + i.crit + '%'; },
+  helmet: function(i){ return 'crit damage: ' + i.stat + '%'; },
+  chest:  function(i){ return 'armor: ' + i.stat; },
+  pants:  function(i){ return 'armor: ' + i.stat; },
+  gloves: function(i){ return 'precision: ' + i.stat + '%'; },
+  boots:  function(i){ return 'dodge: ' + i.stat; }
+};
+
+/* ============================================================
+   2. DATA ADAPTERS — replace with your real data
+   ============================================================ */
+/* Player: resolve to { username, avatarUrl, level, militaryRank, rankBonus (percent),
+   skills: { attack, precision, criticalChance, criticalDamage, armor, dodge, health, hunger, lootChance } }
+   skills must be the SKILL values only (without the gear the player is wearing now). */
+function loadPlayer(name){
+  if (window.SHEIKHDOM_LOAD_PLAYER) return Promise.resolve(window.SHEIKHDOM_LOAD_PLAYER(name)).then(normPlayer);
+  return fetch('/api/player-search?q=' + encodeURIComponent(name), { headers:{ accept:'application/json' } })
+    .then(function(r){ if (!r.ok) throw new Error('Player search is temporarily unavailable.'); return r.json(); })
+    .then(function(data){
+      var match = (data.results || []).find(function(x){ return String(x.username || '').toLowerCase() === name.toLowerCase(); }) || (data.results || [])[0];
+      if (!match || !match.id) throw new Error('Player not found. Check the username and try again.');
+      return fetch('/api/player-profile?id=' + encodeURIComponent(match.id), { headers:{ accept:'application/json' } })
+        .then(function(r){ if (!r.ok) throw new Error('Could not load this player right now.'); return r.json(); })
+        .then(function(data){
+          var profile = data.profile || {}, skills = profile.skills || {};
+          function total(key){ var item = skills[key] || {}; return item.total != null ? item.total : item.value; }
+          return {
+            username: profile.username || match.username, avatarUrl: profile.avatarUrl || match.avatarUrl || null,
+            level: profile.level != null ? profile.level : match.level,
+            militaryRank: profile.militaryRank != null ? profile.militaryRank : match.militaryRank,
+            rankBonus: profile.rankBonus,
+            skills: { attack:total('attack'), precision:total('precision'), criticalChance:total('criticalChance'), criticalDamage:total('criticalDamages'), armor:total('armor'), dodge:total('dodge'), health:total('health'), hunger:total('hunger'), lootChance:total('lootChance') }
+          };
+        });
+    });
+}
+function normPlayer(p){
+  var s = p.skills || {}, num = function(v){ return Number(v) || 0; };
+  return {
+    username: String(p.username || 'Player'), avatarUrl: p.avatarUrl || null,
+    level: num(p.level), militaryRank: p.militaryRank != null ? p.militaryRank : null, rankBonus: num(p.rankBonus),
+    s: { attack:num(s.attack), precision:num(s.precision), criticalChance:num(s.criticalChance), criticalDamage:num(s.criticalDamage),
+         armor:num(s.armor), dodge:num(s.dodge), health:num(s.health) || 100, hunger:num(s.hunger), lootChance:num(s.lootChance) }
+  };
+}
+
+/* Market: resolve to
+   { source:'live'|'sample', updatedAt, goldRate (€ per gold),
+     food:{bread,steak,cookedFish}, ammo:{light,ammo,heavy}, pill,
+     gear:{ weapon:[{id,name,tier,attack,crit,price,url?}], helmet:[{id,name,tier,stat,price,url?}], chest, pants, gloves, boots } }
+   tier is one of gray, green, blue, purple, yellow, red. Send the listings you want considered (cheapest rolls of each tier). */
+function loadMarket(){
+  if (window.SHEIKHDOM_LOAD_MARKET) return Promise.resolve(window.SHEIKHDOM_LOAD_MARKET());
+  return fetch('/api/gear-market', { headers:{ accept:'application/json' } })
+    .then(function(r){ if (!r.ok) throw new Error('Live market data is unavailable. No sample prices are used.'); return r.json(); })
+    .then(function(m){
+      if (!m || !m.food || !m.ammo || !m.gear || !m.pill || !m.goldRate) {
+        throw new Error('The connected live market source currently returns equipment trades only. Food, ammo, pill and gold conversion prices are not available, so this build cannot be calculated without inventing prices.');
+      }
+      m.source = 'live';
+      return m;
+    });
+}
+
+/* ============================================================
+   3. ENGINE
+   ============================================================ */
+var R = { dmg:0, cost:0, hits:0 };   // reused by the search so it allocates nothing
+
+function evalSel(w,h,gl,ch,pa,bo,am,fd,c,full){
+  var p = c.p;
+  var prec = p.precision + (gl ? gl.stat : 0);
+  var hitP = Math.min(prec,100) / 100;
+  var attack = p.attack + (w ? w.attack : 0) + Math.max(0, prec - 100) * GAME.overflow;
+  var cc = p.criticalChance + (w ? w.crit : 0);
+  var critP = Math.min(cc,100) / 100;
+  var cd = p.criticalDamage + (h ? h.stat : 0) + Math.max(0, cc - 100) * GAME.overflow;
+  var ammoB = am ? GAME.ammo[am] : 0;
+  var mult = (1 + ammoB) * c.pillMult * (1 + c.rank) * (1 + c.country);
+  var perHit = attack * mult * (hitP * ((1 - critP) + critP * (1 + cd / 100)) + (1 - hitP) * GAME.missMult);
+
+  var A = p.armor + (ch ? ch.stat : 0) + (pa ? pa.stat : 0), D = p.dodge + (bo ? bo.stat : 0);
+  var effA = A / (A + GAME.k), effD = D / (D + GAME.k);
+  var hpLoss = GAME.hitHp * (1 - effA) * (1 - effD);
+  var heal = GAME.food[fd] * p.health;
+  var startPool = p.health + p.hunger * heal;
+  var regen = 1 + GAME.regenPerHour * c.hours;
+  var startHits = startPool / hpLoss, hits = startHits * regen;
+  var dmg = hits * perHit;
+
+  var wearW = hits * GAME.wear / 100, wearO = wearW * (1 - effD);
+  var foodN = p.hunger * regen;
+  var m = c.market;
+  var cWeapon = w ? w.price * wearW : 0;
+  var cEquip = (h ? h.price * wearO : 0) + (gl ? gl.price * wearO : 0) + (ch ? ch.price * wearO : 0) + (pa ? pa.price * wearO : 0) + (bo ? bo.price * wearO : 0);
+  var cAmmo = am ? m.ammo[am] * hits : 0;
+  var cFood = foodN * m.food[fd];
+  var cPill = c.pill ? m.pill : 0;
+  var cost = cWeapon + cEquip + cAmmo + cFood + cPill;
+
+  if (!full){ R.dmg = dmg; R.cost = cost; R.hits = hits; return R; }
+  return { perHit:perHit, hits:hits, startHits:startHits, dmg:dmg, startDmg:startHits*perHit, cost:cost,
+           wearW:wearW, wearO:wearO, foodN:foodN, food:fd, ammo:am,
+           cWeapon:cWeapon, cEquip:cEquip, cAmmo:cAmmo, cFood:cFood, cPill:cPill, effA:effA, effD:effD,
+           mult:mult, ammoB:ammoB, sel:{ weapon:w, helmet:h, gloves:gl, chest:ch, pants:pa, boots:bo } };
+}
+
+/* keep only listings that are not beaten by a cheaper one with equal or better stats */
+function prune(list, stats){
+  var items = list.slice().sort(function(a,b){ return a.price - b.price; }), keep = [];
+  items.forEach(function(it){
+    var beaten = keep.some(function(k){ return stats.every(function(s){ return k[s] >= it[s]; }); });
+    if (!beaten) keep.push(it);
+  });
+  var cap = GAME.maxOptionsPerSlot;
+  if (keep.length > cap){
+    var out = [];
+    for (var i = 0; i < cap; i++) out.push(keep[Math.round(i * (keep.length - 1) / (cap - 1))]);
+    keep = out.filter(function(v,i){ return out.indexOf(v) === i; });
+  }
+  return keep;
+}
+
+function optimize(c){
+  var gear = c.market.gear, use = c.use, L = {};
+  ['weapon','helmet','gloves','chest','pants','boots'].forEach(function(s){
+    var allowed = (gear[s] || []).filter(function(it){ var r = rarityOf(it.tier); return !r || c.rar[r.id]; });
+    L[s] = use[s] ? [null].concat(prune(allowed, s === 'weapon' ? ['attack','crit'] : ['stat'])) : [null];
+  });
+  var ammoKeys = use.ammo ? [null,'light','ammo','heavy'] : [null];
+  var foods = c.food === 'auto' ? ['bread','steak','cookedFish'] : [c.food];
+  var limit = c.limit > 0 ? c.limit : Infinity;
+  var loot = c.objective === 'loot';
+
+  function scan(visit){
+    for (var wi = 0; wi < L.weapon.length; wi++){ var w = L.weapon[wi];
+    for (var hi = 0; hi < L.helmet.length; hi++){ var h = L.helmet[hi];
+    for (var gi = 0; gi < L.gloves.length; gi++){ var gl = L.gloves[gi];
+    for (var ci = 0; ci < L.chest.length; ci++){ var ch = L.chest[ci];
+    for (var pi = 0; pi < L.pants.length; pi++){ var pa = L.pants[pi];
+    for (var bi = 0; bi < L.boots.length; bi++){ var bo = L.boots[bi];
+      var ams = (w && ammoKeys.length > 1) ? ammoKeys : [null];
+      for (var ai = 0; ai < ams.length; ai++){ var am = ams[ai];
+      for (var fi = 0; fi < foods.length; fi++){ var fd = foods[fi];
+        evalSel(w,h,gl,ch,pa,bo,am,fd,c,false);
+        visit(loot ? R.hits : R.dmg, R.cost, [w,h,gl,ch,pa,bo,am,fd]);
+      }}
+    }}}}}}
+  }
+
+  /* pass 1: cheapest build overall, and the lowest cost per unit of score (per damage or per hit) */
+  var cheapest = null, cheapestCost = Infinity, minRatio = Infinity;
+  scan(function(score, cost, sel){
+    if (cost < cheapestCost){ cheapestCost = cost; cheapest = sel.slice(); }
+    if (score > 0 && cost / score < minRatio) minRatio = cost / score;
+  });
+
+  /* pass 2: strongest build. With a money limit: the best one inside it.
+     Without a limit: the best one whose cost per unit stays within GAME.efficiencyTolerance of the most efficient build. */
+  function pass2(maxRatio){
+    var best = null, bestScore = -1, bestCost = Infinity;
+    scan(function(score, cost, sel){
+      if (cost > limit || (score > 0 && cost / score > maxRatio)) return;
+      var eps = 1e-9 * Math.max(1, score);
+      if (score > bestScore + eps || (Math.abs(score - bestScore) <= eps && cost < bestCost)){
+        bestScore = score; bestCost = cost; best = sel.slice();
+      }
+    });
+    return best;
+  }
+  var best = pass2(c.limit > 0 ? Infinity : minRatio * GAME.efficiencyTolerance);
+  /* if the efficiency rule left the player with no gear at all (for example only Mythic is ticked), honor their choice */
+  var hasGear = L.weapon.length + L.helmet.length + L.gloves.length + L.chest.length + L.pants.length + L.boots.length > 6;
+  if (best && hasGear && c.limit <= 0 && !best.slice(0,6).some(function(x){ return x; })) best = pass2(Infinity) || best;
+  var overLimit = !best;
+  var pick = best || cheapest;
+  var res = evalSel(pick[0],pick[1],pick[2],pick[3],pick[4],pick[5],pick[6],pick[7],c,true);
+  res.overLimit = overLimit;
+  return res;
+}
+
+/* ============================================================
+   4. UI HELPERS
+   ============================================================ */
+var NS = 'http://www.w3.org/2000/svg';
+function $(id){ return document.getElementById(id); }
+function h(tag, cls, text){ var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+function ico(name){ var s = document.createElementNS(NS,'svg'); s.setAttribute('class','ic'); s.setAttribute('aria-hidden','true'); var u = document.createElementNS(NS,'use'); u.setAttribute('href','#i-'+name); s.appendChild(u); return s; }
+function eur(n){ return '€' + n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+var compact = new Intl.NumberFormat('en-US',{notation:'compact',maximumFractionDigits:2});
+function int(n){ return Math.round(n).toLocaleString('en-US'); }
+function f2(n){ return n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+function safeUrl(u){ try { var x = new URL(u, location.href); return (x.protocol === 'https:' || x.protocol === 'http:') ? x.href : null; } catch(e){ return null; } }
+function setErr(id, msg){ var e = $(id); e.hidden = !msg; if (msg) e.textContent = msg; }
+
+/* ============================================================
+   5. FLOW
+   ============================================================ */
+var PLAYER = null;       // kept in memory only, never written to the page
+
+function buildGearList(){
+  var box = $('gear-list'); box.textContent = '';
+  function row(color, label, desc, key, plain, iconName){
+    var lab = h('label','gear' + (plain ? ' plain' : '')); if (color) lab.dataset.c = color;
+    var gi = h('span','gi'); gi.appendChild(ico(iconName));
+    var gt = h('span','gt'); gt.appendChild(h('b',null,label)); gt.appendChild(h('small',null,desc));
+    var cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = true; cb.dataset.key = key; cb.id = 'use-' + key;
+    lab.appendChild(gi); lab.appendChild(gt); lab.appendChild(cb); box.appendChild(lab);
+  }
+  RARITY.forEach(function(r){ row(r.color, r.label, r.desc + ' gear', r.id, false, 'gem'); });
+  box.appendChild(h('div','gear-sep','Also'));
+  row(null, 'Ammo', 'Extra attack per hit', 'ammo', true, 'ammo');
+}
+
+function showPlayer(p, demo){
+  PLAYER = p;
+  $('p-name').textContent = p.username;
+  $('p-sub').textContent = 'Skills loaded in the background';
+  $('a-level').textContent = p.level || '–';
+  $('a-rank').textContent = p.militaryRank != null ? p.militaryRank : '–';
+  $('a-rankb').textContent = '+' + p.rankBonus + '%';
+  var av = $('av'); av.textContent = ''; av.appendChild(h('span',null,(p.username.charAt(0) || '?').toUpperCase()));
+  var url = p.avatarUrl && safeUrl(p.avatarUrl);
+  if (url){ var im = document.createElement('img'); im.alt = ''; im.referrerPolicy = 'no-referrer'; im.onload = function(){ av.textContent = ''; av.appendChild(im); }; im.src = url; }
+  $('gate').hidden = true; $('ws').hidden = false; $('result').hidden = true;
+  document.title = 'Gear Planner — ' + p.username + ' — Sheikhdom';
+}
+function openPlayer(name){
+  var btn = $('gate-btn'); setErr('gate-err',''); btn.disabled = true; btn.textContent = 'Loading…';
+  loadPlayer(name).then(function(p){
+    try { localStorage.setItem('sheikhdom.player', name); } catch(e){}
+    showPlayer(p, false);
+  }).catch(function(e){ setErr('gate-err', (e && e.message) || 'Could not load this player.'); })
+    .then(function(){ btn.disabled = false; btn.textContent = 'Load player ↗'; });
+}
+
+function readSetup(){
+  var ok = true;
+  setErr('country-e',''); setErr('bounty-e',''); setErr('build-err','');
+  $('country').removeAttribute('aria-invalid'); $('bounty').removeAttribute('aria-invalid');
+  var cv = $('country').value.trim(), country = Number(cv);
+  if (cv === '' || !isFinite(country) || country < 0){ setErr('country-e','Enter the war bonus for your side, for example 50.'); $('country').setAttribute('aria-invalid','true'); ok = false; }
+  var hasB = $('hasBounty').checked, bounty = 0;
+  if (hasB){
+    var bv = $('bounty').value.trim(); bounty = Number(bv);
+    if (bv === '' || !isFinite(bounty) || bounty < 0){ setErr('bounty-e','Enter the bounty per 1K damage, for example 0.25.'); $('bounty').setAttribute('aria-invalid','true'); ok = false; }
+  }
+  if (!ok){ ($('country').getAttribute('aria-invalid') ? $('country') : $('bounty')).focus(); return null; }
+  var rar = {}, anyRarity = false;
+  document.querySelectorAll('#gear-list input').forEach(function(i){ if (i.dataset.key !== 'ammo'){ rar[i.dataset.key] = i.checked; if (i.checked) anyRarity = true; } });
+  if (!anyRarity){ setErr('build-err','Tick at least one rarity, otherwise there is no gear to build with.'); return null; }
+  var use = { weapon:true, helmet:true, chest:true, pants:true, gloves:true, boots:true, ammo: $('use-ammo').checked };
+  var pill = $('pill').checked;
+  return {
+    p: PLAYER.s, rank: PLAYER.rankBonus / 100, country: country / 100, bounty: bounty, pill: pill,
+    pillMult: pill ? 1 + GAME.pillBonus : 1, hours: pill ? GAME.pillHours : GAME.dayHours,
+    food: $('food').value, use: use, rar: rar,
+    objective: document.querySelector('input[name=obj]:checked').value,
+    limit: Number($('limit').value) || 0
+  };
+}
+
+function build(c){
+  var btn = $('build'); btn.disabled = true; btn.textContent = 'Loading market prices…';
+  loadMarket().then(function(m){
+    c.market = m;
+    btn.textContent = 'Calculating…';
+    return new Promise(function(done){ setTimeout(function(){ done(optimize(c)); }, 30); });
+  }).then(function(res){
+    renderResult(res, c);
+    $('result').scrollIntoView({ behavior:'smooth', block:'start' });
+  }).catch(function(){
+    setErr('build-err','Something went wrong while building. Try again.');
+  }).then(function(){ btn.disabled = false; btn.textContent = 'Build your gear ↗'; });
+}
+
+/* ============================================================
+   6. RESULT
+   ============================================================ */
+function kpi(title, big, rows){
+  var k = h('div','kpi'); k.appendChild(h('h3',null,title)); k.appendChild(h('div','big',big));
+  var dl = h('dl'); rows.forEach(function(r){ dl.appendChild(h('dt',null,r[0])); dl.appendChild(h('dd',null,r[1])); }); k.appendChild(dl);
+  return k;
+}
+function chip6(label, val){ var c = h('div','chip6'); c.appendChild(h('span',null,label)); c.appendChild(h('b',null,val)); return c; }
+
+function renderResult(r, c){
+  var box = $('result'); box.textContent = ''; box.hidden = false;
+  var m = c.market, loot = c.objective === 'loot';
+  var cases = r.hits * c.p.lootChance / 100, elite = r.hits * c.p.lootChance / 10000;
+  var bountyIn = r.dmg / 1000 * c.bounty * m.goldRate;
+  var net = r.cost - bountyIn;
+
+  var head = h('div','res-head');
+  head.appendChild(h('h2',null, loot ? 'Max loot build' : 'Max damage build'));
+  var tag = h('span','tag' + (m.source === 'live' ? ' live' : ''), m.source === 'live' ? 'Live prices' + (m.updatedAt ? ' · ' + new Date(m.updatedAt).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}) : '') : 'Sample prices');
+  head.appendChild(tag); box.appendChild(head);
+
+  if (r.overLimit) box.appendChild(h('p','note','Nothing fits inside your money limit, so this is the cheapest build available. Raise the limit or untick fewer slots to see stronger options.'));
+
+  var k = h('div','kpis');
+  k.appendChild(kpi('Damage', int(r.dmg), [
+    ['Starting bars (' + Math.round(r.startDmg / r.dmg * 100) + '%)', int(r.startDmg)],
+    ['Regeneration', int(r.dmg - r.startDmg)],
+    ['Hits', int(r.hits)],
+    ['Window', (c.pill ? GAME.pillHours : GAME.dayHours) + 'h' + (c.pill ? ' with pill' : '')]
+  ]));
+  k.appendChild(kpi('Cost', eur(r.cost), [
+    ['Food', eur(r.cFood)], [r.ammo ? AMMO_NAME[r.ammo] : 'Ammo', eur(r.cAmmo)],
+    ['Weapons', eur(r.cWeapon)], ['Equipment', eur(r.cEquip)], ['Pill', eur(r.cPill)]
+  ]));
+  var perK = r.dmg > 0 ? r.cost / (r.dmg / 1000) : 0;
+  k.appendChild(kpi('Cost per 1K damage', eur(perK), c.bounty > 0 || c.bounty === 0 && $('hasBounty').checked ? [
+    ['Bounty income', eur(bountyIn)], ['Net cost', eur(net)], ['Net per 1K dmg', eur(r.dmg > 0 ? net / (r.dmg / 1000) : 0)]
+  ] : [['Bounty', 'None']]));
+  k.appendChild(kpi('Loot', f2(cases) + ' cases', [
+    ['Elite cases', f2(elite)], ['Per hit', f2(c.p.lootChance) + '% case']
+  ]));
+  box.appendChild(k);
+
+  box.appendChild(h('p','note', c.pill
+    ? 'Damage is the pill window alone (' + GAME.pillHours + 'h at +60%). After it your damage drops by 60% for 16 hours, so plan the rest of the day without it.'
+    : 'No pill selected: the build covers a full ' + GAME.dayHours + ' hours at normal damage.'));
+
+  var chips = h('div','chips6');
+  chips.appendChild(chip6('Equipment sets used', f2(r.wearO)));
+  chips.appendChild(chip6('Weapons used', r.sel.weapon ? f2(r.wearW) : '—'));
+  chips.appendChild(chip6(FOOD_NAME[r.food] + ' used', f2(r.foodN)));
+  chips.appendChild(chip6(r.ammo ? AMMO_NAME[r.ammo] + ' used' : 'Ammo used', r.ammo ? f2(r.hits) : '—'));
+  chips.appendChild(chip6('Cases', f2(cases)));
+  chips.appendChild(chip6('Pill', c.pill ? 'Yes' : 'No'));
+  box.appendChild(chips);
+
+  var st = h('ul','stack');
+  [['Rank', '×' + (1 + c.rank).toFixed(3)], ['Country', '×' + (1 + c.country).toFixed(3)], ['Ammo', '×' + (1 + r.ammoB).toFixed(2)], ['Pill', '×' + c.pillMult.toFixed(2)], ['Total bonus', '×' + (r.mult).toFixed(2)]]
+    .forEach(function(a){ var li = h('li'); li.appendChild(h('span',null,a[0])); li.appendChild(h('b',null,a[1])); st.appendChild(li); });
+  box.appendChild(st);
+
+  /* gear table */
+  var wrap = h('div','tbl'), t = document.createElement('table');
+  t.appendChild(h('caption',null,'Gear to use'));
+  var thead = h('thead'), trh = h('tr');
+  [['Slot',''],['Tier',''],['Stats',''],['Use',''],['Price','r'],['Cost','r']].forEach(function(x){ var th = h('th',x[1],x[0]); th.scope = 'col'; trh.appendChild(th); });
+  thead.appendChild(trh); t.appendChild(thead);
+  var tb = h('tbody'), upfront = 0;
+
+  function row(slot, item, stats, use, price, cost, tier, url, skipText){
+    var tr = h('tr', item ? '' : 'skip'), td = h('td'), sl = h('span','slot'); sl.appendChild(ico(slot.icon)); sl.appendChild(h('span',null,slot.label)); td.appendChild(sl); tr.appendChild(td);
+    var t2 = h('td'); var rr = tier && rarityOf(tier);
+    if (item && rr){ t2.appendChild(h('span','badge ' + rr.color, rr.label)); } else t2.textContent = '—'; tr.appendChild(t2);
+    tr.appendChild(h('td',null, item ? stats : skipText));
+    tr.appendChild(h('td',null, item ? use : ''));
+    var tp = h('td','r'); if (item){ tp.appendChild(document.createTextNode(eur(price))); var u = url && safeUrl(url); if (u){ var a = h('a','lnk','market ↗'); a.href = u; a.target = '_blank'; a.rel = 'noopener noreferrer'; tp.appendChild(a); } } else tp.textContent = '';
+    tr.appendChild(tp);
+    tr.appendChild(h('td','r', item ? eur(cost) : ''));
+    tb.appendChild(tr);
+  }
+  SLOTS.forEach(function(s){
+    if (!c.use[s.id]){ row(s, null, '', '', 0, 0, '', null, 'Left out'); return; }
+    if (s.id === 'ammo'){
+      if (!r.ammo){ row(s, null, '', '', 0, 0, '', null, 'Not used in this build'); return; }
+      var n = Math.ceil(r.hits); upfront += n * m.ammo[r.ammo];
+      row(s, true, '+' + Math.round(GAME.ammo[r.ammo] * 100) + '% attack', int(n) + ' pcs', m.ammo[r.ammo], r.cAmmo, '', null); return;
+    }
+    var it = r.sel[s.id];
+    if (!it){ row(s, null, '', '', 0, 0, '', null, 'Not used in this build'); return; }
+    var uses = s.id === 'weapon' ? r.wearW : r.wearO;
+    upfront += Math.ceil(uses) * it.price;
+    row(s, true, STAT_TEXT[s.id](it), f2(uses) + (s.id === 'weapon' ? ' weapons' : ' sets') + ' · buy ' + Math.ceil(uses), it.price, it.price * uses, it.tier, it.url);
+  });
+  /* consumables */
+  var foodSlot = { label:'Food', icon:'food' }, pillSlot = { label:'Pill', icon:'pill' };
+  upfront += Math.ceil(r.foodN) * m.food[r.food];
+  row(foodSlot, true, FOOD_NAME[r.food] + ' · +' + Math.round(GAME.food[r.food] * 100) + '% HP', f2(r.foodN) + ' pcs', m.food[r.food], r.cFood, '', null);
+  if (c.pill){ upfront += m.pill; row(pillSlot, true, '+60% DMG for 8h', '1 pill', m.pill, r.cPill, '', null); }
+  else row(pillSlot, null, '', '', 0, 0, '', null, 'Not used');
+  t.appendChild(tb);
+  var tf = h('tfoot'), trf = h('tr'); var td1 = h('td',null,'Total'); td1.colSpan = 4; trf.appendChild(td1);
+  trf.appendChild(h('td','r','Buy now: ' + eur(upfront)));
+  trf.appendChild(h('td','r', eur(r.cost))); tf.appendChild(trf); t.appendChild(tf);
+  wrap.appendChild(t); box.appendChild(wrap);
+
+  var notes = h('ul','notes');
+  [ 'Cost is the gear you actually wear out (price × durability used). "Buy now" is what you pay up front for whole items.',
+    'Each hit costs 1% durability on a weapon and on armor pieces you did not dodge, and uses one ammo.',
+    'Health and hunger regenerate 10% per hour, and the build fights for the whole window, eating whenever health runs low.',
+    'Rules come from community guides for an earlier game version and prices may be a sample. Compare with your own numbers before spending.'
+  ].forEach(function(x){ notes.appendChild(h('li',null,x)); });
+  box.appendChild(notes);
+}
+
+/* ============================================================
+   7. EVENTS
+   ============================================================ */
+buildGearList();
+$('gate-form').addEventListener('submit', function(e){ e.preventDefault(); var n = $('username').value.trim(); if (n) openPlayer(n); });
+$('change').addEventListener('click', function(){
+  PLAYER = null; $('ws').hidden = true; $('gate').hidden = false; $('result').hidden = true;
+  document.title = 'Gear Planner — Sheikhdom'; $('username').focus();
+});
+$('hasBounty').addEventListener('change', function(){ $('bounty-box').hidden = !this.checked; if (this.checked) $('bounty').focus(); });
+$('setup').addEventListener('submit', function(e){
+  e.preventDefault();
+  if (!PLAYER) return;
+  var c = readSetup(); if (c) build(c);
+});
+
+var q = new URLSearchParams(location.search);
+if (q.get('player')){ $('username').value = q.get('player'); openPlayer(q.get('player')); }
+else { try { var last = localStorage.getItem('sheikhdom.player'); if (last) $('username').value = last; } catch(e){} }
+})();
+</script>
+</body>
+</html>

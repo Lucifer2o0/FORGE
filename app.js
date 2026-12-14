@@ -566,17 +566,23 @@ function renderCombatGearResults(root,profile,market){
 
 function renderCombatDamageSimulator(root,profile){
   const skills=profile.skills||{};
+  const num=v=>Number.isFinite(Number(v))?Number(v):0;
   const getSkill=(key,fallback)=>{const value=skills[key]?.total??skills[key]?.value;return Number.isFinite(Number(value))?Number(value):fallback;};
+  // WarEra's "total" already includes overflow, military rank, ammo and pill. The simulator applies those
+  // itself, so it is prefilled with the pre-multiplier parts (skill + worn gear + strategic bonuses).
+  const getBase=(key,fallback)=>{const s=skills[key];if(!s||(s.value==null&&s.total==null))return fallback;if(s.value==null)return num(s.total)-num(s.overflow)-num(s.limited);return num(s.value)+num(s.weapon)+num(s.equipment)+num(s.strategic)+num(s.prestige);};
+  const rankPercent=Number.isFinite(Number(profile.rankBonusPercent))?Number(profile.rankBonusPercent):num(skills.attack?.militaryRankPercent);
   const panel=document.createElement('article');panel.className='combat-gear-card combat-gear-simulator';
   const title=document.createElement('h3');title.textContent='Damage & survivability simulator';
   const note=document.createElement('p');note.className='combat-gear-source';
-  note.textContent='Expected-value model based on published WarEra combat mechanics. Profile totals are prefilled where available; you can adjust them. Selected market gear is not assigned invented stat bonuses.';
+  note.textContent='Expected-value model checked against live WarEra game config and player stat breakdowns. Skill + worn gear values are prefilled (before rank, ammo and pill); you can adjust them. Selected market gear is not assigned invented stat bonuses. Single hits vary a little around this average.';
   panel.append(title,note);
   const fields=[
-    ['attack','Attack total',getSkill('attack',100),0,10000,''],
-    ['precision','Precision %',getSkill('precision',50),0,100,'%'],
-    ['critChance','Critical chance %',getSkill('criticalChance',10),0,100,'%'],
-    ['critDamage','Critical damage bonus %',getSkill('criticalDamages',100),0,1000,'%'],
+    ['attack','Attack (skill + weapon)',getBase('attack',100),0,10000,''],
+    ['precision','Precision % (skill + gloves)',getBase('precision',50),0,200,'%'],
+    ['critChance','Critical chance % (skill + weapon)',getBase('criticalChance',10),0,200,'%'],
+    ['critDamage','Critical damage bonus % (skill + helmet)',getBase('criticalDamages',100),0,1000,'%'],
+    ['rank','Military rank bonus %',rankPercent,0,500,'%'],
     ['armor','Armor points',getSkill('armor',0),0,1000,''],
     ['dodge','Dodge points',getSkill('dodge',0),0,1000,''],
     ['health','Current health',getSkill('health',100),1,100000,''],
@@ -601,28 +607,30 @@ function renderCombatDamageSimulator(root,profile){
   const pill=document.createElement('select');
   [['1','No pill modifier'],['1.6','Buff active (+60%)'],['0.4','Debuff active (−60%)']].forEach(([v,l])=>{const o=document.createElement('option');o.value=v;o.textContent=l;pill.append(o);});
   pillLabel.append(pill);
+  // Start from the player's current ammo and pill state so the first result matches their live attack.
+  const ammoNow={10:'1.1',20:'1.2',40:'1.4'}[num(skills.attack?.ammoPercent)];if(ammoNow)ammo.value=ammoNow;
+  if(num(skills.attack?.buffsPercent)>0)pill.value='1.6';else if(num(skills.attack?.debuffsPercent)>0)pill.value='0.4';
   const bonusLabel=document.createElement('label');bonusLabel.textContent='Other battle bonus %';
   const bonus=document.createElement('input');bonus.type='number';bonus.min='0';bonus.max='200';bonus.value='0';bonus.step='1';bonusLabel.append(bonus);
   options.append(ammoLabel,pillLabel,bonusLabel);
   const output=document.createElement('div');output.className='combat-gear-sim-output';
   const results=document.createElement('div');results.className='combat-gear-sim-results';
   const caveat=document.createElement('p');caveat.className='combat-gear-source';
-  caveat.textContent='Model assumptions: misses deal half base damage and cannot crit; precision above 100% adds +4 attack per overflow point; crit chance above 100% adds +4 crit damage per overflow point; armor and dodge use total ÷ (total + 40); health loss is at least 1 per non-dodged attack. Battle bonuses are entered as one combined percentage and are not inferred.';
+  caveat.textContent='Formula: attack = (skill + weapon + 4 × precision over 100%) × ammo × pill × (1 + rank bonus) × (1 + battle bonus). A landed hit crits for × (1 + crit damage %), with +4 crit damage per crit chance point over 100%. Misses deal half damage and cannot crit. Armor and dodge use total ÷ (total + 40); a non-dodged attack costs 10 health × (1 − armor). Battle bonuses (country, orders, alliance, MU HQ…) are entered as one combined percentage and are not inferred.';
   function calculate(){
     const n=key=>Math.max(0,Number(controls[key].value)||0);
     const rawPrecision=n('precision');
     const rawCrit=n('critChance');
-    const attack=(n('attack')+Math.max(0,rawPrecision-100)*4)*Number(ammo.value)*Number(pill.value)*(1+Math.min(200,Math.max(0,Number(bonus.value)||0))/100);
+    const attack=(n('attack')+Math.max(0,rawPrecision-100)*4)*Number(ammo.value)*Number(pill.value)*(1+n('rank')/100)*(1+Math.min(200,Math.max(0,Number(bonus.value)||0))/100);
     const precision=Math.min(100,rawPrecision)/100;
     const crit=Math.min(100,rawCrit)/100;
     const critBonus=(n('critDamage')+Math.max(0,rawCrit-100)*4)/100;
     const armor=n('armor')/(n('armor')+40);
     const dodge=n('dodge')/(n('dodge')+40);
-    const hitDamage=attack*(1+crit*critBonus);
     const expectedPerAttack=attack*((1-precision)*0.5+precision*(1+crit*critBonus));
     const shots=n('shots');
     const expectedTotal=expectedPerAttack*shots;
-    const expectedHealthLoss=(1-dodge)*Math.max(1,10*(1-armor));
+    const expectedHealthLoss=(1-dodge)*10*(1-armor);
     const expectedHealth=expectedHealthLoss*shots;
     const survival=expectedHealthLoss>0?Math.floor(n('health')/expectedHealthLoss):Infinity;
     const values=[

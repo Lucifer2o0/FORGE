@@ -930,6 +930,50 @@ button:disabled{opacity:.55;cursor:wait;transform:none!important}
 /* The nav must not clip the Community dropdown (it scrolled instead of opening at mid widths) */
 .top-nav{overflow:visible}
 
+/* Market: sort control, expandable price history and factory profit */
+.eco-toolbar-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+.eco-sort{display:flex;align-items:center;gap:8px;font:500 10px 'IBM Plex Sans Arabic','Segoe UI',sans-serif;letter-spacing:.12em;color:var(--text-muted)}
+.eco-sort select{background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:7px 9px;font:500 13px 'IBM Plex Sans Arabic','Segoe UI',sans-serif;letter-spacing:0}
+.eco-sort-note{margin:0 0 10px;font-size:12px;color:var(--text-muted)}
+.eco-price-item{display:flex;flex-direction:column;min-width:0}
+button.eco-price-row{position:relative;width:100%;font:inherit;color:inherit;text-align:left;cursor:pointer;padding-right:34px}
+button.eco-price-row:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.eco-caret{position:absolute;right:12px;top:50%;transform:translateY(-50%);font-style:normal;font-size:12px;color:var(--text-muted);transition:transform .18s ease}
+.eco-price-item.open .eco-caret{transform:translateY(-50%) rotate(180deg)}
+.eco-price-item.open .eco-price-row{border-color:var(--accent-dark);border-bottom-left-radius:0;border-bottom-right-radius:0}
+.eco-rank{min-width:18px;font:600 12px 'IBM Plex Sans Arabic','Segoe UI',sans-serif;color:var(--accent);text-align:right}
+.eco-profit{font:600 11px 'IBM Plex Sans Arabic','Segoe UI',sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.eco-profit.up{color:#9baa68}.eco-profit.down{color:#cf765d}.eco-profit.pending{color:#777168;font-weight:400}
+.eco-detail{border:1px solid var(--accent-dark);border-top:0;border-radius:0 0 8px 8px;background:#14110e;padding:12px 14px 14px;display:flex;flex-direction:column;gap:12px}
+.eco-detail[hidden]{display:none}
+.eco-range-tabs{display:flex;gap:6px}
+.eco-range-tabs button{flex:1;background:transparent;border:1px solid var(--border);border-radius:6px;color:var(--text-muted);padding:6px 8px;font:600 12px 'IBM Plex Sans Arabic','Segoe UI',sans-serif;cursor:pointer}
+.eco-range-tabs button[aria-selected="true"]{border-color:var(--accent);color:var(--accent-light);background:#21190f}
+.eco-detail-body{display:flex;flex-direction:column;gap:10px}
+.eco-detail-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:8px}
+.eco-detail-stats div{display:flex;flex-direction:column;gap:3px;padding:8px 9px;border:1px solid var(--border);border-radius:6px;min-width:0}
+.eco-detail-stats span{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--text-muted)}
+.eco-detail-stats strong{font-size:14px;color:var(--text);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.eco-detail-stats strong.up{color:#9baa68}.eco-detail-stats strong.down{color:#cf765d}
+.eco-detail-muted{margin:0;font-size:12px;color:var(--text-muted)}
+.eco-spark{width:100%;height:90px;display:block}
+.eco-spark-line{fill:none;stroke-width:2;vector-effect:non-scaling-stroke;stroke:var(--accent)}
+.eco-spark-area{fill:var(--accent);opacity:.1;stroke:none}
+.eco-spark circle{fill:var(--accent)}
+.eco-spark.up .eco-spark-line{stroke:#9baa68}.eco-spark.up .eco-spark-area,.eco-spark.up circle{fill:#9baa68}
+.eco-spark.down .eco-spark-line{stroke:#cf765d}.eco-spark.down .eco-spark-area,.eco-spark.down circle{fill:#cf765d}
+.eco-recipe{display:flex;flex-direction:column;gap:8px;padding-top:10px;border-top:1px solid var(--border)}
+.eco-recipe>strong{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--accent)}
+.eco-recipe p{margin:0;font-size:13px;color:var(--text)}
+@media(max-width:620px){
+  .eco-toolbar{flex-direction:column;align-items:stretch}
+  .eco-toolbar-controls{justify-content:space-between}
+  .eco-sort select{max-width:210px}
+  button.eco-price-row{padding-right:28px}
+  .eco-caret{right:9px}
+  .eco-detail-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
 /* Build planner: three stat tiles, goal estimate line */
 .build-stat-strip{grid-template-columns:repeat(3,minmax(0,1fr))}
 .build-goal-line{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:12px 0 4px;padding:11px 13px;border:1px solid #3a2f24;border-radius:7px;background:#0d0b09}

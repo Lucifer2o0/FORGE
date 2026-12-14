@@ -956,6 +956,34 @@ async function loadEcoPrices(){
   }
 }
 
+const ecoSortOptions=[
+  ['profit','Factory profit (buy inputs)'],
+  ['chain','Factory profit (own raw inputs)'],
+  ['price','Highest price'],
+  ['change','Biggest 24h change'],
+  ['name','Name A–Z']
+];
+let ecoSortKey='profit';
+const ecoHistoryCache=new Map();
+function ecoFormat(value,digits=4){return Number(value).toLocaleString(undefined,{maximumFractionDigits:digits});}
+function ecoSortValue(item,key){
+  if(key==='profit')return item.production?item.production.profitPerPP:null;
+  if(key==='chain')return item.production?item.production.chainPerPP:null;
+  if(key==='price')return item.price;
+  if(key==='change')return Number.isFinite(item.change24h)?Math.abs(item.change24h):null;
+  return null;
+}
+function sortEcoItems(items,key){
+  const list=[...items];
+  if(key==='name')return list.sort((a,b)=>(a.name||a.code).localeCompare(b.name||b.code));
+  return list.sort((a,b)=>{
+    const av=ecoSortValue(a,key),bv=ecoSortValue(b,key);
+    const an=Number.isFinite(av),bn=Number.isFinite(bv);
+    if(an&&bn)return bv-av;
+    if(an!==bn)return an?-1:1;
+    return (a.name||a.code).localeCompare(b.name||b.code);
+  });
+}
 function renderEcoPrices(items,fetchedAt,historyReady){
   moduleContent.replaceChildren();
   if(!items.length){
@@ -973,48 +1001,195 @@ function renderEcoPrices(items,fetchedAt,historyReady){
   toolbar.className='eco-toolbar';
   const stamp=document.createElement('span');
   stamp.textContent=fetchedAt?'Live prices · '+new Date(fetchedAt).toLocaleString():'Live API prices';
+  const controls=document.createElement('div');
+  controls.className='eco-toolbar-controls';
+  const sortLabel=document.createElement('label');
+  sortLabel.className='eco-sort';
+  const sortText=document.createElement('span');sortText.textContent='SORT';
+  const sortSelect=document.createElement('select');
+  ecoSortOptions.forEach(([value,label])=>{const option=document.createElement('option');option.value=value;option.textContent=label;sortSelect.append(option);});
+  sortSelect.value=ecoSortKey;
+  sortLabel.append(sortText,sortSelect);
   const refresh=document.createElement('button');
   refresh.type='button';
   refresh.className='view-player-button';
   refresh.textContent='REFRESH';
   refresh.addEventListener('click',loadEcoPrices);
-  toolbar.append(stamp,refresh);
+  controls.append(sortLabel,refresh);
+  toolbar.append(stamp,controls);
+  const note=document.createElement('p');
+  note.className='eco-sort-note';
   const list=document.createElement('div');
   list.className='eco-price-list';
-  const makeMarketColumn=()=>{
-    const column=document.createElement('section');
-    column.className='eco-price-column';
-    const columns=document.createElement('div');
-    columns.className='eco-price-columns';
-    ['ITEM','PRICE','24H'].forEach(label=>{const cell=document.createElement('span');cell.textContent=label;columns.append(cell);});
-    column.append(columns);
-    return column;
+  moduleContent.append(toolbar,note,list);
+  const draw=()=>{
+    const profitSort=ecoSortKey==='profit'||ecoSortKey==='chain';
+    note.textContent=ecoSortKey==='profit'
+      ?'Ranked by coins earned per production point (PP) if you buy the inputs at today\'s market price. Tap an item for its price history and recipe.'
+      :ecoSortKey==='chain'
+      ?'Ranked by coins earned per production point (PP) if you also produce the raw inputs yourself. Tap an item for its price history and recipe.'
+      :'Tap an item to see how its price changed over the last week, month or year.';
+    list.replaceChildren();
+    const sorted=sortEcoItems(items,ecoSortKey);
+    const makeMarketColumn=()=>{
+      const column=document.createElement('section');
+      column.className='eco-price-column';
+      const columns=document.createElement('div');
+      columns.className='eco-price-columns';
+      ['ITEM',profitSort?'PRICE · PROFIT/PP':'PRICE','24H'].forEach(label=>{const cell=document.createElement('span');cell.textContent=label;columns.append(cell);});
+      column.append(columns);
+      return column;
+    };
+    const leftColumn=makeMarketColumn();
+    const rightColumn=makeMarketColumn();
+    const splitAt=Math.ceil(sorted.length/2);
+    sorted.forEach((item,index)=>{
+      const wrap=document.createElement('div');
+      wrap.className='eco-price-item';
+      const row=document.createElement('button');
+      row.type='button';
+      row.className='eco-price-row';
+      row.setAttribute('aria-expanded','false');
+      const identity=document.createElement('div');
+      identity.className='eco-price-identity';
+      if(profitSort){const rank=document.createElement('b');rank.className='eco-rank';rank.textContent=Number.isFinite(ecoSortValue(item,ecoSortKey))?String(index+1):'–';identity.append(rank);}
+      const name=document.createElement('strong');
+      name.textContent=item.name || item.code;
+      const itemIcon=window.WarEraAssets?.itemIcon(item.code,{size:'sm',title:false,alt:''});
+      if(itemIcon)identity.append(itemIcon);
+      identity.append(name);
+      const valueWrap=document.createElement('div');
+      valueWrap.className='eco-price-value-wrap';
+      const price=document.createElement('strong');
+      price.className='eco-price-value';
+      price.textContent=ecoFormat(item.price)+' coins';
+      valueWrap.append(price);
+      if(profitSort){
+        const metric=ecoSortValue(item,ecoSortKey);
+        const profit=document.createElement('small');
+        profit.className='eco-profit '+(Number.isFinite(metric)?(metric>0?'up':'down'):'pending');
+        profit.textContent=Number.isFinite(metric)?(metric>0?'+':'')+ecoFormat(metric,3)+' / PP':'not produced';
+        valueWrap.append(profit);
+      }
+      const change=document.createElement('span');
+      const hasChange=Number.isFinite(item.change24h);
+      change.className='eco-price-change '+(hasChange?(item.change24h>0?'up':item.change24h<0?'down':'flat'):'pending');
+      change.textContent=hasChange?(item.change24h>0?'+':'')+item.change24h.toFixed(1)+'%':'—';
+      const caret=document.createElement('i');caret.className='eco-caret';caret.setAttribute('aria-hidden','true');caret.textContent='▾';
+      row.append(identity,valueWrap,change,caret);
+      const panel=document.createElement('div');
+      panel.className='eco-detail';
+      panel.hidden=true;
+      row.addEventListener('click',()=>{
+        const open=panel.hidden;
+        panel.hidden=!open;
+        row.setAttribute('aria-expanded',String(open));
+        wrap.classList.toggle('open',open);
+        if(open&&!panel.dataset.loaded){panel.dataset.loaded='1';renderEcoDetail(panel,item);}
+      });
+      wrap.append(row,panel);
+      (index<splitAt?leftColumn:rightColumn).append(wrap);
+    });
+    list.append(leftColumn,rightColumn);
   };
-  const leftColumn=makeMarketColumn();
-  const rightColumn=makeMarketColumn();
-  const splitAt=Math.ceil(items.length/2);
-  items.forEach((item,index)=>{
-    const row=document.createElement('div');
-    row.className='eco-price-row';
-    const identity=document.createElement('div');
-    identity.className='eco-price-identity';
-    const name=document.createElement('strong');
-    name.textContent=item.name || item.code;
-    const itemIcon=window.WarEraAssets?.itemIcon(item.code,{size:'sm',title:false,alt:''});
-    if(itemIcon)identity.append(itemIcon);
-    identity.append(name);
-    const price=document.createElement('strong');
-    price.className='eco-price-value';
-    price.textContent=Number(item.price).toLocaleString(undefined,{maximumFractionDigits:4})+' coins';
-    const change=document.createElement('span');
-    const hasChange=Number.isFinite(item.change24h);
-    change.className='eco-price-change '+(hasChange?(item.change24h>0?'up':item.change24h<0?'down':'flat'):'pending');
-    change.textContent=hasChange?(item.change24h>0?'+':'')+item.change24h.toFixed(1)+'%':'—';
-    row.append(identity,price,change);
-    (index<splitAt?leftColumn:rightColumn).append(row);
+  sortSelect.addEventListener('change',()=>{ecoSortKey=sortSelect.value;draw();});
+  draw();
+}
+
+const ecoRanges=[['7d','Week',7],['30d','Month',30],['1y','Year',365]];
+async function loadEcoHistory(code){
+  if(!ecoHistoryCache.has(code)){
+    ecoHistoryCache.set(code,fetch('/api/market-history?item='+encodeURIComponent(code),{headers:{Accept:'application/json'}}).then(async response=>{
+      const data=await response.json();
+      if(!response.ok)throw new Error(data.error||'History unavailable');
+      return Array.isArray(data.days)?data.days:[];
+    }));
+    ecoHistoryCache.get(code).catch(()=>ecoHistoryCache.delete(code));
+  }
+  return ecoHistoryCache.get(code);
+}
+function renderEcoDetail(panel,item){
+  panel.replaceChildren();
+  const tabs=document.createElement('div');tabs.className='eco-range-tabs';tabs.setAttribute('role','tablist');
+  const body=document.createElement('div');body.className='eco-detail-body';
+  body.innerHTML='<p class="eco-detail-muted">Loading price history…</p>';
+  panel.append(tabs,body);
+  if(item.production)panel.append(renderEcoRecipe(item));
+  let days=null,range='7d';
+  const paint=()=>{
+    tabs.querySelectorAll('button').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.range===range)));
+    if(!days){return;}
+    renderEcoRange(body,item,days,ecoRanges.find(r=>r[0]===range));
+  };
+  ecoRanges.forEach(([key,label])=>{
+    const b=document.createElement('button');b.type='button';b.dataset.range=key;b.textContent=label;b.setAttribute('role','tab');
+    b.addEventListener('click',()=>{range=key;paint();});
+    tabs.append(b);
   });
-  list.append(leftColumn,rightColumn);
-  moduleContent.append(toolbar,list);
+  paint();
+  loadEcoHistory(item.code).then(result=>{days=result;paint();}).catch(()=>{
+    body.innerHTML='<p class="eco-detail-muted">Price history is unavailable right now. Try again later.</p>';
+  });
+}
+function renderEcoRange(body,item,days,[key,label,span]){
+  body.replaceChildren();
+  const today=new Date();
+  const cutoff=new Date(Date.UTC(today.getUTCFullYear(),today.getUTCMonth(),today.getUTCDate()-span)).toISOString().slice(0,10);
+  const points=days.filter(d=>d.day>=cutoff);
+  if(points.length<2){
+    const p=document.createElement('p');p.className='eco-detail-muted';p.textContent='Not enough daily trade data for this item yet.';body.append(p);return;
+  }
+  const first=points[0],last=points[points.length-1];
+  const changePct=(last.price-first.price)/first.price*100;
+  const prices=points.map(d=>d.price);
+  const min=Math.min(...prices),max=Math.max(...prices);
+  const volume=points.reduce((sum,d)=>sum+(d.volume||0),0);
+  const stats=document.createElement('div');stats.className='eco-detail-stats';
+  const stat=(name,value,cls)=>{const el=document.createElement('div');const n=document.createElement('span');n.textContent=name;const v=document.createElement('strong');v.textContent=value;if(cls)v.className=cls;el.append(n,v);stats.append(el);};
+  stat(label+' change',(changePct>0?'+':'')+changePct.toFixed(1)+'%',changePct>0?'up':changePct<0?'down':'');
+  stat('Low',ecoFormat(min));
+  stat('High',ecoFormat(max));
+  stat('Units traded',ecoFormat(volume,0));
+  body.append(stats,ecoSparkline(points,changePct));
+  const range=document.createElement('p');range.className='eco-detail-muted';
+  const covered=Math.round((Date.parse(last.day)-Date.parse(first.day))/864e5)+1;
+  range.textContent=first.day+' → '+last.day+' · daily average trade price'+(covered<span-1?' · history only goes back '+covered+' days so far':'');
+  body.append(range);
+}
+function ecoSparkline(points,changePct){
+  const ns='http://www.w3.org/2000/svg';
+  const w=320,h=90,pad=4;
+  const prices=points.map(d=>d.price);
+  const min=Math.min(...prices),max=Math.max(...prices);
+  const spread=max-min||1;
+  const x=i=>pad+i*(w-pad*2)/(points.length-1);
+  const y=v=>h-pad-(v-min)/spread*(h-pad*2);
+  const svg=document.createElementNS(ns,'svg');
+  svg.setAttribute('viewBox','0 0 '+w+' '+h);svg.setAttribute('preserveAspectRatio','none');
+  svg.setAttribute('class','eco-spark '+(changePct>0?'up':changePct<0?'down':'flat'));
+  svg.setAttribute('role','img');svg.setAttribute('aria-label','Price chart');
+  const line=points.map((d,i)=>(i?'L':'M')+x(i).toFixed(1)+' '+y(d.price).toFixed(1)).join(' ');
+  const area=document.createElementNS(ns,'path');area.setAttribute('d',line+' L'+x(points.length-1).toFixed(1)+' '+h+' L'+x(0).toFixed(1)+' '+h+' Z');area.setAttribute('class','eco-spark-area');
+  const path=document.createElementNS(ns,'path');path.setAttribute('d',line);path.setAttribute('class','eco-spark-line');
+  svg.append(area,path);
+  points.forEach((d,i)=>{const t=document.createElementNS(ns,'circle');t.setAttribute('cx',x(i));t.setAttribute('cy',y(d.price));t.setAttribute('r',points.length>40?0:2);const title=document.createElementNS(ns,'title');title.textContent=d.day+': '+ecoFormat(d.price)+' coins';t.append(title);svg.append(t);});
+  return svg;
+}
+function renderEcoRecipe(item){
+  const p=item.production;
+  const box=document.createElement('div');box.className='eco-recipe';
+  const head=document.createElement('strong');head.textContent='Factory production';
+  const recipe=document.createElement('p');
+  recipe.textContent=p.inputs.length
+    ?'1 '+(item.name||item.code)+' = '+p.productionPoints+' PP + '+p.inputs.map(i=>i.quantity+' '+i.name+' ('+ecoFormat(i.quantity*(i.price||0),3)+' coins)').join(' + ')
+    :'1 '+(item.name||item.code)+' = '+p.productionPoints+' PP (raw resource, no inputs)';
+  const stats=document.createElement('div');stats.className='eco-detail-stats';
+  const stat=(name,value,cls)=>{const el=document.createElement('div');const n=document.createElement('span');n.textContent=name;const v=document.createElement('strong');v.textContent=value;if(cls)v.className=cls;el.append(n,v);stats.append(el);};
+  if(p.inputs.length)stat('Profit / unit',ecoFormat(p.profitPerUnit,3),p.profitPerUnit>0?'up':'down');
+  stat('Profit / PP',ecoFormat(p.profitPerPP,4),p.profitPerPP>0?'up':'down');
+  if(p.inputs.length)stat('Own raw · per PP',ecoFormat(p.chainPerPP,4)+' ('+p.chainPoints+' PP)');
+  box.append(head,recipe,stats);
+  return box;
 }
 
 

@@ -763,5 +763,6 @@ $('setup').addEventListener('submit', function(e){
 var q = new URLSearchParams(location.search);
 if (q.get('player')){ $('username').value = q.get('player'); openPlayer(q.get('player')); }
 else { try { var last = localStorage.getItem('sheikhdom.player'); if (last) $('username').value = last; } catch(e){} }
+  document.addEventListener('click',function(event){var link=event.target.closest('a[href]');if(!link)return;var target=new URL(link.href,location.href);if(target.origin===location.origin && !target.pathname.startsWith('/api/')){event.preventDefault();parent.postMessage({type:'sheikhdom-gear-navigate',path:target.pathname+target.search+target.hash},location.origin);}});
   try { new ResizeObserver(function(){ parent.postMessage({type:'sheikhdom-gear-height',height:document.documentElement.scrollHeight}, location.origin); }).observe(document.documentElement); } catch(e) {}
 })();</script></body></html>

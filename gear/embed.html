@@ -416,8 +416,9 @@ function loadMarket(){
     var food={bread:prices.bread,steak:prices.steak,cookedFish:prices.cookedFish};
     var ammo={light:prices.lightAmmo,ammo:prices.ammo,heavy:prices.heavyAmmo};
     window.GEAR_LIVE_PILL_PRICE = Number(prices.pill);
-    $('pill').checked = false;
-    $('pill').disabled = !(Number.isFinite(window.GEAR_LIVE_PILL_PRICE) && window.GEAR_LIVE_PILL_PRICE > 0);
+    // The damage option is independent from market-price availability.
+    // Keep the user's checkbox choice and never disable it because a quote is missing.
+    $('pill').disabled = false;
     if(!gear.weapon.length)throw new Error('WarEra did not return official weapon attack and critical stats; the build cannot be calculated without them.');
     if(!Object.values(food).some(function(v){return Number.isFinite(v)&&v>0;}))throw new Error('Live food prices are unavailable; the optimizer cannot calculate a real build cost.');
     return {source:'live',updatedAt:equipment.updatedAt||general.fetchedAt||null,goldRate:1,goldRateBasis:'WarEra in-game currency (same unit as market prices and bounty)',grain:Number(prices.grain)||null,food:food,ammo:ammo,pill:Number(prices.pill)||null,gear:gear};
@@ -457,7 +458,8 @@ function evalSel(w,h,gl,ch,pa,bo,am,fd,c,full){
   var cEquip = (h ? h.price * wearO : 0) + (gl ? gl.price * wearO : 0) + (ch ? ch.price * wearO : 0) + (pa ? pa.price * wearO : 0) + (bo ? bo.price * wearO : 0);
   var cAmmo = am ? m.ammo[am] * hits : 0;
   var cFood = foodN * m.food[fd];
-  var cPill = c.pill ? m.pill : 0;
+  var pillPriceAvailable = Number.isFinite(Number(m.pill)) && Number(m.pill) > 0;
+  var cPill = c.pill && pillPriceAvailable ? Number(m.pill) : 0;
   var cost = cWeapon + cEquip + cAmmo + cFood + cPill;
 
   if (!full){ R.dmg = dmg; R.cost = cost; R.hits = hits; return R; }
@@ -626,7 +628,7 @@ function build(c){
   var btn = $('build'); btn.disabled = true; btn.textContent = 'Loading market prices…';
   loadMarket().then(function(m){
     c.market = m;
-    c.pill = Boolean(c.pill && Number.isFinite(Number(m.pill)) && Number(m.pill) > 0);
+    c.pill = Boolean(c.pill);
     c.pillMult = c.pill ? 1 + GAME.pillBonus : 1;
     c.hours = c.pill ? GAME.pillHours : GAME.dayHours;
     btn.textContent = 'Calculating…';
@@ -738,8 +740,11 @@ function renderResult(r, c){
   var foodSlot = { label:'Food', icon:'food' }, pillSlot = { label:'Pill', icon:'pill' };
   upfront += Math.ceil(r.foodN) * m.food[r.food];
   row(foodSlot, true, FOOD_NAME[r.food] + ' · +' + Math.round(GAME.food[r.food] * 100) + '% HP', f2(r.foodN) + ' pcs', m.food[r.food], r.cFood, '', null);
-  if (c.pill){ upfront += m.pill; row(pillSlot, true, '+60% DMG for 8h', '1 pill', m.pill, r.cPill, '', null); }
-  else row(pillSlot, null, '', '', 0, 0, '', null, 'Not used');
+  if (c.pill && Number.isFinite(Number(m.pill)) && Number(m.pill) > 0){
+    upfront += Number(m.pill); row(pillSlot, true, '+60% DMG for 8h', '1 pill', Number(m.pill), r.cPill, '', null);
+  } else if (c.pill){
+    row(pillSlot, null, '+60% DMG for 8h', '1 pill', 0, 0, '', null, 'Active; live price unavailable — excluded from cost');
+  } else row(pillSlot, null, '', '', 0, 0, '', null, 'Not used');
   t.appendChild(tb);
   var tf = h('tfoot'), trf = h('tr'); var td1 = h('td',null,'Total'); td1.colSpan = 4; trf.appendChild(td1);
   trf.appendChild(h('td','r','Buy now: ' + eur(upfront)));

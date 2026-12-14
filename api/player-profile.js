@@ -64,7 +64,20 @@ export default async function handler(req, res) {
         total: numberOrNull(skill.total),
         value: numberOrNull(skill.value),
         currentBarValue: numberOrNull(skill.currentBarValue),
-        hourlyBarRegen: numberOrNull(skill.hourlyBarRegen)
+        hourlyBarRegen: numberOrNull(skill.hourlyBarRegen),
+        // Breakdown of "total". WarEra's total already includes worn gear, overflow,
+        // military rank, ammo and pill effects, so calculators need the parts.
+        weapon: numberOrNull(skill.weapon),
+        equipment: numberOrNull(skill.equipment),
+        overflow: numberOrNull(skill.overflow),
+        limited: numberOrNull(skill.limited),
+        strategic: numberOrNull(skill.strategic),
+        prestige: numberOrNull(skill.prestige),
+        ammoPercent: numberOrNull(skill.ammoPercent),
+        buffsPercent: numberOrNull(skill.buffsPercent),
+        debuffsPercent: numberOrNull(skill.debuffsPercent),
+        militaryRankPercent: numberOrNull(skill.militaryRankPercent),
+        totalAfterSoftCap: numberOrNull(skill.totalAfterSoftCap)
       }];
     }));
 

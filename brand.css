@@ -873,7 +873,7 @@ button:disabled{opacity:.55;cursor:wait;transform:none!important}
   .footer-links{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 12px;width:100%}
   .footer-links a{min-height:40px}
 }
-@media(max-width:480px){
+@media(max-width:560px){
   .topbar{row-gap:12px}
   .top-nav{justify-content:space-between;gap:0;overflow:visible}
   .top-nav .nav-icon{display:none}
@@ -927,3 +927,5 @@ button:disabled{opacity:.55;cursor:wait;transform:none!important}
   /* tiny mono labels are hard to read on a phone */
   .heading-tag,.search-foot,.asset-note,.panel-kicker{font-size:11px}
 }
+/* The nav must not clip the Community dropdown (it scrolled instead of opening at mid widths) */
+.top-nav{overflow:visible}

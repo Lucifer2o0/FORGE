@@ -42,12 +42,8 @@ export default async function handler(req, res) {
   try {
     const prices = await api.itemTrading.getPrices({});
     const items = Object.entries(prices ?? {})
-      .filter(([code, price]) => Object.hasOwn(labels, code) && Number.isFinite(Number(price)))
-      .map(([code, price]) => ({
-        code,
-        name: labels[code],
-        price: Number(price)
-      }))
+      .map(([code, raw]) => ({ code, name: labels[code], price: Number(typeof raw === "number" ? raw : raw?.price) }))
+      .filter(item => Object.hasOwn(labels, item.code) && Number.isFinite(item.price) && item.price > 0)
       .sort((a, b) => a.name.localeCompare(b.name));
 
     res.setHeader("Cache-Control", "public, s-maxage=60, stale-while-revalidate=300");

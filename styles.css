@@ -405,17 +405,6 @@ body:before{
 .top-nav .community-toggle{appearance:none;-webkit-appearance:none}
 .top-nav .community-toggle .nav-caret{font:inherit;color:inherit;opacity:.72}
 
-/* Community uses the same warm ivory-gold tone as the other navigation labels */
-.top-nav #community-menu > .community-toggle,
-.top-nav #community-menu > .community-toggle:visited,
-.top-nav #community-menu > .community-toggle:hover,
-.top-nav #community-menu > .community-toggle:focus,
-.top-nav #community-menu > .community-toggle:focus-visible,
-.top-nav #community-menu > .community-toggle:active,
-.top-nav #community-menu > .community-toggle .nav-caret{
-  color:#b9a98d !important;
-  -webkit-text-fill-color:#b9a98d !important;
-}
 .top-nav #community-menu > .community-toggle:hover,
 .top-nav #community-menu > .community-toggle:focus,
 .top-nav #community-menu > .community-toggle:focus-visible,
@@ -426,19 +415,8 @@ body:before{
   transform:none !important;
 }
 .top-nav #community-menu > .community-toggle:before{display:none !important}
-.top-nav #community-menu > .community-toggle{
-  appearance:none;
-  -webkit-appearance:none;
-  font-family:Manrope,sans-serif !important;
-  font-size:15px !important;
-  font-weight:600 !important;
-  line-height:1.2 !important;
-  letter-spacing:.4px;
-  padding:11px 14px;
-  gap:9px;
-}
 .top-nav #community-menu > .community-toggle .nav-caret{
-  font-size:13px !important;
+  font-size:.8em;
   line-height:1;
   opacity:.8;
 }

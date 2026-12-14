@@ -203,6 +203,15 @@ tfoot td{font-weight:600;color:var(--accent-light);background:var(--bg)}
   .seg{grid-template-columns:minmax(0,1fr)}
   .res-head h2{font-size:26px}
 }
+@media (max-width:640px){
+  .top-in{gap:10px 12px}
+  .brand{order:1}.open-link{order:2;font-size:11px;letter-spacing:.06em;padding:10px 12px;border:1px solid var(--border);border-radius:10px}
+  nav.main{order:3;width:100%;flex-wrap:nowrap;justify-content:space-between;gap:0;font-size:14px}
+  nav.main a{padding:0 4px}
+  .foot nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 12px;width:100%}
+  .foot nav a{min-height:40px}
+}
+@media (max-width:420px){nav.main i{display:none}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
@@ -230,12 +239,11 @@ tfoot td{font-weight:600;color:var(--accent-light);background:var(--bg)}
       <span class="brand-t"><b>Sheikhdom</b><span>شيخدوم</span></span>
     </a>
     <nav class="main" aria-label="Main">
+      <a href="/gear/" aria-current="page"><i aria-hidden="true">⬡</i>Gear</a>
       <a href="/market"><i aria-hidden="true">◈</i>Market</a>
       <a href="/build"><i aria-hidden="true">⌘</i>Build</a>
-      <a href="/gear" aria-current="page"><i aria-hidden="true">⬡</i>Gear</a>
-      <a href="/player"><i aria-hidden="true">◎</i>Player</a>
+      <a href="/military-units"><i aria-hidden="true">◎</i>Community</a>
       <a href="/war"><i aria-hidden="true">✳</i>War</a>
-      <a href="/analyzer"><i aria-hidden="true">⌁</i>Analyzer</a>
     </nav>
     <a class="open-link" href="https://www.warera.io/" target="_blank" rel="noopener noreferrer">Open WarEra ↗</a>
   </div>
@@ -356,7 +364,7 @@ tfoot td{font-weight:600;color:var(--accent-light);background:var(--bg)}
 <footer>
   <div class="wrap foot">
     <div class="foot-l"><span class="logo"><img src="/img/logo-160.webp" alt="Sheikhdom wolf emblem" width="40" loading="lazy" height="40"></span><span>© Sheikhdom — شيخدوم</span></div>
-    <nav aria-label="Footer"><a href="/market">Market</a><a href="/build">Build</a><a href="/gear">Gear</a><a href="/player">Player</a><a href="/war">War</a><a href="/analyzer">Analyzer</a></nav>
+    <nav aria-label="Footer"><a href="/gear/">Gear</a><a href="/market">Market</a><a href="/build">Build</a><a href="/military-units">Military Units</a><a href="/alliances">Alliances</a><a href="/war">War</a><a href="/war#analyzer">War analysis</a></nav>
   </div>
   <div class="wrap disclaimer">Independent project · Not affiliated with WarEra</div>
 </footer>

@@ -719,9 +719,6 @@ function btAvatar(player,side){
 function btDonut(share,hasData){
   const svg=btSvg('svg',{viewBox:'0 0 120 120',class:'bt-donut','aria-hidden':'true'});
   const r=48,c=2*Math.PI*r;
-  // hexagon guide ring
-  const hex=[];for(let i=0;i<6;i++){const a=Math.PI/3*i-Math.PI/2;hex.push((60+58*Math.cos(a)).toFixed(1)+','+(60+58*Math.sin(a)).toFixed(1));}
-  svg.append(btSvg('polygon',{points:hex.join(' '),class:'bt-donut-hex'}));
   svg.append(btSvg('circle',{cx:60,cy:60,r,class:'bt-donut-track bt-def-stroke'}));
   const arc=btSvg('circle',{cx:60,cy:60,r,class:'bt-donut-arc','stroke-dasharray':(c*share/100).toFixed(2)+' '+c.toFixed(2),transform:'rotate(-90 60 60)'});
   if(!hasData)arc.setAttribute('opacity','.25');
@@ -772,7 +769,6 @@ function renderCombatDetails(data){
 
   const hero=btEl('section','bt-hero');
   hero.style.setProperty('--share',share.toFixed(2)+'%');
-  hero.append(btEl('span','bt-hero-shard bt-shard-a'),btEl('span','bt-hero-shard bt-shard-d'));
   const makeSide=(sideData,side,label)=>{
     const wrap=btEl('div','bt-side bt-side-'+side);
     wrap.append(btHexFrame(btFlag(sideData),side,'bt-flag-hex'));
@@ -954,7 +950,7 @@ function renderWarOverview(items,fetchedAt,selectedBattleId=null){
   const analyzerSub=document.createElement('p');analyzerSub.textContent='Compact hit breakdown · latest records returned by WarEra';
   analyzerHead.append(analyzerTitle,analyzerSub);analyzer.append(analyzerHead);
   const analyzerBody=document.createElement('div');analyzerBody.className='war-analyzer-body';analyzer.append(analyzerBody);
-  moduleContent.append(analyzer);renderAnalyzerForm(analyzerBody);
+  renderAnalyzerForm(analyzerBody);
   const toolbar=document.createElement('div');
   toolbar.className='war-toolbar';
   const summary=document.createElement('div');
@@ -974,7 +970,7 @@ function renderWarOverview(items,fetchedAt,selectedBattleId=null){
     const empty=document.createElement('div');empty.className='empty-state';
     const title=document.createElement('strong');title.textContent='No active battles';
     const detail=document.createElement('span');detail.textContent='WarEra returned no active battles right now.';
-    empty.append(title,detail);moduleContent.append(empty);return;
+    empty.append(title,detail);moduleContent.append(empty,analyzer);return;
   }
   const list=document.createElement('div');list.className='war-front-list';
   selected.forEach(battle=>{
@@ -1013,10 +1009,10 @@ function renderWarOverview(items,fetchedAt,selectedBattleId=null){
     const round=document.createElement('span');round.textContent=battle.currentRound?'ROUND '+battle.currentRound+(battle.roundsToWin?' / '+battle.roundsToWin:''):'ACTIVE';
     foot.append(damageLabel,round);
     const actions=document.createElement('button');actions.type='button';actions.className='war-front-open';actions.textContent='VIEW BATTLE DETAILS ↗';
-    actions.addEventListener('click',()=>{selectTab('combat');const field=document.querySelector('#combat-battle-id');if(field)field.value=battle.id||'';if(battle.id)loadCombatDetails(battle.id);});
+    actions.addEventListener('click',()=>{if(!battle.id)return;window.history.pushState({tab:'war'},'','/war?battle='+encodeURIComponent(battle.id));loadCombatDetails(battle.id);window.scrollTo({top:0,behavior:'smooth'});});
     card.append(top,matchup,barWrap,legend,foot,actions);list.append(card);
   });
-  moduleContent.append(list);
+  moduleContent.append(list,analyzer);
   const analyzeId=new URLSearchParams(window.location.search).get('analyze');
   if(analyzeId)loadAnalyzer(analyzeId,analyzerBody);
   if(window.location.hash==='#analyzer')analyzer.scrollIntoView({behavior:'smooth',block:'start'});

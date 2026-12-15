@@ -179,6 +179,22 @@ tfoot td{font-weight:600;color:var(--accent-light);background:var(--bg)}
 .lnk{font-size:13px;margin-left:8px;color:var(--accent)}
 .notes{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--text-muted);list-style:disc;padding-left:20px}
 .notes li{list-style:disc}
+.picks{display:flex;flex-direction:column;gap:12px}
+.pick-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.pick-card{all:unset;box-sizing:border-box;cursor:pointer;background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:16px 20px;display:flex;flex-direction:column;gap:4px;min-width:0;transition:border-color .18s}
+.pick-card:hover{border-color:var(--copper)}
+.pick-card:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.pick-card.on{border-color:var(--accent);background:rgba(200,165,122,.08)}
+.pick-card .pk-l{font-size:12px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}
+.pick-card b{font-family:var(--display);font-size:28px;line-height:1.15;color:var(--accent-light);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.pick-card span{font-size:14px;color:var(--text);font-variant-numeric:tabular-nums}
+.pick-card small{font-size:13px;color:var(--text-muted)}
+table.pick-tbl{min-width:640px}
+table.pick-tbl td{padding:8px 20px}
+table.pick-tbl tr.on td{background:rgba(200,165,122,.08)}
+.pick-btn{min-height:34px;padding:0 14px;font-size:13px}
+.pick-btn.tagged{border-color:var(--accent);color:var(--accent-light)}
+@media (max-width:640px){.pick-cards{grid-template-columns:minmax(0,1fr)}}
 
 @media (max-width:1000px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.chips6{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:900px){.setup{grid-template-columns:minmax(0,1fr)}}
@@ -324,6 +340,7 @@ var GAME = {
   dayHours: 24,
   regenPerHour: 0.10,   // health and hunger regenerate 10% of max per hour
   maxOptionsPerSlot: 8, // listings kept per slot after removing the ones that are worse and more expensive
+  frontierRows: 7,      // damage-vs-cost options listed under the result
 };
 var SLOTS = [
   { id:'weapon', label:'Weapon', desc:'Attack and crit chance', icon:'weapon' },
@@ -528,22 +545,54 @@ function optimize(c){
     }}}}}}
   }
 
-  /* cheapest build overall (fallback when nothing fits the money limit) */
+  /* One pass over every combination finds:
+     - cheapest: the cheapest build overall (fallback when nothing fits the money limit)
+     - best: the strongest build (most damage, or most hits for loot) whose cost fits the limit.
+       An empty money limit means unlimited: no cost cap at all. Equal strength → the cheaper build wins.
+     - value: the best-value build inside the limit, the one with the highest VALUE = score² / cost
+       (damage per window × damage per coin). It only moves to a stronger build when the extra damage is worth
+       the extra money: +10% damage is worth up to +21% cost.
+     - frontier: for each cost band (4% wide), the strongest build, so the damage-vs-cost trade-off can be listed. */
   var cheapest = null, cheapestCost = Infinity;
-  scan(function(score, cost, sel){ if (cost < cheapestCost){ cheapestCost = cost; cheapest = sel.slice(); } });
-
-  /* the strongest build (most damage, or most hits for loot) whose cost fits the limit.
-     An empty money limit means unlimited: no cost cap at all. Equal strength → the cheaper build wins. */
   var best = null, bestScore = -1, bestCost = Infinity;
+  var value = null, valueScore = -1;
+  var bands = {}, bandStep = Math.log(1.04);
   scan(function(score, cost, sel){
+    if (cost < cheapestCost){ cheapestCost = cost; cheapest = sel.slice(); }
     if (cost > limit) return;
     var eps = 1e-9 * Math.max(1, score);
     if (score > bestScore + eps || (Math.abs(score - bestScore) <= eps && cost < bestCost)){ bestScore = score; bestCost = cost; best = sel.slice(); }
+    var v = cost > 0 ? score * score / cost : Infinity;
+    if (v > valueScore){ valueScore = v; value = sel.slice(); }
+    var key = cost > 0 ? Math.floor(Math.log(cost) / bandStep) : -1e9, b = bands[key];
+    if (!b || score > b.score || (score === b.score && cost < b.cost)) bands[key] = { score:score, cost:cost, sel:sel.slice() };
   });
   var overLimit = !best;
-  var pick = best || cheapest;
-  var res = evalSel(pick[0],pick[1],pick[2],pick[3],pick[4],pick[5],pick[6],pick[7],c,true);
+  function full(sel){ return evalSel(sel[0],sel[1],sel[2],sel[3],sel[4],sel[5],sel[6],sel[7],c,true); }
+  var res = full(best || cheapest);
   res.overLimit = overLimit;
+  if (overLimit) return res;
+  var valueRes = full(value);
+
+  /* damage-vs-cost frontier: drop every band beaten by a cheaper band with as much damage */
+  var front = [], top = -1;
+  Object.keys(bands).map(function(k){ return bands[k]; }).sort(function(a,b){ return a.cost - b.cost; })
+    .forEach(function(b){ if (b.score > top){ top = b.score; front.push(b); } });
+  var rows = [];
+  var n = Math.min(GAME.frontierRows, front.length);
+  for (var i = 0; i < n; i++){ var f = front[Math.round(i * (front.length - 1) / Math.max(1, n - 1))]; if (rows.indexOf(f) < 0) rows.push(f); }
+  rows = rows.map(function(f){ return full(f.sel); });
+  rows = rows.filter(function(r){ return Math.abs(r.cost - valueRes.cost) > 1e-9 && Math.abs(r.cost - res.cost) > 1e-9; });
+  rows.push(valueRes); if (res !== valueRes) rows.push(res);
+  rows.sort(function(a,b){ return a.cost - b.cost; });
+  var scoreOf = function(r){ return c.objective === 'loot' ? r.hits : r.dmg; };
+  var maxValue = scoreOf(valueRes) * scoreOf(valueRes) / valueRes.cost;
+  rows.forEach(function(r){ r.valueIndex = Math.round(scoreOf(r) * scoreOf(r) / r.cost / maxValue * 100); });
+  valueRes.valueIndex = 100;
+  res.valueIndex = Math.round(scoreOf(res) * scoreOf(res) / res.cost / maxValue * 100);
+  res.picks = { max:res, value:valueRes, frontier:rows };
+  valueRes.picks = res.picks;
+  rows.forEach(function(r){ r.picks = res.picks; });
   return res;
 }
 
@@ -652,6 +701,59 @@ function kpi(title, big, rows){
   var dl = h('dl'); rows.forEach(function(r){ dl.appendChild(h('dt',null,r[0])); dl.appendChild(h('dd',null,r[1])); }); k.appendChild(dl);
   return k;
 }
+/* Max damage vs best value, plus the damage-vs-cost options in between. Picking a row shows that build below. */
+function renderPicks(r, c){
+  var P = r.picks, loot = c.objective === 'loot', mx = P.max, va = P.value;
+  var wrap = h('div','picks');
+  var sc = function(x){ return loot ? x.hits : x.dmg; };
+  var unit = loot ? 'hits' : 'damage';
+  var perK = function(x){ return sc(x) > 0 ? x.cost / (sc(x) / 1000) : 0; };
+  var same = mx === va || Math.abs(mx.cost - va.cost) < 1e-9;
+  var cmp = h('div','pick-cards');
+  function card(x, label, sub){
+    var b = h('button','pick-card' + (x === r ? ' on' : '')); b.type = 'button';
+    b.appendChild(h('span','pk-l',label));
+    b.appendChild(h('b',null,int(sc(x)) + ' ' + unit));
+    b.appendChild(h('span',null,eur(x.cost) + ' · ' + eur(perK(x)) + ' per 1K ' + (loot ? 'hits' : 'dmg')));
+    b.appendChild(h('small',null,sub));
+    b.addEventListener('click', function(){ renderResult(x, c); });
+    return b;
+  }
+  if (same){
+    cmp.appendChild(card(mx, loot ? 'Max loot = best value' : 'Max damage = best value', 'The strongest build is also the best value for money.'));
+  } else {
+    cmp.appendChild(card(mx, loot ? 'Max loot' : 'Max damage', 'Value ' + mx.valueIndex + '/100'));
+    var keep = sc(va) / sc(mx) * 100, pay = va.cost / mx.cost * 100;
+    cmp.appendChild(card(va, 'Best value', Math.round(keep) + '% of the ' + unit + ' for ' + Math.round(pay) + '% of the cost · saves ' + eur(mx.cost - va.cost)));
+  }
+  wrap.appendChild(cmp);
+
+  var t = document.createElement('table'); t.className = 'pick-tbl';
+  t.appendChild(h('caption',null,'Damage vs cost options'));
+  var thead = h('thead'), trh = h('tr');
+  [[loot ? 'Hits' : 'Damage','r'],['Cost','r'],['Per 1K','r'],['Extra cost per extra 1K','r'],['Value','r'],['','']].forEach(function(x){ var th = h('th',x[1],x[0]); th.scope = 'col'; trh.appendChild(th); });
+  thead.appendChild(trh); t.appendChild(thead);
+  var tb = h('tbody'), prev = null;
+  P.frontier.forEach(function(x){
+    var tr = h('tr', x === r ? 'on' : '');
+    tr.appendChild(h('td','r',int(sc(x))));
+    tr.appendChild(h('td','r',eur(x.cost)));
+    tr.appendChild(h('td','r',eur(perK(x))));
+    var extra = prev && sc(x) > sc(prev) ? (x.cost - prev.cost) / ((sc(x) - sc(prev)) / 1000) : null;
+    tr.appendChild(h('td','r', extra === null ? '—' : eur(extra)));
+    tr.appendChild(h('td','r', x.valueIndex + '/100'));
+    var td = h('td'), tag = x === va ? 'Best value' : x === mx ? (loot ? 'Max loot' : 'Max damage') : '';
+    var b = h('button','btn btn-ghost pick-btn', x === r ? 'Shown' : (tag || 'Show')); b.type = 'button'; b.disabled = x === r;
+    if (tag && x !== r) b.classList.add('tagged');
+    b.addEventListener('click', function(){ renderResult(x, c); });
+    td.appendChild(b); tr.appendChild(td); tb.appendChild(tr);
+    prev = x;
+  });
+  t.appendChild(tb);
+  var tw = h('div','tbl'); tw.appendChild(t); wrap.appendChild(tw);
+  wrap.appendChild(h('p','hint','Value = ' + unit + '² ÷ cost, scaled so the best value is 100. It balances strength and price: a build with 10% more ' + unit + ' is only worth it if it costs at most 21% more. "Extra cost per extra 1K" is what each step up costs for the ' + unit + ' it adds.'));
+  return wrap;
+}
 function chip6(label, val){ var c = h('div','chip6'); c.appendChild(h('span',null,label)); c.appendChild(h('b',null,val)); return c; }
 
 function renderResult(r, c){
@@ -661,12 +763,16 @@ function renderResult(r, c){
   var bountyIn = Number.isFinite(Number(m.goldRate)) ? r.dmg / 1000 * c.bounty * Number(m.goldRate) : null;
   var net = bountyIn === null ? null : r.cost - bountyIn;
 
+  var P = r.picks, title = loot ? 'Max loot build' : 'Max damage build';
+  if (P && r === P.value && r !== P.max) title = 'Best value build';
+  else if (P && r !== P.max) title = 'Custom build';
   var head = h('div','res-head');
-  head.appendChild(h('h2',null, loot ? 'Max loot build' : 'Max damage build'));
+  head.appendChild(h('h2',null, title));
   var tag = h('span','tag' + (m.source === 'live' ? ' live' : ''), m.source === 'live' ? 'Live prices' + (m.updatedAt ? ' · ' + new Date(m.updatedAt).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}) : '') : 'Prices unavailable');
   head.appendChild(tag); box.appendChild(head);
 
   if (r.overLimit) box.appendChild(h('p','note','Nothing fits inside your money limit, so this is the cheapest build available. Raise the limit or untick fewer slots to see stronger options.'));
+  if (P) box.appendChild(renderPicks(r, c));
 
   var k = h('div','kpis');
   k.appendChild(kpi('Damage', int(r.dmg), [

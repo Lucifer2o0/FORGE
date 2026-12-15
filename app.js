@@ -299,7 +299,7 @@ function renderAnalyzerSummary(data,target=moduleContent){
   host.append(header);
   const id=document.createElement('p');
   id.className='combat-next-tick';
-  id.textContent='BATTLE · '+(battle.id || '—')+' · '+(battle.type || 'UNKNOWN').toUpperCase();
+  id.textContent=(battle.attacker?.countryName||'Attacker')+' vs '+(battle.defender?.countryName||'Defender');
   host.append(id);
 
   if(!data.lastHits){
@@ -673,145 +673,223 @@ async function loadCombatDetails(battleId){
   }
 }
 
+// ---- Battle detail view: geometric battlefield card, live round gauges, named hit feed ----
+const BT_WEAPONS={knife:'Knife',gun:'Gun',rifle:'Rifle',sniper:'Sniper',tank:'Tank',jet:'Jet'};
+const BT_AMMO={lightammo:'Light ammo',ammo:'Ammo',heavyammo:'Heavy ammo'};
+const SVG_NS='http://www.w3.org/2000/svg';
+function btEl(tag,className,text){const el=document.createElement(tag);if(className)el.className=className;if(text!==undefined&&text!==null)el.textContent=text;return el;}
+function btSvg(tag,attrs){const el=document.createElementNS(SVG_NS,tag);Object.entries(attrs||{}).forEach(([k,v])=>el.setAttribute(k,String(v)));return el;}
+function btAgo(value){
+  const t=new Date(value).getTime();if(!Number.isFinite(t))return '';
+  const s=Math.max(0,Math.round((Date.now()-t)/1000));
+  if(s<60)return s+'s ago';if(s<3600)return Math.floor(s/60)+'m ago';if(s<86400)return Math.floor(s/3600)+'h ago';
+  return new Date(t).toLocaleDateString();
+}
+function btCountdown(value){
+  const t=new Date(value).getTime();if(!Number.isFinite(t))return '';
+  const s=Math.round((t-Date.now())/1000);if(s<=0)return 'now';
+  const m=Math.floor(s/60),r=s%60;return m?m+'m '+String(r).padStart(2,'0')+'s':r+'s';
+}
+function btWeapon(hit){
+  const code=String(hit.weapon?.code||'').toLowerCase();
+  const base=Object.keys(BT_WEAPONS).find(k=>code.startsWith(k));
+  return base?{base,label:BT_WEAPONS[base]}:{base:null,label:'Unarmed'};
+}
+function btHexFrame(content,side,extra){
+  const frame=btEl('span','bt-hex bt-'+side+(extra?' '+extra:''));
+  const inner=btEl('span','bt-hex-inner');inner.append(content);frame.append(inner);return frame;
+}
+function btFlag(sideData){
+  const code=countryFlagCode(sideData?.countryCode);
+  if(!code)return btEl('span','bt-flag-text',String(sideData?.countryCode||'?').toUpperCase().slice(0,2));
+  const img=document.createElement('img');img.className='bt-flag';img.src='https://flagcdn.com/w160/'+code+'.png';img.alt=(sideData?.countryName||'Country')+' flag';img.loading='lazy';
+  img.onerror=()=>img.replaceWith(btEl('span','bt-flag-text',String(sideData?.countryCode||'?').toUpperCase().slice(0,2)));
+  return img;
+}
+function btAvatar(player,side){
+  const name=player?.username||'';
+  if(player?.avatarUrl){
+    const img=document.createElement('img');img.className='bt-avatar-img';img.src=player.avatarUrl;img.alt='';img.loading='lazy';img.referrerPolicy='no-referrer';
+    const frame=btHexFrame(img,side,'bt-avatar');
+    img.onerror=()=>{img.replaceWith(btEl('span','bt-avatar-letter',(name[0]||'?').toUpperCase()));};
+    return frame;
+  }
+  return btHexFrame(btEl('span','bt-avatar-letter',(name[0]||'?').toUpperCase()),side,'bt-avatar');
+}
+function btDonut(share,hasData){
+  const svg=btSvg('svg',{viewBox:'0 0 120 120',class:'bt-donut','aria-hidden':'true'});
+  const r=48,c=2*Math.PI*r;
+  // hexagon guide ring
+  const hex=[];for(let i=0;i<6;i++){const a=Math.PI/3*i-Math.PI/2;hex.push((60+58*Math.cos(a)).toFixed(1)+','+(60+58*Math.sin(a)).toFixed(1));}
+  svg.append(btSvg('polygon',{points:hex.join(' '),class:'bt-donut-hex'}));
+  svg.append(btSvg('circle',{cx:60,cy:60,r,class:'bt-donut-track bt-def-stroke'}));
+  const arc=btSvg('circle',{cx:60,cy:60,r,class:'bt-donut-arc','stroke-dasharray':(c*share/100).toFixed(2)+' '+c.toFixed(2),transform:'rotate(-90 60 60)'});
+  if(!hasData)arc.setAttribute('opacity','.25');
+  svg.append(arc);
+  for(let i=0;i<12;i++){const a=Math.PI/6*i;svg.append(btSvg('line',{x1:60+38*Math.cos(a),y1:60+38*Math.sin(a),x2:60+41*Math.cos(a),y2:60+41*Math.sin(a),class:'bt-donut-tick'}));}
+  return svg;
+}
+function btSideStats(hits){
+  const sample=Array.isArray(hits)?hits:[];
+  const landed=sample.filter(h=>!h.isMissed);
+  const crits=landed.filter(h=>h.isCriticalHit).length;
+  const dmg=sample.map(h=>Number(h.damages)).filter(Number.isFinite);
+  return {
+    count:sample.length,
+    accuracy:sample.length?Math.round(landed.length/sample.length*100):null,
+    crit:landed.length?Math.round(crits/landed.length*100):null,
+    avg:dmg.length?dmg.reduce((a,b)=>a+b,0)/dmg.length:null,
+    top:dmg.length?Math.max(...dmg):null
+  };
+}
+
 function renderCombatDetails(data){
   moduleContent.replaceChildren();
-  const battle=data.battle || {};
-  const header=document.createElement('div');
-  header.className='combat-detail-header';
-  const title=document.createElement('strong');
-  title.textContent=(battle.type || 'BATTLE').replaceAll('_',' ').toUpperCase();
-  const state=document.createElement('span');
-  state.className=battle.isActive?'war-live-state':'combat-ended-state';
-  state.textContent=battle.isActive?'ACTIVE':'ENDED';
-  const allWars=document.createElement('button');
-  allWars.type='button';
-  allWars.className='profile-back-button';
-  allWars.textContent='← SEE ALL WARS';
+  const battle=data.battle||{};
+  const attacker=battle.attacker||{},defender=battle.defender||{};
+  const players=data.players&&typeof data.players==='object'?data.players:{};
+  const root=btEl('div','bt');
+
+  // Toolbar
+  const header=btEl('div','combat-detail-header bt-toolbar');
+  const status=btEl('span',battle.isActive?'bt-status bt-live':'bt-status','');
+  status.innerHTML='<i></i>';status.append(battle.isActive?'Live battle':'Battle ended');
+  const allWars=btEl('button','profile-back-button','← All wars');allWars.type='button';
   allWars.addEventListener('click',()=>{window.history.pushState({tab:'war'},'','/war');selectTab('war',false);});
-  const back=document.createElement('button');
-  back.type='button';
-  back.className='profile-back-button';
-  back.textContent='CHANGE BATTLE';
-  back.addEventListener('click',renderCombatSearchForm);
-  const analyze=document.createElement('button');
-  analyze.type='button';
-  analyze.className='view-player-button';
-  analyze.textContent='ANALYZE SAMPLE';
-  analyze.addEventListener('click',()=>{
-    window.history.pushState({tab:'war'},'','/war?analyze='+encodeURIComponent(battle.id||'')+'#analyzer');
-    selectTab('war',false);
-  });
-  header.append(title,state,allWars,back,analyze);
-  moduleContent.append(header);
+  const back=btEl('button','profile-back-button','Change battle');back.type='button';back.addEventListener('click',renderCombatSearchForm);
+  const analyze=btEl('button','view-player-button','Analyze sample');analyze.type='button';
+  analyze.addEventListener('click',()=>{window.history.pushState({tab:'war'},'','/war?analyze='+encodeURIComponent(battle.id||'')+'#analyzer');selectTab('war',false);});
+  const actions=btEl('div','bt-toolbar-actions');actions.append(allWars,back,analyze);
+  header.append(status,actions);root.append(header);
 
-  const battleMeta=document.createElement('p');
-  battleMeta.className='combat-next-tick';
-  battleMeta.textContent=(battle.type||'BATTLE').replaceAll('_',' ').toUpperCase()+' · '+(battle.isActive?'ACTIVE':'ENDED');
-  moduleContent.append(battleMeta);
-
-  const currentAttackerDamage=Number(data.round?.attackerDamages);
-  const currentDefenderDamage=Number(data.round?.defenderDamages);
-  const hasCurrentRound=Number.isFinite(currentAttackerDamage)&&Number.isFinite(currentDefenderDamage);
-  const currentTotal=hasCurrentRound?currentAttackerDamage+currentDefenderDamage:0;
-  const leftShare=currentTotal>0?currentAttackerDamage/currentTotal*100:50;
+  // Hero: two sides, score diamond, rounds, tug-of-war bar
+  const roundA=Number(data.round?.attackerDamages),roundD=Number(data.round?.defenderDamages);
+  const hasRound=Number.isFinite(roundA)&&Number.isFinite(roundD)&&roundA+roundD>0;
+  const share=hasRound?roundA/(roundA+roundD)*100:50;
   const history=Array.isArray(data.roundHistory)?data.roundHistory:[];
-  const leftLast=history.filter(round=>round.winner==='attacker').length;
-  const rightLast=history.filter(round=>round.winner==='defender').length;
-  const leftWins=battle.attacker?.wonRounds??leftLast;
-  const rightWins=battle.defender?.wonRounds??rightLast;
-  const comparison=document.createElement('section');comparison.className='war-front-card war-detail-comparison';
-  const matchup=document.createElement('div');matchup.className='war-matchup war-matchup-score';
-  const vs=document.createElement('span');vs.className='war-vs war-vs-score';vs.innerHTML='<b></b><span>VS</span><b></b>';vs.children[0].textContent=String(leftWins);vs.children[2].textContent=String(rightWins);
-  matchup.append(makeWarCountry(battle.attacker,currentAttackerDamage,'Current round',leftLast+'–'+rightLast),vs,makeWarCountry(battle.defender,currentDefenderDamage,'Current round',rightLast+'–'+leftLast));
-  const barWrap=document.createElement('div');barWrap.className='war-damage-wrap';
-  const bar=document.createElement('div');bar.className='war-damage-bar';
-  const left=document.createElement('span');left.className='war-damage-left';left.style.width=leftShare+'%';
-  const right=document.createElement('span');right.className='war-damage-right';right.style.width=(100-leftShare)+'%';
-  if(!hasCurrentRound){left.style.opacity='.25';right.style.opacity='.25';}
-  bar.append(left,right);barWrap.append(bar);
-  const legend=document.createElement('div');legend.className='war-damage-legend';
-  const lp=document.createElement('span');lp.textContent=hasCurrentRound?Math.round(leftShare)+'%':'—';
-  const rp=document.createElement('span');rp.textContent=hasCurrentRound?Math.round(100-leftShare)+'%':'—';
-  legend.append(lp,rp);
-  const foot=document.createElement('div');foot.className='war-front-foot';
-  const roundLabel=document.createElement('span');roundLabel.textContent='CURRENT ROUND DAMAGE';
-  const resultLabel=document.createElement('span');resultLabel.textContent='LAST 3 ROUNDS';
-  foot.append(roundLabel,resultLabel);
-  comparison.append(matchup,barWrap,legend,foot);
-  moduleContent.append(comparison);
+  const winsA=attacker.wonRounds??history.filter(r=>r.winner==='attacker').length;
+  const winsD=defender.wonRounds??history.filter(r=>r.winner==='defender').length;
 
-  if(data.round){
-    const round=document.createElement('section');
-    round.className='combat-round-panel';
-    const heading=document.createElement('h4');
-    heading.textContent='LIVE ROUND';
-    const stats=document.createElement('div');
-    stats.className='combat-round-stats';
-    [['ATTACKER DAMAGE',data.round.attackerDamages],['DEFENDER DAMAGE',data.round.defenderDamages],['ATTACKER POINTS',data.round.attackerPoints],['DEFENDER POINTS',data.round.defenderPoints]].forEach(([label,value])=>{
-      const tile=document.createElement('div');
-      tile.className='profile-stat';
-      const number=document.createElement('strong');
-      number.textContent=label.includes('DAMAGE')?formatWarDamage(value):(value===null||value===undefined?'—':Number(value).toLocaleString());
-      const caption=document.createElement('span');
-      caption.textContent=label;
-      tile.append(number,caption);
-      stats.append(tile);
-    });
-    round.append(heading,stats);
-    if(data.round.nextTickAt){
-      const next=document.createElement('p');
-      next.className='combat-next-tick';
-      next.textContent='NEXT TICK · '+new Date(data.round.nextTickAt).toLocaleString();
-      round.append(next);
-    }
-    moduleContent.append(round);
-  }
+  const hero=btEl('section','bt-hero');
+  hero.style.setProperty('--share',share.toFixed(2)+'%');
+  hero.append(btEl('span','bt-hero-shard bt-shard-a'),btEl('span','bt-hero-shard bt-shard-d'));
+  const makeSide=(sideData,side,label)=>{
+    const wrap=btEl('div','bt-side bt-side-'+side);
+    wrap.append(btHexFrame(btFlag(sideData),side,'bt-flag-hex'));
+    const txt=btEl('div','bt-side-text');
+    txt.append(btEl('span','bt-role',label),btEl('strong','bt-country',sideData.countryName||'Unknown'));
+    if(Number.isFinite(Number(sideData.damages))&&sideData.damages!==null)txt.append(btEl('span','bt-total',formatWarDamage(sideData.damages)+' total dmg'));
+    wrap.append(txt);return wrap;
+  };
+  const center=btEl('div','bt-center');
+  const diamond=btEl('div','bt-diamond');
+  const score=btEl('div','bt-score');score.append(btEl('b','bt-a-text',String(winsA)),btEl('span','bt-colon',':'),btEl('b','bt-d-text',String(winsD)));
+  diamond.append(score);center.append(diamond);
+  center.append(btEl('span','bt-center-cap',battle.roundsToWin?'First to '+battle.roundsToWin:'Rounds won'));
+  const top=btEl('div','bt-hero-top');top.append(makeSide(attacker,'a','Attacker'),center,makeSide(defender,'d','Defender'));
+  hero.append(top);
 
-  const hitsTitle=document.createElement('h4');
-  hitsTitle.className='profile-section-title';
-  hitsTitle.textContent='LATEST HITS';
-  moduleContent.append(hitsTitle);
-  if(!data.lastHits){
-    const empty=document.createElement('p');
-    empty.className='profile-empty';
-    empty.textContent='Latest hit records are not available for this battle.';
-    moduleContent.append(empty);
-    return;
-  }
-  [['ATTACKER',data.lastHits.attacker],['DEFENDER',data.lastHits.defender]].forEach(([label,hits])=>{
-    const group=document.createElement('section');
-    group.className='combat-hit-group';
-    const groupTitle=document.createElement('h5');
-    groupTitle.textContent=label+' · '+(Array.isArray(hits)?hits.length:0);
-    group.append(groupTitle);
-    (Array.isArray(hits)?hits:[]).slice(0,12).forEach(hit=>{
-      const row=document.createElement('div');
-      row.className='combat-hit-row';
-      const weaponCode=String(hit.weapon?.code || hit.ammo || 'HIT').toLowerCase();
-      const weaponBase=['gun','rifle','sniper','knife','tank','jet'].find(code=>weaponCode.startsWith(code));
-      const weaponImage=weaponBase?window.WarEraAssets?.itemSrc(weaponBase):null;
-      if(weaponImage){
-        const image=document.createElement('img');image.className='combat-hit-weapon';
-        image.src=weaponImage;image.alt=weaponCode+' icon';image.loading='lazy';image.referrerPolicy='no-referrer';
-        row.append(image);
-      }
-      const identity=document.createElement('span');
-      identity.textContent=weaponCode.toUpperCase()+' · '+(hit.userId || 'PLAYER');
-      const damage=document.createElement('strong');
-      damage.textContent=hit.isMissed?'MISS':(hit.damages ?? '—')+' DMG';
-      const flags=document.createElement('small');
-      flags.textContent=(hit.isCriticalHit?'CRITICAL · ':'')+(hit.hitAt?new Date(hit.hitAt).toLocaleTimeString():'');
-      row.append(identity,damage,flags);
-      group.append(row);
-    });
-    if(!hits?.length){
-      const none=document.createElement('p');
-      none.className='profile-empty';
-      none.textContent='No recent hits returned.';
-      group.append(none);
-    }
-    moduleContent.append(group);
+  // Round pips
+  const pips=btEl('div','bt-pips');
+  history.forEach((r,i)=>{
+    const pip=btEl('span','bt-pip '+(r.winner==='attacker'?'bt-pip-a':r.winner==='defender'?'bt-pip-d':'bt-pip-n'));
+    pip.append(btEl('small','', 'R'+(r.number??i+1)));
+    pip.title='Round '+(r.number??i+1)+(r.winner?' · won by '+(r.winner==='attacker'?attacker.countryName||'attacker':defender.countryName||'defender'):'');
+    pips.append(pip);
   });
+  if(battle.isActive){const now=btEl('span','bt-pip bt-pip-now');now.append(btEl('small','',data.round?.number?'R'+data.round.number:'Now'));now.title='Current round';pips.append(now);}
+  if(pips.childElementCount){const pipWrap=btEl('div','bt-pips-wrap');pipWrap.append(btEl('span','bt-mini-label','Recent rounds'),pips);hero.append(pipWrap);}
+
+  // Tug-of-war bar
+  const tug=btEl('div','bt-tug'+(hasRound?'':' bt-tug-empty'));
+  const tugBar=btEl('div','bt-tug-bar');tugBar.append(btEl('span','bt-tug-a'),btEl('span','bt-tug-d'),btEl('span','bt-tug-mark'));
+  const tugLegend=btEl('div','bt-tug-legend');
+  tugLegend.append(btEl('span','bt-a-text',hasRound?formatWarDamage(roundA)+' · '+Math.round(share)+'%':'—'),btEl('span','bt-mini-label','This round’s damage'),btEl('span','bt-d-text',hasRound?Math.round(100-share)+'% · '+formatWarDamage(roundD):'—'));
+  tug.append(tugBar,tugLegend);hero.append(tug);
+  root.append(hero);
+
+  // Live round panel: donut + points race + next tick
+  if(data.round){
+    const panel=btEl('section','bt-panel bt-round');
+    const head=btEl('div','bt-panel-head');
+    head.append(btEl('h4','',data.round.number?'Round '+data.round.number:'Current round'));
+    if(data.round.nextTickAt){
+      const tick=btEl('span','bt-tick','');const tickText=btEl('b','',btCountdown(data.round.nextTickAt));
+      tick.append('Next tick in ',tickText);head.append(tick);
+      const timer=setInterval(()=>{if(!tick.isConnected){clearInterval(timer);return;}tickText.textContent=btCountdown(data.round.nextTickAt);},1000);
+    }
+    panel.append(head);
+    const body=btEl('div','bt-round-body');
+    const donutWrap=btEl('div','bt-donut-wrap');donutWrap.append(btDonut(share,hasRound));
+    const donutText=btEl('div','bt-donut-text');donutText.append(btEl('strong','bt-a-text',hasRound?Math.round(share)+'%':'—'),btEl('span','','damage share'));
+    donutWrap.append(donutText);
+    const race=btEl('div','bt-race');
+    const ptsA=Number(data.round.attackerPoints)||0,ptsD=Number(data.round.defenderPoints)||0;
+    const ptsMax=Math.max(ptsA,ptsD,1);
+    [[attacker.countryName||'Attacker','a',ptsA,roundA],[defender.countryName||'Defender','d',ptsD,roundD]].forEach(([name,side,pts,dmg])=>{
+      const row=btEl('div','bt-race-row bt-race-'+side);
+      const lab=btEl('div','bt-race-label');lab.append(btEl('span','',name),btEl('b','',pts.toLocaleString()+(pts===1?' pt':' pts')));
+      const track=btEl('div','bt-race-track');const fill=btEl('span','bt-race-fill');fill.style.width=(pts/ptsMax*100).toFixed(1)+'%';track.append(fill);
+      row.append(lab,track,btEl('small','',Number.isFinite(dmg)?formatWarDamage(dmg)+' damage this round':''));
+      race.append(row);
+    });
+    body.append(donutWrap,race);panel.append(body);root.append(panel);
+  }
+
+  // Latest hits
+  const hitsWrap=btEl('section','bt-hits');
+  if(!data.lastHits){
+    hitsWrap.append(btEl('p','profile-empty','Latest hits are not available for this battle.'));
+    root.append(hitsWrap);moduleContent.append(root);return;
+  }
+  const allDamage=[...(data.lastHits.attacker||[]),...(data.lastHits.defender||[])].map(h=>Number(h.damages)).filter(Number.isFinite);
+  const maxDamage=Math.max(1,...allDamage);
+  [['a','Attacker',attacker,data.lastHits.attacker],['d','Defender',defender,data.lastHits.defender]].forEach(([side,label,sideData,hits])=>{
+    const list=Array.isArray(hits)?hits:[];
+    const panel=btEl('div','bt-panel bt-hit-panel bt-hit-'+side);
+    const head=btEl('div','bt-panel-head');
+    const title=btEl('h4','');title.append(btHexFrame(btFlag(sideData),side,'bt-flag-mini'),(sideData.countryName||label)+' · latest hits');
+    head.append(title);panel.append(head);
+    const st=btSideStats(list);
+    const stats=btEl('div','bt-hit-stats');
+    [['Hits',st.count||'0'],['Accuracy',st.accuracy===null?'—':st.accuracy+'%'],['Crit rate',st.crit===null?'—':st.crit+'%'],['Best hit',st.top===null?'—':formatWarDamage(st.top)]].forEach(([k,v])=>{
+      const cell=btEl('div','bt-hit-stat');cell.append(btEl('strong','',String(v)),btEl('span','',k));stats.append(cell);
+    });
+    panel.append(stats);
+    const rows=btEl('div','bt-hit-list');
+    list.slice(0,12).forEach(hit=>{
+      const player=players[hit.userId]||null;
+      const row=document.createElement(hit.userId?'a':'div');row.className='bt-hit'+(hit.isMissed?' is-miss':'')+(hit.isCriticalHit?' is-crit':'');
+      if(hit.userId)row.href='/player?id='+encodeURIComponent(hit.userId);
+      if(hit.userId)row.addEventListener('click',event=>{if(event.metaKey||event.ctrlKey||event.shiftKey||event.button!==0)return;event.preventDefault();window.history.pushState({tab:'player'},'',row.getAttribute('href'));selectTab('player',false);window.scrollTo({top:0,behavior:'smooth'});});
+      row.append(btAvatar(player,side));
+      const mid=btEl('div','bt-hit-mid');
+      mid.append(btEl('strong','bt-hit-name',player?.username||'Player'));
+      const meta=btEl('div','bt-hit-meta');
+      const w=btWeapon(hit);
+      const chip=btEl('span','bt-chip');
+      const src=w.base&&window.WarEraAssets?.itemSrc(w.base);
+      if(src){const img=document.createElement('img');img.src=src;img.alt='';img.loading='lazy';img.referrerPolicy='no-referrer';img.onerror=()=>img.remove();chip.append(img);}
+      chip.append(w.label);meta.append(chip);
+      const ammo=BT_AMMO[String(hit.ammo||'').toLowerCase()];if(ammo)meta.append(btEl('span','bt-chip bt-chip-soft',ammo));
+      if(player?.level)meta.append(btEl('span','bt-chip bt-chip-soft','Lv '+player.level));
+      mid.append(meta);
+      const right=btEl('div','bt-hit-right');
+      const dmg=Number(hit.damages);
+      const val=btEl('strong','bt-hit-dmg',hit.isMissed?(Number.isFinite(dmg)&&dmg>0?formatWarDamage(dmg):'Miss'):(Number.isFinite(dmg)?formatWarDamage(dmg):'—'));
+      const badges=btEl('span','bt-badges');
+      if(hit.isCriticalHit)badges.append(btEl('span','bt-badge bt-badge-crit','Crit'));
+      if(hit.isMissed&&Number.isFinite(dmg)&&dmg>0)badges.append(btEl('span','bt-badge bt-badge-miss','Miss'));
+      badges.append(btEl('small','',btAgo(hit.hitAt)));
+      right.append(val,badges);
+      const meter=btEl('span','bt-hit-meter');const mf=btEl('span','');mf.style.width=(Number.isFinite(dmg)?Math.max(2,dmg/maxDamage*100):0).toFixed(1)+'%';meter.append(mf);
+      row.append(mid,right,meter);rows.append(row);
+    });
+    if(!list.length)rows.append(btEl('p','profile-empty','No recent hits.'));
+    panel.append(rows);hitsWrap.append(panel);
+  });
+  root.append(hitsWrap);
+  moduleContent.append(root);
 }
 
 async function loadWarOverview(selectedBattleId=null){

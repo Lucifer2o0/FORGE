@@ -1,5 +1,5 @@
 import { createAPIClient } from "@wareraprojects/api";
-import { getAllCountries, getFinishedRound } from "./_shared.js";
+import { cached, getAllCountries, getFinishedRound, mapLimit, MINUTE } from "./_shared.js";
 
 const api = createAPIClient({
   apiKey: process.env.WARERA_API_KEY,
@@ -32,6 +32,34 @@ function mapHits(hits) {
       maxState: numberOrNull(hit.weapon.maxState)
     } : null
   }));
+}
+
+// Player name and avatar for the hit list, so the page never shows raw ids.
+// Names rarely change, so each player is cached for 30 minutes.
+function getPlayer(userId) {
+  return cached("userLite:" + userId, 30 * MINUTE, async () => {
+    const user = await api.user.getUserLite({ userId });
+    if (!user) return null;
+    return {
+      id: user._id ?? userId,
+      username: user.username ?? null,
+      avatarUrl: user.avatarUrl ?? null,
+      level: numberOrNull(user.leveling?.level),
+      militaryRank: numberOrNull(user.militaryRank)
+    };
+  });
+}
+
+async function getPlayers(lastHits) {
+  if (!lastHits) return {};
+  const ids = [...new Set([
+    ...(Array.isArray(lastHits.attacker) ? lastHits.attacker.slice(0, 15) : []),
+    ...(Array.isArray(lastHits.defender) ? lastHits.defender.slice(0, 15) : [])
+  ].map(hit => hit?.user).filter(id => typeof id === "string"))];
+  const results = await mapLimit(ids, 8, id => getPlayer(id));
+  const players = {};
+  results.forEach((player, index) => { if (player) players[ids[index]] = player; });
+  return players;
 }
 
 export default async function handler(req, res) {
@@ -143,6 +171,7 @@ export default async function handler(req, res) {
         defenderDamages: numberOrNull(live.round.defenderDamages),
         defenderPoints: numberOrNull(live.round.defenderPoints)
       } : null,
+      players: await getPlayers(lastHits).catch(() => ({})),
       lastHits: lastHits ? {
         attacker: mapHits(lastHits.attacker),
         defender: mapHits(lastHits.defender)

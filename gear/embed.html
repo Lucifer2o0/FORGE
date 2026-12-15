@@ -292,7 +292,7 @@ html,body{background:transparent!important;min-height:0!important;height:auto!im
           <div class="field">
             <span class="lbl" id="obj-l">Build objective</span>
             <div class="seg" role="radiogroup" aria-labelledby="obj-l">
-              <label><input type="radio" name="obj" value="damage" checked><span><i class="ico"><svg class="ic" aria-hidden="true"><use href="#i-damage"/></svg></i><i style="font-style:normal"><b>MAX DAMAGE</b><small>Most damage your money limit allows (no limit = strongest build)</small></i></span></label>
+              <label><input type="radio" name="obj" value="damage" checked><span><i class="ico"><svg class="ic" aria-hidden="true"><use href="#i-damage"/></svg></i><i style="font-style:normal"><b>BEST VALUE</b><small>Most damage for the money (damage² ÷ cost), within your money limit</small></i></span></label>
               <label><input type="radio" name="obj" value="loot"><span><i class="ico"><svg class="ic" aria-hidden="true"><use href="#i-loot"/></svg></i><i style="font-style:normal"><b>MAX LOOT</b><small>Most hits, so most cases</small></i></span></label>
             </div>
           </div>
@@ -300,7 +300,7 @@ html,body{background:transparent!important;min-height:0!important;height:auto!im
           <div class="field">
             <label class="lbl" for="limit">Money limit (€) · optional</label>
             <input id="limit" type="number" inputmode="decimal" min="0" step="0.01" placeholder="No limit">
-            <span class="hint">The build never costs more than this. Leave it blank for no limit: you get the strongest build from the rarities you ticked, whatever it costs.</span>
+            <span class="hint">The build never costs more than this. Leave it blank for no limit: the best-value build is picked from every price, and the strongest build is listed next to it.</span>
           </div>
         </section>
 
@@ -593,7 +593,8 @@ function optimize(c){
   res.picks = { max:res, value:valueRes, frontier:rows };
   valueRes.picks = res.picks;
   rows.forEach(function(r){ r.picks = res.picks; });
-  return res;
+  /* the damage objective shows the best-value build; the strongest one stays one click away */
+  return c.objective === 'loot' ? res : valueRes;
 }
 
 /* ============================================================
@@ -701,7 +702,7 @@ function kpi(title, big, rows){
   var dl = h('dl'); rows.forEach(function(r){ dl.appendChild(h('dt',null,r[0])); dl.appendChild(h('dd',null,r[1])); }); k.appendChild(dl);
   return k;
 }
-/* Max damage vs best value, plus the damage-vs-cost options in between. Picking a row shows that build below. */
+/* Best value vs strongest build, plus the damage-vs-cost options in between. Picking a row shows that build below. */
 function renderPicks(r, c){
   var P = r.picks, loot = c.objective === 'loot', mx = P.max, va = P.value;
   var wrap = h('div','picks');
@@ -720,11 +721,12 @@ function renderPicks(r, c){
     return b;
   }
   if (same){
-    cmp.appendChild(card(mx, loot ? 'Max loot = best value' : 'Max damage = best value', 'The strongest build is also the best value for money.'));
+    cmp.appendChild(card(va, loot ? 'Max loot = best value' : 'Best value = strongest', 'The strongest build is also the best value for money.'));
   } else {
-    cmp.appendChild(card(mx, loot ? 'Max loot' : 'Max damage', 'Value ' + mx.valueIndex + '/100'));
     var keep = sc(va) / sc(mx) * 100, pay = va.cost / mx.cost * 100;
-    cmp.appendChild(card(va, 'Best value', Math.round(keep) + '% of the ' + unit + ' for ' + Math.round(pay) + '% of the cost · saves ' + eur(mx.cost - va.cost)));
+    var vaCard = card(va, 'Best value', Math.round(keep) + '% of the ' + unit + ' for ' + Math.round(pay) + '% of the cost · saves ' + eur(mx.cost - va.cost));
+    var mxCard = card(mx, loot ? 'Max loot' : 'Strongest', 'Value ' + mx.valueIndex + '/100 · costs ' + eur(mx.cost - va.cost) + ' more');
+    if (loot){ cmp.appendChild(mxCard); cmp.appendChild(vaCard); } else { cmp.appendChild(vaCard); cmp.appendChild(mxCard); }
   }
   wrap.appendChild(cmp);
 
@@ -742,7 +744,7 @@ function renderPicks(r, c){
     var extra = prev && sc(x) > sc(prev) ? (x.cost - prev.cost) / ((sc(x) - sc(prev)) / 1000) : null;
     tr.appendChild(h('td','r', extra === null ? '—' : eur(extra)));
     tr.appendChild(h('td','r', x.valueIndex + '/100'));
-    var td = h('td'), tag = x === va ? 'Best value' : x === mx ? (loot ? 'Max loot' : 'Max damage') : '';
+    var td = h('td'), tag = x === va ? 'Best value' : x === mx ? (loot ? 'Max loot' : 'Strongest') : '';
     var b = h('button','btn btn-ghost pick-btn', x === r ? 'Shown' : (tag || 'Show')); b.type = 'button'; b.disabled = x === r;
     if (tag && x !== r) b.classList.add('tagged');
     b.addEventListener('click', function(){ renderResult(x, c); });
@@ -763,9 +765,11 @@ function renderResult(r, c){
   var bountyIn = Number.isFinite(Number(m.goldRate)) ? r.dmg / 1000 * c.bounty * Number(m.goldRate) : null;
   var net = bountyIn === null ? null : r.cost - bountyIn;
 
-  var P = r.picks, title = loot ? 'Max loot build' : 'Max damage build';
-  if (P && r === P.value && r !== P.max) title = 'Best value build';
-  else if (P && r !== P.max) title = 'Custom build';
+  var P = r.picks, title;
+  if (r.overLimit) title = 'Cheapest build';
+  else if (P && r === P.value && (!loot || r !== P.max)) title = 'Best value build';
+  else if (P && r === P.max) title = loot ? 'Max loot build' : 'Strongest build';
+  else title = 'Custom build';
   var head = h('div','res-head');
   head.appendChild(h('h2',null, title));
   var tag = h('span','tag' + (m.source === 'live' ? ' live' : ''), m.source === 'live' ? 'Live prices' + (m.updatedAt ? ' · ' + new Date(m.updatedAt).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}) : '') : 'Prices unavailable');

@@ -277,6 +277,12 @@ html,body{background:transparent!important;min-height:0!important;height:auto!im
           </div>
 
           <div class="field">
+            <label class="lbl" for="rounds">Rounds you fight in</label>
+            <input id="rounds" type="number" inputmode="numeric" min="1" max="5" step="1" value="2">
+            <span class="hint">Your damage is split over these rounds of one battle. Each round pays spoils to its top damage dealers, and the battle pays its own on top.</span>
+          </div>
+
+          <div class="field">
             <label class="lbl" for="food">Food</label>
             <select id="food">
               <option value="auto">Auto: best option for this build</option>
@@ -422,10 +428,20 @@ function normPlayer(p){
 }
 
 /* Live market adapter: only prices and equipment records returned by project APIs are used. */
+/* what an item of each rarity sells for: the median listing price of that rarity over every slot */
+function tierValues(gear){
+  var by = {};
+  Object.keys(gear).forEach(function(slot){ gear[slot].forEach(function(it){ (by[it.tier] = by[it.tier] || []).push(it.price); }); });
+  var out = {};
+  Object.keys(by).forEach(function(t){ var a = by[t].sort(function(x,y){ return x - y; }); out[t] = a[Math.floor((a.length - 1) / 2)]; });
+  return out;
+}
 function loadMarket(){
   return Promise.all([
     fetch('/api/gear-market', { headers:{ accept:'application/json' } }).then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.error||'Live equipment prices are unavailable.');return d;});}),
-    fetch('/api/market-history', { headers:{ accept:'application/json' } }).then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.error||'Live consumable prices are unavailable.');return d;});})
+    fetch('/api/market-history', { headers:{ accept:'application/json' } }).then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.error||'Live consumable prices are unavailable.');return d;});}),
+    /* war spoils ladders are optional: without them the profit leaves spoils out and says so */
+    fetch('/api/battle-spoils', { headers:{ accept:'application/json' } }).then(function(r){return r.ok ? r.json() : null;}).catch(function(){ return null; })
   ]).then(function(results){
     var equipment=results[0], general=results[1], prices={};
     (general.items||[]).forEach(function(x){prices[x.code]=Number(x.price);});
@@ -455,7 +471,8 @@ function loadMarket(){
     $('pill').disabled = false;
     if(!gear.weapon.length)throw new Error('WarEra did not return official weapon attack and critical stats; the build cannot be calculated without them.');
     if(!Object.values(food).some(function(v){return Number.isFinite(v)&&v>0;}))throw new Error('Live food prices are unavailable; the optimizer cannot calculate a real build cost.');
-    return {source:'live',updatedAt:equipment.updatedAt||general.fetchedAt||null,goldRate:1,goldRateBasis:'WarEra in-game currency (same unit as market prices and bounty)',grain:Number(prices.grain)||null,food:food,ammo:ammo,pill:Number(prices.cocain ?? prices.pill)||null,gear:gear};
+    return {source:'live',updatedAt:equipment.updatedAt||general.fetchedAt||null,goldRate:1,goldRateBasis:'WarEra in-game currency (same unit as market prices and bounty)',grain:Number(prices.grain)||null,food:food,ammo:ammo,pill:Number(prices.cocain ?? prices.pill)||null,gear:gear,
+      spoils:results[2] && results[2].samples ? results[2] : null, tierValue:tierValues(gear), case1:Number(prices.case1)||null, case2:Number(prices.case2)||null};
   });
 }
 
@@ -473,6 +490,64 @@ function dayPlan(c){
   segs.forEach(function(sg, i){ var f = (i === 0 ? 1 : 0) + r * sg[1]; hitsF += f; dmgF += f * sg[0]; });
   c.hours = c.pill ? GAME.pillHours : day; c.pillFirst = segs[0][0]; c.pillMult = dmgF / hitsF;
   return c;
+}
+
+/* ---- War spoils and profit ------------------------------------------------
+   WarEra pays war spoils (checked against finished battles, 2026-12-16): each 200K damage dealt in a round by
+   both sides adds one item to that round's spoils, each 500K in the whole battle one to the battle's spoils.
+   The top damage dealers (both sides merged) get one item each; the items are rolled like an elite case
+   (uncommon 50%, rare 32%, epic 15%, legendary 2.5%, mythic 0.5%) and the best ones go to the top ranks.
+   The rank a build reaches is read off the damage ladders of recently finished battles (/api/battle-spoils). */
+var SPOILS_ODDS = [['red',0.005],['yellow',0.025],['purple',0.15],['blue',0.32],['green',0.5]];   // best first
+function atLeast(n, p, r){   /* P(Binomial(n,p) >= r) */
+  if (r <= 0) return 1; if (r > n || p <= 0) return 0; if (p >= 1) return 1;
+  var pmf = Math.exp(n * Math.log(1 - p)), cdf = 0;
+  for (var k = 0; k < r; k++){ cdf += pmf; pmf *= (n - k) / (k + 1) * p / (1 - p); }
+  return Math.max(0, Math.min(1, 1 - cdf));
+}
+function ladderRank(ladder, d){
+  if (!ladder.length || !(d > 0)) return Infinity;
+  if (d >= ladder[0].damage) return 1;
+  var lg = function(x){ return Math.log(Math.max(1, x)); };
+  function between(a, b){
+    var span = lg(a.damage) - lg(b.damage);
+    if (span <= 0) return b.rank;
+    var t = (lg(a.damage) - lg(d)) / span;
+    return Math.max(1, Math.exp(lg(a.rank) + t * (lg(b.rank) - lg(a.rank))));
+  }
+  for (var i = 1; i < ladder.length; i++) if (d >= ladder[i].damage) return between(ladder[i-1], ladder[i]);
+  var last = ladder[ladder.length - 1];
+  return ladder.length < 2 ? last.rank + 1 : Math.max(last.rank, between(ladder[ladder.length - 2], last));
+}
+/* expected value of the item won at `rank` when `n` items are shared out, and the chance to win one */
+function spoilsAt(n, rank, values){
+  var r = Math.max(1, Math.round(rank));
+  if (!(n >= 1) || r > n) return { value:0, chance:0 };
+  var cum = 0, prev = 0, value = 0;
+  SPOILS_ODDS.forEach(function(o){ cum += o[1]; var p = atLeast(n, Math.min(1, cum), r); value += (p - prev) * (values[o[0]] || 0); prev = p; });
+  return { value:value, chance:1 };
+}
+function spoilsFor(dmg, c){
+  var S = c.market.spoils, rounds = Math.max(1, c.rounds || 1);
+  if (!S || !S.samples || !S.samples.length || !(dmg > 0)) return null;
+  var value = 0, items = 0, n = 0;
+  S.samples.forEach(function(s){
+    var b = spoilsAt(s.battle.items, ladderRank(s.battle.ladder, dmg), c.market.tierValue);
+    var rv = 0, ri = 0;
+    s.rounds.forEach(function(rd){ var x = spoilsAt(rd.items, ladderRank(rd.ladder, dmg / rounds), c.market.tierValue); rv += x.value; ri += x.chance; });
+    if (s.rounds.length){ rv = rv / s.rounds.length * rounds; ri = ri / s.rounds.length * rounds; }
+    value += b.value + rv; items += b.chance + ri; n++;
+  });
+  return { value:value / n, items:items / n, battles:n };
+}
+/* everything the build brings in during the window, minus what it wears out */
+function profitOf(r, c){
+  var m = c.market, sp = spoilsFor(r.dmg, c);
+  var caseIn = (Number(m.case1) > 0 ? r.hits * c.p.lootChance / 100 * m.case1 : 0) + (Number(m.case2) > 0 ? r.hits * c.p.lootChance / 10000 * m.case2 : 0);
+  var bountyIn = c.bounty > 0 ? r.dmg / 1000 * c.bounty : 0;
+  var spoils = sp ? sp.value : 0;
+  return { spoils:spoils, spoilItems:sp ? sp.items : null, spoilsKnown:!!sp, cases:caseIn, casesKnown:Number(m.case1) > 0, bounty:bountyIn,
+           income:spoils + caseIn + bountyIn, profit:spoils + caseIn + bountyIn - r.cost };
 }
 
 function evalSel(w,h,gl,ch,pa,bo,am,fd,c,full){
@@ -698,7 +773,8 @@ function readSetup(){
     p: PLAYER.s, rank: (PLAYER.rankBonus || 0) / 100, country: Math.max(-100, country + ($('noCapital').checked ? GAME.noCapitalLink : 0)) / 100, bounty: bounty, pill: pill,
     food: $('food').value, use: use, rar: rar,
     objective: document.querySelector('input[name=obj]:checked').value,
-    limit: Number($('limit').value) || 0
+    limit: Number($('limit').value) || 0,
+    rounds: Math.max(1, Math.min(5, Math.round(Number($('rounds').value) || 2)))
   };
 }
 
@@ -757,7 +833,7 @@ function renderPicks(r, c){
   var t = document.createElement('table'); t.className = 'pick-tbl';
   t.appendChild(h('caption',null,'Damage vs cost options'));
   var thead = h('thead'), trh = h('tr');
-  [[loot ? 'Hits' : 'Damage','r'],['Pay','r'],['Cost','r'],['Per 1K','r'],['Extra cost per extra 1K','r'],['Value','r'],['','']].forEach(function(x){ var th = h('th',x[1],x[0]); th.scope = 'col'; trh.appendChild(th); });
+  [[loot ? 'Hits' : 'Damage','r'],['Pay','r'],['Cost','r'],['Per 1K','r'],['Extra cost per extra 1K','r'],['Profit','r'],['Value','r'],['','']].forEach(function(x){ var th = h('th',x[1],x[0]); th.scope = 'col'; trh.appendChild(th); });
   thead.appendChild(trh); t.appendChild(thead);
   var tb = h('tbody'), prev = null;
   P.frontier.forEach(function(x){
@@ -768,6 +844,7 @@ function renderPicks(r, c){
     tr.appendChild(h('td','r',eur(perK(x))));
     var extra = prev && sc(x) > sc(prev) ? (x.cost - prev.cost) / ((sc(x) - sc(prev)) / 1000) : null;
     tr.appendChild(h('td','r', extra === null ? '—' : eur(extra)));
+    var xp = profitOf(x, c).profit; tr.appendChild(h('td','r', (xp >= 0 ? '+' : '') + eur(xp)));
     tr.appendChild(h('td','r', x.valueIndex + '/100'));
     var td = h('td'), tag = x === va ? 'Best value' : x === mx ? (loot ? 'Max loot' : 'Strongest') : '';
     var b = h('button','btn btn-ghost pick-btn', x === r ? 'Shown' : (tag || 'Show')); b.type = 'button'; b.disabled = x === r;
@@ -819,6 +896,13 @@ function renderResult(r, c){
   k.appendChild(kpi('Cost per 1K damage', eur(perK), c.bounty > 0 || c.bounty === 0 && $('hasBounty').checked ? [
     ['Bounty income', bountyIn === null ? 'Unavailable' : eur(bountyIn)], ['Net cost', net === null ? 'Unavailable' : eur(net)], ['Net per 1K dmg', net === null ? 'Unavailable' : eur(r.dmg > 0 ? net / (r.dmg / 1000) : 0)]
   ] : [['Bounty', 'None']]));
+  var pr = profitOf(r, c);
+  k.appendChild(kpi('Profit', (pr.profit >= 0 ? '+' : '') + eur(pr.profit), [
+    ['War spoils', pr.spoilsKnown ? eur(pr.spoils) + ' · ' + f2(pr.spoilItems) + ' items' : 'Unavailable'],
+    ['Cases from hits', pr.casesKnown ? eur(pr.cases) : 'No price'],
+    ['Bounty', eur(pr.bounty)],
+    ['Minus cost', '−' + eur(r.cost)]
+  ]));
   k.appendChild(kpi('Loot', f2(cases) + ' cases', [
     ['Elite cases', f2(elite)], ['Per hit', f2(c.p.lootChance) + '% case']
   ]));
@@ -890,7 +974,8 @@ function renderResult(r, c){
   wrap.appendChild(t); box.appendChild(wrap);
 
   var notes = h('ul','notes');
-  [ 'Cost is the gear you actually wear out (price × durability used). "Buy now" is what you pay up front for whole items.',
+  [ 'Profit = war spoils + cases from hits + bounty − the gear, ammo, food and pill you wear out. War spoils: every 200K damage in a round (both sides) adds one item for that round\'s top damage dealers, every 500K in the battle one more for the battle\'s; the rank your damage reaches is estimated from ' + (m.spoils ? m.spoils.samples.length : 0) + ' recently finished battles, and items are valued at the median market price of their rarity.',
+    'Cost is the gear you actually wear out (price × durability used). "Buy now" is what you pay up front for whole items.',
     'Each hit costs 1% durability on a weapon and on armor pieces you did not dodge, and uses one ammo.',
     'Health and hunger regenerate 10% per hour, and the build fights for the whole window, eating whenever health runs low.',
     'Only live WarEra profile values and prices returned by connected market sources are used. Any unavailable value is excluded rather than estimated.',

@@ -368,9 +368,16 @@ details.adv[open]{padding-bottom:12px}
             <div class="seg" role="radiogroup" aria-labelledby="obj-l">
               <label><input type="radio" name="obj" value="damage" checked><span><i class="ico"><svg class="ic" aria-hidden="true"><use href="#i-damage"/></svg></i><i style="font-style:normal"><b>BEST VALUE</b><small>Most damage, weighted by profit or loss: damage × (1 + λ·net ÷ cost)</small></i></span></label>
               <label><input type="radio" name="obj" value="maxdmg"><span><i class="ico"><svg class="ic" aria-hidden="true"><use href="#i-damage"/></svg></i><i style="font-style:normal"><b>MAX DAMAGE</b><small>The most damage your money limit allows, whatever it costs</small></i></span></label>
+              <label><input type="radio" name="obj" value="dmgprofit"><span><i class="ico"><svg class="ic" aria-hidden="true"><use href="#i-damage"/></svg></i><i style="font-style:normal"><b>MAX DAMAGE FOR PROFIT</b><small>The most damage whose profit is at least your minimum profit</small></i></span></label>
               <label><input type="radio" name="obj" value="profit"><span><i class="ico"><svg class="ic" aria-hidden="true"><use href="#i-loot"/></svg></i><i style="font-style:normal"><b>MAX PROFIT</b><small>Earns the most: war spoils + cases + bounty − cost</small></i></span></label>
               <label><input type="radio" name="obj" value="loot"><span><i class="ico"><svg class="ic" aria-hidden="true"><use href="#i-loot"/></svg></i><i style="font-style:normal"><b>MAX LOOT</b><small>Most hits, so most cases</small></i></span></label>
             </div>
+          </div>
+
+          <div class="field">
+            <label class="lbl" for="minProfit">Minimum profit (€)</label>
+            <input id="minProfit" type="number" inputmode="decimal" step="0.01" value="-500" placeholder="-500">
+            <span class="hint">Skip builds that earn less than this after costs. 0 = must at least pay for itself. A negative number is your maximum acceptable loss. Default −500: no build may lose more than 500 (Max damage is exempt). Left blank it is −500 too.</span>
           </div>
 
           <details class="adv">
@@ -385,11 +392,6 @@ details.adv[open]{padding-bottom:12px}
             <label class="check"><input type="checkbox" id="lim-food" checked><span>Count food in the limit</span></label>
           </div>
 
-          <div class="field">
-            <label class="lbl" for="minProfit">Minimum profit (€)</label>
-            <input id="minProfit" type="number" inputmode="decimal" step="0.01" value="-500" placeholder="-500">
-            <span class="hint">Skip builds that earn less than this after costs. 0 = must at least pay for itself. A negative number is your maximum acceptable loss. Default −500: no build may lose more than 500 (Max damage is exempt). Left blank it is −500 too.</span>
-          </div>
 
           <div class="field">
             <label class="lbl" for="lambda">Financial weight λ</label>
@@ -836,8 +838,10 @@ function optimize(c){
     var none = evalSel(cheapest[0],cheapest[1],cheapest[2],cheapest[3],cheapest[4],cheapest[5],cheapest[6],cheapest[7],c,true); none.overLimit = true; none.filtered = true; return none;
   }
   function full(sel){ return evalSel(sel[0],sel[1],sel[2],sel[3],sel[4],sel[5],sel[6],sel[7],c,true); }
-  if (loot && best && !bestOk){ var cutL = full(cheapest); cutL.overLimit = true; cutL.filtered = true; return cutL; }
+  var needOk = loot || c.objective === 'dmgprofit';
+  if (needOk && best && !bestOk){ var cutL = full(cheapest); cutL.overLimit = true; cutL.filtered = true; return cutL; }
   var res = full((loot ? bestOk : best) || cheapest);
+  var okRes = c.objective === 'dmgprofit' && bestOk ? full(bestOk) : null;
   res.overLimit = overLimit;
   if (overLimit) return res;
   if (!value){
@@ -867,7 +871,8 @@ function optimize(c){
   valueRes.picks = res.picks; profitRes.picks = res.picks;
   rows.forEach(function(r){ r.picks = res.picks; });
   /* the damage objective shows the best-value build; the strongest one stays one click away */
-  return c.objective === 'loot' || c.objective === 'maxdmg' ? res : c.objective === 'profit' ? profitRes : valueRes;
+  if (okRes){ okRes.picks = res.picks; okRes.valueIndex = Math.round(scoreR(okRes) / maxValue * 100); }
+  return okRes || (c.objective === 'loot' || c.objective === 'maxdmg' ? res : c.objective === 'profit' ? profitRes : valueRes);
 }
 
 /* ============================================================
@@ -1057,6 +1062,7 @@ function renderResult(r, c){
 
   var P = r.picks, title;
   if (r.overLimit) title = 'Cheapest build';
+  else if (P && c.objective === 'dmgprofit') title = 'Max damage for profit build';
   else if (P && r === P.profit && c.objective === 'profit') title = 'Max profit build';
   else if (P && r === P.value && (!loot || r !== P.max)) title = 'Best value build';
   else if (P && r === P.max) title = loot ? 'Max loot build' : c.objective === 'maxdmg' ? 'Max damage build' : 'Strongest build';

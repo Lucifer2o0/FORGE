@@ -316,9 +316,10 @@ table.pick-tbl tr.on td{background:rgba(200,165,122,.08)}
 
           <div class="field">
             <label class="lbl" for="country">Country bonus (%)</label>
-            <input id="country" type="number" inputmode="decimal" min="0" step="0.1" placeholder="e.g. 50" required aria-describedby="country-h country-e">
-            <span class="hint" id="country-h">Total war bonus of the country you are fighting for.</span>
+            <input id="country" type="number" inputmode="decimal" min="-100" step="0.1" placeholder="e.g. 50" required aria-describedby="country-h country-e">
+            <span class="hint" id="country-h">Total war bonus of the country you are fighting for. It can be negative.</span>
             <span class="err" id="country-e" hidden></span>
+            <label class="check" style="margin-top:8px"><input type="checkbox" id="noCapital"><span>No capital link <small>(−25% damage)</small></span></label>
           </div>
 
           <div class="field">
@@ -402,7 +403,10 @@ var GAME = {
   ammo: { light: 0.10, ammo: 0.20, heavy: 0.40 },
   food: { bread: 0.10, steak: 0.15, cookedFish: 0.20 },   // share of max health restored per food
   pillBonus: 0.60,
-  pillHours: 8,         // the pill buff window; the build is calculated for this window (24h without a pill)
+  pillHours: 8,         // the pill buff: +60% damage for 8h…
+  malusMult: 0.4,       // …then the pill malus: −60% damage…
+  malusHours: 15.5,     // …for 15.5h. A build always covers the full 24h day, pill or not.
+  noCapitalLink: -25,   // battle bonus % lost when the region has no capital link (bonuses add up, floor −100%)
   dayHours: 24,
   regenPerHour: 0.10,   // health and hunger regenerate 10% of max per hour
   maxOptionsPerSlot: 8, // listings kept per slot after removing the ones that are worse and more expensive
@@ -525,6 +529,18 @@ function loadMarket(){
    ============================================================ */
 var R = { dmg:0, cost:0, hits:0 };   // reused by the search so it allocates nothing
 
+/* The day is split like the game does it: with a pill, 8h at ×1.6, then 15.5h at ×0.4, then the rest at ×1.
+   Hits come from the starting bars (fought in the first window) plus 10%/h regeneration in each window,
+   so pillMult is the day's average damage factor per hit and pillFirst the factor of the starting bars. */
+function dayPlan(c){
+  var day = GAME.dayHours, r = GAME.regenPerHour;
+  var segs = c.pill ? [[1 + GAME.pillBonus, GAME.pillHours], [GAME.malusMult, GAME.malusHours], [1, day - GAME.pillHours - GAME.malusHours]] : [[1, day]];
+  var hitsF = 0, dmgF = 0;
+  segs.forEach(function(sg, i){ var f = (i === 0 ? 1 : 0) + r * sg[1]; hitsF += f; dmgF += f * sg[0]; });
+  c.hours = day; c.pillFirst = segs[0][0]; c.pillMult = dmgF / hitsF;
+  return c;
+}
+
 function evalSel(w,h,gl,ch,pa,bo,am,fd,c,full){
   var p = c.p;
   var prec = p.precision + (gl ? gl.stat : 0);
@@ -558,7 +574,7 @@ function evalSel(w,h,gl,ch,pa,bo,am,fd,c,full){
   var cost = cWeapon + cEquip + cAmmo + cFood + cPill;
 
   if (!full){ R.dmg = dmg; R.cost = cost; R.hits = hits; return R; }
-  return { perHit:perHit, hits:hits, startHits:startHits, dmg:dmg, startDmg:startHits*perHit, cost:cost,
+  return { perHit:perHit, hits:hits, startHits:startHits, dmg:dmg, startDmg:startHits*perHit/c.pillMult*c.pillFirst, cost:cost,
            wearW:wearW, wearO:wearO, foodN:foodN, food:fd, ammo:am,
            cWeapon:cWeapon, cEquip:cEquip, cAmmo:cAmmo, cFood:cFood, cPill:cPill, effA:effA, effD:effD,
            mult:mult, ammoB:ammoB, sel:{ weapon:w, helmet:h, gloves:gl, chest:ch, pants:pa, boots:bo } };
@@ -573,9 +589,13 @@ function prune(list, stats){
   });
   var cap = GAME.maxOptionsPerSlot;
   if (keep.length > cap){
-    var out = [];
-    for (var i = 0; i < cap; i++) out.push(keep[Math.round(i * (keep.length - 1) / (cap - 1))]);
-    keep = out.filter(function(v,i){ return out.indexOf(v) === i; });
+    /* always keep the strongest piece of each rarity, so every slot can take its own rarity; fill the rest evenly by price */
+    var power = function(it){ return stats.reduce(function(a, s){ return a + (it[s] || 0); }, 0); };
+    var out = [keep[0]], byTier = {};
+    keep.forEach(function(it){ var t = it.tier || '?'; if (!byTier[t] || power(it) > power(byTier[t])) byTier[t] = it; });
+    Object.keys(byTier).forEach(function(t){ if (out.indexOf(byTier[t]) < 0) out.push(byTier[t]); });
+    for (var i = 0; out.length < cap && i < cap; i++){ var pick = keep[Math.round(i * (keep.length - 1) / (cap - 1))]; if (out.indexOf(pick) < 0) out.push(pick); }
+    keep = keep.filter(function(it){ return out.indexOf(it) >= 0; });
   }
   return keep;
 }
@@ -722,7 +742,7 @@ function readSetup(){
   setErr('country-e',''); setErr('bounty-e',''); setErr('build-err','');
   $('country').removeAttribute('aria-invalid'); $('bounty').removeAttribute('aria-invalid');
   var cv = $('country').value.trim(), country = Number(cv);
-  if (cv === '' || !isFinite(country) || country < 0){ setErr('country-e','Enter the war bonus for your side, for example 50.'); $('country').setAttribute('aria-invalid','true'); ok = false; }
+  if (cv === '' || !isFinite(country) || country < -100){ setErr('country-e','Enter the war bonus for your side, for example 50 (−100 at the lowest).'); $('country').setAttribute('aria-invalid','true'); ok = false; }
   var hasB = $('hasBounty').checked, bounty = 0;
   if (hasB){
     var bv = $('bounty').value.trim(); bounty = Number(bv);
@@ -735,8 +755,7 @@ function readSetup(){
   var use = { weapon:true, helmet:true, chest:true, pants:true, gloves:true, boots:true, ammo: $('use-ammo').checked };
   var pill = $('pill').checked;
   return {
-    p: PLAYER.s, rank: (PLAYER.rankBonus || 0) / 100, country: country / 100, bounty: bounty, pill: pill,
-    pillMult: pill ? 1 + GAME.pillBonus : 1, hours: pill ? GAME.pillHours : GAME.dayHours,
+    p: PLAYER.s, rank: (PLAYER.rankBonus || 0) / 100, country: Math.max(-100, country + ($('noCapital').checked ? GAME.noCapitalLink : 0)) / 100, bounty: bounty, pill: pill,
     food: $('food').value, use: use, rar: rar,
     objective: document.querySelector('input[name=obj]:checked').value,
     limit: Number($('limit').value) || 0
@@ -748,8 +767,7 @@ function build(c){
   loadMarket().then(function(m){
     c.market = m;
     c.pill = Boolean(c.pill && Number.isFinite(Number(m.pill)) && Number(m.pill) > 0);
-    c.pillMult = c.pill ? 1 + GAME.pillBonus : 1;
-    c.hours = c.pill ? GAME.pillHours : GAME.dayHours;
+    dayPlan(c);
     btn.textContent = 'Calculating…';
     return new Promise(function(done, reject){ setTimeout(function(){ try { done(optimize(c)); } catch(error) { reject(error); } }, 30); });
   }).then(function(res){
@@ -849,7 +867,7 @@ function renderResult(r, c){
     ['Starting bars (' + Math.round(r.startDmg / r.dmg * 100) + '%)', int(r.startDmg)],
     ['Regeneration', int(r.dmg - r.startDmg)],
     ['Hits', int(r.hits)],
-    ['Window', (c.pill ? GAME.pillHours : GAME.dayHours) + 'h' + (c.pill ? ' with pill' : '')]
+    ['Window', GAME.dayHours + 'h' + (c.pill ? ' with pill + malus' : '')]
   ]));
   k.appendChild(kpi('Cost', eur(r.cost), [
     ['Food', eur(r.cFood)], [r.ammo ? AMMO_NAME[r.ammo] : 'Ammo', eur(r.cAmmo)],
@@ -866,7 +884,7 @@ function renderResult(r, c){
   box.appendChild(k);
 
   box.appendChild(h('p','note', c.pill
-    ? 'Damage is the pill window alone (' + GAME.pillHours + 'h at +60%). After it your damage drops by 60% for 15.5 hours, so plan the rest of the day without it.'
+    ? 'Damage covers the full ' + GAME.dayHours + ' hours: ' + GAME.pillHours + 'h of pill at +60%, then ' + GAME.malusHours + 'h of pill malus at −60%, then normal damage. Over the whole day the pill averages ×' + c.pillMult.toFixed(2) + ' per hit.'
     : 'No pill selected: the build covers a full ' + GAME.dayHours + ' hours at normal damage.'));
 
   var chips = h('div','chips6');
@@ -879,7 +897,7 @@ function renderResult(r, c){
   box.appendChild(chips);
 
   var st = h('ul','stack');
-  [['Rank', '×' + (1 + c.rank).toFixed(3)], ['Country', '×' + (1 + c.country).toFixed(3)], ['Ammo', '×' + (1 + r.ammoB).toFixed(2)], ['Pill', '×' + c.pillMult.toFixed(2)], ['Total bonus', '×' + (r.mult).toFixed(2)]]
+  [['Rank', '×' + (1 + c.rank).toFixed(3)], ['Country', '×' + (1 + c.country).toFixed(3)], ['Ammo', '×' + (1 + r.ammoB).toFixed(2)], ['Pill (day average)', '×' + c.pillMult.toFixed(2)], ['Total bonus', '×' + (r.mult).toFixed(2)]]
     .forEach(function(a){ var li = h('li'); li.appendChild(h('span',null,a[0])); li.appendChild(h('b',null,a[1])); st.appendChild(li); });
   box.appendChild(st);
 
@@ -919,8 +937,8 @@ function renderResult(r, c){
   var foodSlot = { label:'Food', icon:'food' }, pillSlot = { label:'Pill', icon:'pill' };
   upfront += Math.ceil(r.foodN) * m.food[r.food];
   row(foodSlot, true, FOOD_NAME[r.food] + ' · +' + Math.round(GAME.food[r.food] * 100) + '% HP', f2(r.foodN) + ' pcs', m.food[r.food], r.cFood, '', null);
-  if (c.pill && Number.isFinite(Number(m.pill)) && Number(m.pill) > 0){ upfront += Number(m.pill); row(pillSlot, true, '+60% DMG for 8h', '1 pill', Number(m.pill), r.cPill, '', null); }
-  else if (c.pill) row(pillSlot, null, '+60% DMG for 8h', '1 pill', 0, 0, '', null, 'Active; live price unavailable — excluded from cost');
+  if (c.pill && Number.isFinite(Number(m.pill)) && Number(m.pill) > 0){ upfront += Number(m.pill); row(pillSlot, true, '+60% DMG for 8h, then −60% for 15.5h', '1 pill', Number(m.pill), r.cPill, '', null); }
+  else if (c.pill) row(pillSlot, null, '+60% DMG for 8h, then −60% for 15.5h', '1 pill', 0, 0, '', null, 'Active; live price unavailable — excluded from cost');
   else row(pillSlot, null, '', '', 0, 0, '', null, 'Not used');
   t.appendChild(tb);
   var tf = h('tfoot'), trf = h('tr'); var td1 = h('td',null,'Total'); td1.colSpan = 4; trf.appendChild(td1);

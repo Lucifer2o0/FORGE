@@ -1,5 +1,6 @@
 import { createAPIClient } from "@wareraprojects/api";
 import { getAllCountries, getFinishedRound, mapLimit } from "./_shared.js";
+import { loadBattleSpoils } from "./_battle-spoils.js";
 
 const api = createAPIClient({
   apiKey: process.env.WARERA_API_KEY,
@@ -19,6 +20,17 @@ export default async function handler(req, res) {
   if (req.method !== "GET") {
     res.setHeader("Allow", "GET");
     return send(res, 405, { error: "Method not allowed." });
+  }
+
+  if (req.query?.view === "spoils") {
+    try {
+      const body = await loadBattleSpoils(api);
+      res.setHeader("Cache-Control", "public, s-maxage=1800, stale-while-revalidate=3600");
+      return res.status(200).json(body);
+    } catch (error) {
+      console.error("FORGE battle spoils failed:", error?.message ?? error);
+      return send(res, 502, { error: "War spoils data is temporarily unavailable." });
+    }
   }
 
   try {

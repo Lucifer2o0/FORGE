@@ -507,7 +507,7 @@ function loadMarket(){
     fetch('/api/gear-market', { headers:{ accept:'application/json' } }).then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.error||'Live equipment prices are unavailable.');return d;});}),
     fetch('/api/market-history', { headers:{ accept:'application/json' } }).then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.error||'Live consumable prices are unavailable.');return d;});}),
     /* war spoils ladders are optional: without them the profit leaves spoils out and says so */
-    fetch('/api/battle-spoils', { headers:{ accept:'application/json' } }).then(function(r){return r.ok ? r.json() : null;}).catch(function(){ return null; })
+    fetch('/api/war-overview?view=spoils', { headers:{ accept:'application/json' } }).then(function(r){return r.ok ? r.json() : null;}).catch(function(){ return null; })
   ]).then(function(results){
     var equipment=results[0], general=results[1], prices={};
     (general.items||[]).forEach(function(x){prices[x.code]=Number(x.price);});
@@ -562,7 +562,7 @@ function dayPlan(c){
    both sides adds one item to that round's spoils, each 500K in the whole battle one to the battle's spoils.
    The top damage dealers (both sides merged) get one item each; the items are rolled like an elite case
    (uncommon 50%, rare 32%, epic 15%, legendary 2.5%, mythic 0.5%) and the best ones go to the top ranks.
-   The rank a build reaches is read off the damage ladders of recently finished battles (/api/battle-spoils). */
+   The rank a build reaches is read off the damage ladders of recently finished battles (/api/war-overview?view=spoils). */
 var SPOILS_ODDS = [['red',0.005],['yellow',0.025],['purple',0.15],['blue',0.32],['green',0.5]];   // best first
 function atLeast(n, p, r){   /* P(Binomial(n,p) >= r) */
   if (r <= 0) return 1; if (r > n || p <= 0) return 0; if (p >= 1) return 1;

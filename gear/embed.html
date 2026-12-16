@@ -993,7 +993,7 @@ function renderResult(r, c){
   if (r.overLimit) title = 'Cheapest build';
   else if (P && r === P.profit && c.objective === 'profit') title = 'Max profit build';
   else if (P && r === P.value && (!loot || r !== P.max)) title = 'Best value build';
-  else if (P && r === P.max) title = loot ? 'Max loot build' : 'Strongest build';
+  else if (P && r === P.max) title = loot ? 'Max loot build' : c.objective === 'maxdmg' ? 'Max damage build' : 'Strongest build';
   else title = 'Custom build';
   var head = h('div','res-head');
   head.appendChild(h('h2',null, title));
@@ -1002,7 +1002,7 @@ function renderResult(r, c){
 
   if (r.filtered) box.appendChild(h('p','note','No build passes your filters (minimum profit, max cost per 1K damage or max equipment sets), so this is the cheapest build. Loosen a filter to see real options.'));
   else if (r.overLimit) box.appendChild(h('p','note','Nothing fits inside your money limit, so this is the cheapest build available. Raise the limit or untick fewer slots to see stronger options.'));
-  if (P) box.appendChild(renderPicks(r, c));
+  /* only the build for the chosen objective is shown; other picks stay in the Advanced view table */
 
   var k = h('div','kpis');
   k.appendChild(kpi('Damage', int(r.dmg), [

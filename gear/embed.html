@@ -311,7 +311,7 @@ html,body{background:transparent!important;min-height:0!important;height:auto!im
           <div class="field">
             <span class="lbl" id="obj-l">Build objective</span>
             <div class="seg" role="radiogroup" aria-labelledby="obj-l">
-              <label><input type="radio" name="obj" value="damage" checked><span><i class="ico"><svg class="ic" aria-hidden="true"><use href="#i-damage"/></svg></i><i style="font-style:normal"><b>BEST VALUE</b><small>Lowest cost per 1K damage, within your money limit</small></i></span></label>
+              <label><input type="radio" name="obj" value="damage" checked><span><i class="ico"><svg class="ic" aria-hidden="true"><use href="#i-damage"/></svg></i><i style="font-style:normal"><b>BEST VALUE</b><small>Most damage, weighted by profit or loss: damage × (1 + λ·net ÷ cost)</small></i></span></label>
               <label><input type="radio" name="obj" value="maxdmg"><span><i class="ico"><svg class="ic" aria-hidden="true"><use href="#i-damage"/></svg></i><i style="font-style:normal"><b>MAX DAMAGE</b><small>The most damage your money limit allows, whatever it costs</small></i></span></label>
               <label><input type="radio" name="obj" value="profit"><span><i class="ico"><svg class="ic" aria-hidden="true"><use href="#i-loot"/></svg></i><i style="font-style:normal"><b>MAX PROFIT</b><small>Earns the most: war spoils + cases + bounty − cost</small></i></span></label>
               <label><input type="radio" name="obj" value="loot"><span><i class="ico"><svg class="ic" aria-hidden="true"><use href="#i-loot"/></svg></i><i style="font-style:normal"><b>MAX LOOT</b><small>Most hits, so most cases</small></i></span></label>
@@ -333,7 +333,13 @@ html,body{background:transparent!important;min-height:0!important;height:auto!im
           <div class="field">
             <label class="lbl" for="minProfit">Minimum profit (€) · optional</label>
             <input id="minProfit" type="number" inputmode="decimal" step="0.01" placeholder="Any">
-            <span class="hint">Skip builds that earn less than this after costs. 0 = must at least pay for itself. Can be negative.</span>
+            <span class="hint">Skip builds that earn less than this after costs. 0 = must at least pay for itself. A negative number is your maximum acceptable loss: −500 rejects any build that loses more than 500.</span>
+          </div>
+
+          <div class="field">
+            <label class="lbl" for="lambda">Financial weight λ</label>
+            <input id="lambda" type="number" inputmode="decimal" min="0" step="0.05" value="0.5">
+            <span class="hint">Best value = damage × (1 + λ × net profit ÷ cost). 0 = damage only; higher = profit and losses count more.</span>
           </div>
 
           <div class="field">
@@ -388,7 +394,11 @@ var GAME = {
   dayHours: 24,
   regenPerHour: 0.10,   // health and hunger regenerate 10% of max per hour
   maxOptionsPerSlot: 8, // listings kept per slot after removing the ones that are worse and more expensive
-  frontierRows: 7,      // damage-vs-cost options listed under the result
+  frontierRows: 7,
+  minScoreCost: 1,      // cost floor (coins) in the build score, so N / C never divides by zero
+  scoreLambda: 0.5,     // default financial weight λ in the build score
+  scoreMaxR: 1,         // cap on the reward side of N / C: a profit can at most double the λ bonus base, so a
+                        // near-free build with a huge profit ratio can't outrank builds with far more damage      // damage-vs-cost options listed under the result
 };
 var SLOTS = [
   { id:'weapon', label:'Weapon', desc:'Attack and crit chance', icon:'weapon' },
@@ -578,6 +588,18 @@ function spoilsFor(dmg, c){
   });
   return { value:value / n, items:items / n, battles:n };
 }
+/* Build score: maximum damage first, money second.
+     N = P − C            net result (P = war spoils + cases + bounty, C = wear cost of gear, ammo, food, pill)
+     R = N / max(C, 1)    financial efficiency; C is floored at 1 coin so a free build never divides by zero,
+                          and R is capped at +1 (a profit equal to the cost) so damage stays the main goal
+     Score = D × max(0, 1 + λ·R)
+   λ = 0 ranks by damage alone; a larger λ rewards builds that pay for themselves and penalises losses in
+   proportion to their size. A loss bigger than the user's limit (the minimum-profit field) is rejected before
+   scoring. Every build is scored over the same window, rounds and market prices. */
+function buildScore(D, N, C, lambda){
+  var R = Math.min(GAME.scoreMaxR, N / Math.max(C, GAME.minScoreCost));
+  return D * Math.max(0, 1 + lambda * R);
+}
 /* spoils value at log-spaced damage points, so the search can price millions of builds quickly */
 function spoilsCurve(c){
   if (!c.market.spoils) return null;
@@ -704,9 +726,8 @@ function optimize(c){
      - cheapest: the cheapest build overall (fallback when nothing fits the money limit)
      - best: the strongest build (most damage, or most hits for loot) whose cost fits the limit.
        An empty money limit means unlimited: no cost cap at all. Equal strength → the cheaper build wins.
-     - value: the best-value build inside the limit = the lowest cost per 1K damage (highest score / cost).
-       With a bounty on the fight it is the build that earns the most after costs (bounty income − cost).
-       Builds within 1% of that cost per damage count as equal, and the cheaper one up front wins.
+     - value: the best-scored build inside the limit, Score = D × max(0, 1 + λ·N/C) (see buildScore).
+       Equal scores → the cheaper build up front wins.
      The money limit is checked against what you pay up front (whole items), not the wear cost.
      - frontier: for each cost band (4% wide), the strongest build, so the damage-vs-cost trade-off can be listed.
      - profit: the build that earns the most (war spoils + cases + bounty − cost).
@@ -714,8 +735,8 @@ function optimize(c){
      or a profit below the minimum. */
   var cheapest = null, cheapestCost = Infinity;
   var best = null, bestScore = -1, bestCost = Infinity;
-  var profit = !loot && c.bounty > 0;
-  var value = null, valueScore = profit ? -Infinity : -1, valueUp = Infinity;
+  var lambda = Number.isFinite(c.lambda) && c.lambda >= 0 ? c.lambda : GAME.scoreLambda;
+  var value = null, valueScore = -1, valueUp = Infinity;
   var bands = {}, bandStep = Math.log(1.04);
   var most = null, mostProfit = -Infinity, fitLimit = false;
   scan(function(score, cost, sel, upfront, X){
@@ -729,9 +750,8 @@ function optimize(c){
     if (pf > mostProfit){ mostProfit = pf; most = sel.slice(); }
     var eps = 1e-9 * Math.max(1, score);
     if (score > bestScore + eps || (Math.abs(score - bestScore) <= eps && cost < bestCost)){ bestScore = score; bestCost = cost; best = sel.slice(); }
-    var v = profit ? c.bounty * score / 1000 - cost : (cost > 0 ? score / cost : Infinity);
-    var near = profit ? Math.abs(v - valueScore) <= 0.01 * Math.abs(valueScore) : v >= valueScore / 1.01;
-    if ((profit ? v > valueScore + 0.01 * Math.abs(valueScore) : v > valueScore * 1.01) || (near && upfront < valueUp)){ if (v > valueScore) valueScore = v; valueUp = upfront; value = sel.slice(); }
+    var v = buildScore(X.dmg, pf, cost, lambda), veps = 1e-9 * Math.max(1, v);
+    if (v > valueScore + veps || (Math.abs(v - valueScore) <= veps && upfront < valueUp)){ valueScore = v; valueUp = upfront; value = sel.slice(); }
     var key = cost > 0 ? Math.floor(Math.log(cost) / bandStep) : -1e9, b = bands[key];
     if (!b || score > b.score || (score === b.score && cost < b.cost)) bands[key] = { score:score, cost:cost, sel:sel.slice() };
   });
@@ -759,11 +779,9 @@ function optimize(c){
   rows.push(valueRes); if (res !== valueRes) rows.push(res); if (Math.abs(profitRes.cost - valueRes.cost) > 1e-9 && Math.abs(profitRes.cost - res.cost) > 1e-9) rows.push(profitRes);
   rows.sort(function(a,b){ return a.cost - b.cost; });
   var scoreOf = function(r){ return c.objective === 'loot' ? r.hits : r.dmg; };
-  var maxValue = Math.max.apply(null, rows.concat([valueRes, res, profitRes]).map(function(r){ return scoreOf(r) / r.cost; }));
-  rows.forEach(function(r){ r.valueIndex = Math.round(scoreOf(r) / r.cost / maxValue * 100); });
-  valueRes.valueIndex = Math.round(scoreOf(valueRes) / valueRes.cost / maxValue * 100);
-  res.valueIndex = Math.round(scoreOf(res) / res.cost / maxValue * 100);
-  profitRes.valueIndex = Math.round(scoreOf(profitRes) / profitRes.cost / maxValue * 100);
+  var scoreR = function(r){ return buildScore(r.dmg, profitFast(r.dmg, r.hits, r.cost, c), r.cost, lambda); };
+  var maxValue = Math.max.apply(null, rows.concat([valueRes, res, profitRes]).map(scoreR)) || 1;
+  rows.concat([valueRes, res, profitRes]).forEach(function(r){ r.valueIndex = Math.round(scoreR(r) / maxValue * 100); });
   res.picks = { max:res, value:valueRes, profit:profitRes, frontier:rows };
   valueRes.picks = res.picks; profitRes.picks = res.picks;
   rows.forEach(function(r){ r.picks = res.picks; });
@@ -850,7 +868,8 @@ function readSetup(){
     rounds: Math.max(1, Math.min(5, Math.round(Number($('rounds').value) || 2))),
     limitPill: $('lim-pill').checked, limitAmmo: $('lim-ammo').checked, limitFood: $('lim-food').checked,
     minProfit: $('minProfit').value.trim() === '' ? NaN : Number($('minProfit').value),
-    maxPerK: Number($('maxPerK').value) || 0, maxSets: Number($('maxSets').value) || 0
+    maxPerK: Number($('maxPerK').value) || 0, maxSets: Number($('maxSets').value) || 0,
+    lambda: $('lambda').value.trim() === '' ? NaN : Number($('lambda').value)
   };
 }
 
@@ -944,7 +963,7 @@ function renderOptions(r, c){
   });
   t.appendChild(tb);
   var tw = h('div','tbl'); tw.appendChild(t); wrap.appendChild(tw);
-  wrap.appendChild(h('p','hint','"Pay" is what you buy up front (whole items). "Cost" is the part you wear out. Value = ' + unit + ' per coin of cost, scaled so the best value (the lowest cost per 1K) is 100. "Extra cost per extra 1K" is what each step up costs for the ' + unit + ' it adds.'));
+  wrap.appendChild(h('p','hint','"Pay" is what you buy up front (whole items). "Cost" is the part you wear out. Value = the build score, damage × (1 + λ × net profit ÷ cost), scaled so the best value is 100. "Extra cost per extra 1K" is what each step up costs for the ' + unit + ' it adds.'));
   return wrap;
 }
 function chip6(label, val){ var c = h('div','chip6'); c.appendChild(h('span',null,label)); c.appendChild(h('b',null,val)); return c; }

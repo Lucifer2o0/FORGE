@@ -393,7 +393,7 @@ details.adv[open]{padding-bottom:12px}
 
           <div class="field">
             <label class="lbl" for="lambda">Financial weight λ</label>
-            <input id="lambda" type="number" inputmode="decimal" min="0" step="0.05" value="0.5">
+            <input id="lambda" type="number" inputmode="decimal" min="0" step="0.05" value="1">
             <span class="hint">Best value = damage × (1 + λ × net profit ÷ cost). 0 = damage only; higher = profit and losses count more.</span>
           </div>
 
@@ -462,7 +462,7 @@ var GAME = {
   maxOptionsPerSlot: 8, // listings kept per slot after removing the ones that are worse and more expensive
   frontierRows: 7,
   minScoreCost: 1,      // cost floor (coins) in the build score, so N / C never divides by zero
-  scoreLambda: 0.5,     // default financial weight λ in the build score
+  scoreLambda: 1,       // default financial weight λ in the build score
   scoreMaxR: 1,         // cap on the reward side of N / C: a profit can at most double the λ bonus base, so a
                         // near-free build with a huge profit ratio can't outrank builds with far more damage      // damage-vs-cost options listed under the result
 };

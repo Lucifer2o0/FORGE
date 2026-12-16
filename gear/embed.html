@@ -402,7 +402,7 @@ var GAME = {
 };
 var SLOTS = [
   { id:'weapon', label:'Weapon', desc:'Attack and crit chance', icon:'weapon' },
-  { id:'ammo',   label:'Ammo',   desc:'Extra attack per hit',   icon:'ammo' },
+  { id:'ammo',   label:'Ammo',   desc:'Every weapon but the knife uses it', icon:'ammo' },
   { id:'helmet', label:'Helmet', desc:'Crit damage',            icon:'helmet' },
   { id:'chest',  label:'Chest',  desc:'Armor',                  icon:'chest' },
   { id:'pants',  label:'Pants',  desc:'Armor',                  icon:'pants' },
@@ -689,6 +689,8 @@ function prune(list, stats){
   return keep;
 }
 
+function isKnife(w){ return /knife/i.test(String(w.id || '') + ' ' + String(w.name || '')); }
+
 function optimize(c){
   var gear = c.market.gear, use = c.use, L = {};
   ['weapon','helmet','gloves','chest','pants','boots'].forEach(function(s){
@@ -697,7 +699,11 @@ function optimize(c){
     var options = use[s] ? prune(allowed, s === 'weapon' ? ['attack','crit'] : ['stat']) : [];
     L[s] = options.length ? options : [null];
   });
-  var ammoKeys = use.ammo ? [null,'light','ammo','heavy'].filter(function(key){ return key === null || Number.isFinite(Number(c.market.ammo[key])) && Number(c.market.ammo[key]) > 0; }) : [null];
+  /* every weapon except the knife fires ammo, so it always gets some. Ammo is expensive: only light ammo is used,
+     except for the Max damage objective, which may pick any kind. */
+  var ammoAll = ['light','ammo','heavy'].filter(function(key){ return Number.isFinite(Number(c.market.ammo[key])) && Number(c.market.ammo[key]) > 0; });
+  var ammoKeys = c.objective === 'maxdmg' ? ammoAll : ammoAll.filter(function(key){ return key === 'light'; });
+  if (!ammoKeys.length) ammoKeys = ammoAll.length ? ammoAll : [null];
   var foods = (c.food === 'auto' ? ['bread','steak','cookedFish'] : [c.food]).filter(function(key){ return Number.isFinite(Number(c.market.food[key])) && Number(c.market.food[key]) > 0; });
   if (!foods.length) throw new Error('No live price is available for the selected food.');
   var limit = c.limit > 0 ? c.limit : Infinity;
@@ -713,7 +719,7 @@ function optimize(c){
     for (var ci = 0; ci < L.chest.length; ci++){ var ch = L.chest[ci];
     for (var pi = 0; pi < L.pants.length; pi++){ var pa = L.pants[pi];
     for (var bi = 0; bi < L.boots.length; bi++){ var bo = L.boots[bi];
-      var ams = (w && ammoKeys.length > 1) ? ammoKeys : [null];
+      var ams = w && !isKnife(w) ? ammoKeys : [null];
       for (var ai = 0; ai < ams.length; ai++){ var am = ams[ai];
       for (var fi = 0; fi < foods.length; fi++){ var fd = foods[fi];
         evalSel(w,h,gl,ch,pa,bo,am,fd,c,false);
@@ -818,8 +824,6 @@ function buildGearList(){
     lab.appendChild(gi); lab.appendChild(gt); lab.appendChild(cb); box.appendChild(lab);
   }
   RARITY.forEach(function(r){ row(r.color, r.label, r.desc + ' gear', r.id, false, 'gem'); });
-  box.appendChild(h('div','gear-sep','Also'));
-  row(null, 'Ammo', 'Extra attack per hit', 'ammo', true, 'ammo');
 }
 
 function showPlayer(p){
@@ -858,7 +862,7 @@ function readSetup(){
   var rar = {}, anyRarity = false;
   document.querySelectorAll('#gear-list input').forEach(function(i){ if (i.dataset.key !== 'ammo'){ rar[i.dataset.key] = i.checked; if (i.checked) anyRarity = true; } });
   if (!anyRarity){ setErr('build-err','Tick at least one rarity, otherwise there is no gear to build with.'); return null; }
-  var use = { weapon:true, helmet:true, chest:true, pants:true, gloves:true, boots:true, ammo: $('use-ammo').checked };
+  var use = { weapon:true, helmet:true, chest:true, pants:true, gloves:true, boots:true, ammo: true };   // ammo is not optional: every weapon but the knife needs it
   var pill = $('pill').checked;
   return {
     p: PLAYER.s, rank: (PLAYER.rankBonus || 0) / 100, country: Math.max(-100, country) / 100, bounty: bounty, pill: pill,
@@ -1054,7 +1058,7 @@ function renderResult(r, c){
   SLOTS.forEach(function(s){
     if (!c.use[s.id]){ row(s, null, '', '', 0, 0, '', null, 'Left out'); return; }
     if (s.id === 'ammo'){
-      if (!r.ammo){ row(s, null, '', '', 0, 0, '', null, 'Not used in this build'); return; }
+      if (!r.ammo){ row(s, null, '', '', 0, 0, '', null, r.sel.weapon && isKnife(r.sel.weapon) ? 'The knife does not use ammo' : 'No ammo price available'); return; }
       var n = Math.ceil(r.hits); upfront += n * m.ammo[r.ammo];
       row(s, true, '+' + Math.round(GAME.ammo[r.ammo] * 100) + '% attack', int(n) + ' pcs', m.ammo[r.ammo], r.cAmmo, '', null, '', r.ammo); return;
     }

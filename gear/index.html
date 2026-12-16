@@ -242,6 +242,25 @@ details.adv[open]{padding-bottom:12px}
 }
 @media (max-width:420px){nav.main i{display:none}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+.bl-row{display:flex;gap:8px}
+.bl-row input{flex:1 1 auto;min-width:0}
+.bl-row .btn{min-height:48px;padding:0 18px;flex:0 0 auto}
+.bl-box{margin-top:10px;border:1px solid var(--border);background:var(--bg);border-radius:12px;padding:14px 16px}
+.bl-head{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:8px}
+.bl-sides{display:flex;gap:6px}
+.bl-sides button{min-height:36px;padding:0 12px;border-radius:8px;border:1px solid var(--border);background:transparent;color:var(--text-muted);font-size:13px;cursor:pointer}
+.bl-sides button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent-light)}
+.bl-item{display:flex;align-items:center;gap:10px;min-height:34px;font-size:14px;cursor:pointer}
+.bl-item input{width:18px;height:18px;accent-color:var(--accent);flex:0 0 auto}
+.bl-item span{flex:1 1 auto}
+.bl-item b{font-variant-numeric:tabular-nums}
+.bl-item small{color:var(--text-muted);font-size:12px}
+.bl-total{display:flex;justify-content:space-between;border-top:1px solid var(--border);margin-top:8px;padding-top:8px;font-weight:600;color:var(--accent-light)}
+.bl-res{margin-top:12px;border-top:1px solid var(--border);padding-top:10px}
+.bl-res h3{font-size:12px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--text-muted);margin-bottom:6px}
+.bl-res dl{display:grid;grid-template-columns:1fr auto;gap:4px 12px;font-size:14px}
+.bl-res dd{text-align:right;font-variant-numeric:tabular-nums}
+.bl-res .sum{font-weight:600;color:var(--accent-light);border-top:1px solid var(--border);padding-top:4px}
 </style>
 </head>
 <body>
@@ -325,6 +344,17 @@ details.adv[open]{padding-bottom:12px}
           <div class="auto">
             <div><span class="k">Level</span><b id="a-level">–</b><span class="ok">Auto-filled</span></div>
             <div><span class="k">Military rank</span><b><span id="a-rank">–</span><small id="a-rankb"></small></b><span class="ok">Auto-filled with its bonus</span></div>
+          </div>
+
+          <div class="field">
+            <label class="lbl" for="battle">Battle link (optional)</label>
+            <div class="bl-row">
+              <input id="battle" type="text" inputmode="url" autocomplete="off" placeholder="Paste a WarEra battle link" aria-describedby="battle-h battle-e">
+              <button class="btn btn-ghost" type="button" id="battle-btn">Load</button>
+            </div>
+            <span class="hint" id="battle-h">Fills your battle bonus and the bounty for that battle. Sworn enemy, defensive pact, contracts, resistance and government effects are not public: add them yourself.</span>
+            <span class="err" id="battle-e" hidden></span>
+            <div class="bl-box" id="battle-box" hidden></div>
           </div>
 
           <div class="field">
@@ -535,6 +565,7 @@ function normPlayer(p){
   }
   function bar(key){ var s = raw[key] || {}; return num(s.total ?? s.value); }
   return {
+    id: typeof p.id === 'string' ? p.id : null,
     username: String(p.username || 'Player'), avatarUrl: p.avatarUrl || null,
     level: Number(p.level) || 0, militaryRank: p.militaryRank != null ? p.militaryRank : null,
     rankBonus: p.rankBonusPercent != null ? Number(p.rankBonusPercent) : null,
@@ -928,6 +959,96 @@ function openPlayer(name){
     .then(function(){ btn.disabled = false; btn.textContent = 'Load player ↗'; });
 }
 
+/* ---------- battle link: bonus for each side + what the player already earned there ---------- */
+var BATTLE = null, BATTLE_SIDE = null, MARKET_ONCE = null;
+function marketOnce(){ return MARKET_ONCE || (MARKET_ONCE = loadMarket().catch(function(e){ MARKET_ONCE = null; throw e; })); }
+function battleIdFrom(text){ var m = String(text || '').match(/[a-f0-9]{24}/i); return m ? m[0] : null; }
+var WEAPON_TIER = { knife:'gray', gun:'green', rifle:'blue', sniper:'purple', tank:'yellow', jet:'red' };
+var TIER_BY_DIGIT = ['gray','green','blue','purple','yellow','red'];
+function lootItemInfo(code, m){
+  var base = String(code).replace(/\d+$/, ''), digit = Number((String(code).match(/(\d+)$/) || [])[1]);
+  var tier = WEAPON_TIER[base] || TIER_BY_DIGIT[digit - 1] || null;
+  var price = null;
+  if (m && m.gear) Object.keys(m.gear).forEach(function(slot){ m.gear[slot].forEach(function(it){ if (it.id === code) price = it.price; }); });
+  if (price == null && m && m.tierValue && tier) price = m.tierValue[tier] || null;
+  var r = rarityOf(tier), name = base.charAt(0).toUpperCase() + base.slice(1);
+  return { name: (r ? r.label + ' ' : '') + name.toLowerCase(), price: price };
+}
+function applyBattleSide(){
+  if (!BATTLE) return;
+  var side = BATTLE.sides.find(function(s){ return s.side === BATTLE_SIDE; }) || BATTLE.sides[0];
+  var total = 0;
+  side.items.forEach(function(it){ if (it.on) total += it.percent; });
+  total = Math.max(-100, Math.round(total * 10) / 10);
+  $('country').value = String(total);
+  $('country').removeAttribute('aria-invalid'); setErr('country-e','');
+  if (side.bountyPer1k > 0){ $('hasBounty').checked = true; $('bounty-box').hidden = false; $('bounty').value = String(side.bountyPer1k); }
+  else { $('hasBounty').checked = false; $('bounty-box').hidden = true; }
+  var t = $('bl-total'); if (t) t.textContent = (total > 0 ? '+' : '') + total + '%';
+}
+function renderBattle(){
+  var box = $('battle-box'); box.textContent = ''; box.hidden = false;
+  var side = BATTLE.sides.find(function(s){ return s.side === BATTLE_SIDE; }) || BATTLE.sides[0];
+  var head = h('div','bl-head'); head.appendChild(h('span','hint','You fight for'));
+  var sw = h('div','bl-sides');
+  BATTLE.sides.forEach(function(s){
+    var b = h('button', null, (s.countryName || (s.side === 'attacker' ? 'Attacker' : 'Defender')) + (s.side === 'attacker' ? ' (attack)' : ' (defense)'));
+    b.type = 'button'; b.setAttribute('aria-pressed', String(s.side === side.side));
+    b.addEventListener('click', function(){ BATTLE_SIDE = s.side; renderBattle(); applyBattleSide(); });
+    sw.appendChild(b);
+  });
+  head.appendChild(sw); box.appendChild(head);
+  side.items.forEach(function(it){
+    if (!it.percent) return;
+    var lab = h('label','bl-item'); var cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !!it.on;
+    cb.addEventListener('change', function(){ it.on = cb.checked; applyBattleSide(); });
+    var txt = h('span', null, it.label); if (it.note){ txt.appendChild(document.createTextNode(' ')); txt.appendChild(h('small', null, it.note)); }
+    lab.appendChild(cb); lab.appendChild(txt); lab.appendChild(h('b', null, (it.percent > 0 ? '+' : '') + it.percent + '%'));
+    box.appendChild(lab);
+  });
+  var tot = h('div','bl-total'); tot.appendChild(h('span', null, 'Battle bonus')); var tb = h('span', null, ''); tb.id = 'bl-total'; tot.appendChild(tb); box.appendChild(tot);
+  if (side.bountyPer1k > 0) box.appendChild(h('p','hint','Bounty on this side: ' + f2(side.bountyPer1k) + ' per 1K damage (' + int(side.bountyPool) + ' left in the pool).'));
+  if (BATTLE.result) box.appendChild(renderBattleResult(BATTLE.result));
+}
+function renderBattleResult(res){
+  var wrap = h('div','bl-res'); wrap.appendChild(h('h3', null, 'Your result in this battle'));
+  var dl = document.createElement('dl');
+  function row(k, v, cls){ var dt = h('dt', cls, k), dd = h('dd', cls, v); dl.appendChild(dt); dl.appendChild(dd); }
+  row('Hits', int(res.hits)); row('Damage', compact.format(res.damage));
+  wrap.appendChild(dl);
+  var note = h('p','hint','Loading market prices…'); wrap.appendChild(note);
+  marketOnce().then(function(m){
+    var total = 0, known = true;
+    function money(k, count, price){ if (!count) return; if (price > 0){ total += count * price; row(k + ' × ' + int(count), eur(count * price)); } else { known = false; row(k + ' × ' + int(count), 'no price'); } }
+    money('Cases', res.case1, m.case1); money('Elite cases', res.case2, m.case2);
+    res.items.forEach(function(it){
+      var info = lootItemInfo(it.code, m), label = info.name + ' (rank ' + it.rank + (it.pool === 'battle' ? ', battle' : ', round') + ')';
+      if (info.price > 0){ total += info.price; row(label, eur(info.price)); } else { known = false; row(label, 'no price'); }
+    });
+    if (res.bounty){ total += res.bounty; row('Bounty', eur(res.bounty)); }
+    if (res.contract){ total += res.contract; row('Contract', eur(res.contract)); }
+    row('Earned' + (known ? '' : ' (priced items)'), eur(total), 'sum');
+    if (res.damage > 0) row('Earned per 1K damage', eur(total / res.damage * 1000));
+    note.textContent = 'Items are valued at today\'s market price. What you spent (gear wear, ammo, food, pills) is not included: compare "Earned per 1K damage" with the "Per 1K" cost of your build in the Advanced view.';
+  }).catch(function(){ note.textContent = 'Market prices are unavailable, so the earnings cannot be valued right now.'; });
+  return wrap;
+}
+function loadBattle(){
+  var id = battleIdFrom($('battle').value);
+  setErr('battle-e','');
+  if (!id){ setErr('battle-e','Paste a WarEra battle link (it contains the battle id).'); return; }
+  if (!PLAYER || !PLAYER.id){ setErr('battle-e','Load your player first.'); return; }
+  var btn = $('battle-btn'); btn.disabled = true; btn.textContent = 'Loading…';
+  fetch('/api/war-overview?view=bonus&battle=' + id + '&user=' + encodeURIComponent(PLAYER.id), { headers:{ accept:'application/json' } })
+    .then(function(r){ return r.json().then(function(d){ if (!r.ok) throw new Error(d.error || 'Could not load this battle.'); return d; }); })
+    .then(function(d){
+      d.sides.forEach(function(s){ s.items.forEach(function(it){ it.on = it.applies; }); });
+      BATTLE = d; BATTLE_SIDE = d.suggested; renderBattle(); applyBattleSide();
+    })
+    .catch(function(e){ setErr('battle-e', (e && e.message) || 'Could not load this battle.'); })
+    .then(function(){ btn.disabled = false; btn.textContent = 'Load'; });
+}
+
 function readSetup(){
   var ok = true;
   setErr('country-e',''); setErr('bounty-e',''); setErr('build-err','');
@@ -1181,9 +1302,11 @@ function renderResult(r, c){
 buildGearList();
 $('gate-form').addEventListener('submit', function(e){ e.preventDefault(); var n = $('username').value.trim(); if (n) openPlayer(n); });
 $('change').addEventListener('click', function(){
-  PLAYER = null; $('ws').hidden = true; $('gate').hidden = false; $('result').hidden = true;
+  PLAYER = null; BATTLE = null; $('battle-box').hidden = true; $('battle').value = ''; $('ws').hidden = true; $('gate').hidden = false; $('result').hidden = true;
   document.title = 'Gear Planner — Sheikhdom'; $('username').focus();
 });
+$('battle-btn').addEventListener('click', loadBattle);
+$('battle').addEventListener('keydown', function(e){ if (e.key === 'Enter'){ e.preventDefault(); loadBattle(); } });
 $('hasBounty').addEventListener('change', function(){ $('bounty-box').hidden = !this.checked; if (this.checked) $('bounty').focus(); });
 $('setup').addEventListener('submit', function(e){
   e.preventDefault();

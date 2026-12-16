@@ -1,6 +1,7 @@
 import { createAPIClient } from "@wareraprojects/api";
 import { getAllCountries, getFinishedRound, mapLimit } from "./_shared.js";
 import { loadBattleSpoils } from "./_battle-spoils.js";
+import { loadBattleBonus, validBonusQuery } from "./_battle-bonus.js";
 
 const api = createAPIClient({
   apiKey: process.env.WARERA_API_KEY,
@@ -20,6 +21,20 @@ export default async function handler(req, res) {
   if (req.method !== "GET") {
     res.setHeader("Allow", "GET");
     return send(res, 405, { error: "Method not allowed." });
+  }
+
+  if (req.query?.view === "bonus") {
+    const battleId = typeof req.query.battle === "string" ? req.query.battle.trim() : "";
+    const userId = typeof req.query.user === "string" ? req.query.user.trim() : "";
+    if (!validBonusQuery(battleId, userId)) return send(res, 400, { error: "A valid battle ID and player ID are required." });
+    try {
+      const body = await loadBattleBonus(api, battleId, userId);
+      return send(res, 200, body);
+    } catch (error) {
+      if (error?.status === 404) return send(res, 404, { error: error.message });
+      console.error("FORGE battle bonus failed:", error?.message ?? error);
+      return send(res, 502, { error: "Battle bonus data is temporarily unavailable." });
+    }
   }
 
   if (req.query?.view === "spoils") {

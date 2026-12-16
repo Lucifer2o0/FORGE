@@ -615,18 +615,18 @@ function renderCombatDamageSimulator(root,profile){
   // Start from the player's current ammo and pill state so the first result matches their live attack.
   const ammoNow={10:'1.1',20:'1.2',40:'1.4'}[num(skills.attack?.ammoPercent)];if(ammoNow)ammo.value=ammoNow;
   if(num(skills.attack?.buffsPercent)>0)pill.value='1.6';else if(num(skills.attack?.debuffsPercent)>0)pill.value='0.4';
-  const bonusLabel=document.createElement('label');bonusLabel.textContent='Other battle bonus %';
-  const bonus=document.createElement('input');bonus.type='number';bonus.min='0';bonus.max='200';bonus.value='0';bonus.step='1';bonusLabel.append(bonus);
+  const bonusLabel=document.createElement('label');bonusLabel.textContent='Other battle bonus % (−25 with no capital link)';
+  const bonus=document.createElement('input');bonus.type='number';bonus.min='-100';bonus.max='200';bonus.value='0';bonus.step='1';bonusLabel.append(bonus);
   options.append(ammoLabel,pillLabel,bonusLabel);
   const output=document.createElement('div');output.className='combat-gear-sim-output';
   const results=document.createElement('div');results.className='combat-gear-sim-results';
   const caveat=document.createElement('p');caveat.className='combat-gear-source';
-  caveat.textContent='Formula: attack = (skill + weapon + 4 × precision over 100%) × ammo × pill × (1 + rank bonus) × (1 + battle bonus). A landed hit crits for × (1 + crit damage %), with +4 crit damage per crit chance point over 100%. Misses deal half damage and cannot crit. Armor and dodge use total ÷ (total + 40); a non-dodged attack costs 10 health × (1 − armor). Battle bonuses (country, orders, alliance, MU HQ…) are entered as one combined percentage and are not inferred.';
+  caveat.textContent='Formula: attack = (skill + weapon + 4 × precision over 100%) × ammo × pill × (1 + rank bonus) × (1 + battle bonus). A landed hit crits for × (1 + crit damage %), with +4 crit damage per crit chance point over 100%. Misses deal half damage and cannot crit. Armor and dodge use total ÷ (total + 40); a non-dodged attack costs 10 health × (1 − armor). Battle bonuses (country, orders, alliance, MU HQ…) add up and are entered as one combined percentage, which can be negative: no capital link is −25%, and the total never goes below −100%.';
   function calculate(){
     const n=key=>Math.max(0,Number(controls[key].value)||0);
     const rawPrecision=n('precision');
     const rawCrit=n('critChance');
-    const attack=(n('attack')+Math.max(0,rawPrecision-100)*4)*Number(ammo.value)*Number(pill.value)*(1+n('rank')/100)*(1+Math.min(200,Math.max(0,Number(bonus.value)||0))/100);
+    const attack=(n('attack')+Math.max(0,rawPrecision-100)*4)*Number(ammo.value)*Number(pill.value)*(1+n('rank')/100)*(1+Math.min(200,Math.max(-100,Number(bonus.value)||0))/100);
     const precision=Math.min(100,rawPrecision)/100;
     const crit=Math.min(100,rawCrit)/100;
     const critBonus=(n('critDamage')+Math.max(0,rawCrit-100)*4)/100;

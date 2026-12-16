@@ -195,6 +195,19 @@ table.pick-tbl tr.on td{background:rgba(200,165,122,.08)}
 .pick-btn{min-height:34px;padding:0 14px;font-size:13px}
 .pick-btn.tagged{border-color:var(--accent);color:var(--accent-light)}
 @media (max-width:640px){.pick-cards{grid-template-columns:minmax(0,1fr)}}
+details.adv{margin-top:6px;border:1px solid var(--border);border-radius:12px;padding:0 16px}
+details.adv>summary{cursor:pointer;padding:14px 0;font-size:12px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);list-style:none}
+details.adv>summary::-webkit-details-marker{display:none}
+details.adv>summary::before{content:'▸ ';}
+details.adv[open]>summary::before{content:'▾ ';}
+details.adv[open]{padding-bottom:12px}
+.pick-cards.three{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.pick-cards.three .pick-card{padding:10px 12px}
+.pick-cards.three .pick-card b{font-size:19px}
+.pick-cards.three .pick-card span{font-size:12px}
+.pick-cards.three .pick-card small{font-size:11px}
+.pick-cards.three .pick-card .pk-l{font-size:10px}
+@media (max-width:640px){.pick-cards.three{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.pick-cards.three .pick-card{padding:8px}.pick-cards.three .pick-card b{font-size:15px}.pick-cards.three .pick-card span,.pick-cards.three .pick-card small{font-size:10px}}
 
 @media (max-width:1000px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.chips6{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:900px){.setup{grid-template-columns:minmax(0,1fr)}}
@@ -262,9 +275,8 @@ html,body{background:transparent!important;min-height:0!important;height:auto!im
           <div class="field">
             <label class="lbl" for="country">Country bonus (%)</label>
             <input id="country" type="number" inputmode="decimal" min="-100" step="0.1" placeholder="e.g. 50" required aria-describedby="country-h country-e">
-            <span class="hint" id="country-h">Total war bonus of the country you are fighting for. It can be negative.</span>
+            <span class="hint" id="country-h">All your battle bonuses added together: country, orders, MU, alliance… It can be negative (no capital link is −25).</span>
             <span class="err" id="country-e" hidden></span>
-            <label class="check" style="margin-top:8px"><input type="checkbox" id="noCapital"><span>No capital link <small>(−25% damage)</small></span></label>
           </div>
 
           <div class="field">
@@ -306,6 +318,9 @@ html,body{background:transparent!important;min-height:0!important;height:auto!im
             </div>
           </div>
 
+          <details class="adv">
+            <summary>Advanced options</summary>
+
           <div class="field">
             <label class="lbl" for="limit">Money limit (€) · optional</label>
             <input id="limit" type="number" inputmode="decimal" min="0" step="0.01" placeholder="No limit">
@@ -332,6 +347,7 @@ html,body{background:transparent!important;min-height:0!important;height:auto!im
             <input id="maxSets" type="number" inputmode="decimal" min="0" step="0.1" placeholder="No limit">
             <span class="hint">1 = never burn more than one set of armour pieces in the window. Weapons are not capped by this.</span>
           </div>
+          </details>
         </section>
 
         <section class="card" aria-labelledby="gear-h">
@@ -369,7 +385,6 @@ var GAME = {
   pillHours: 8,         // the pill buff: +60% damage for 8h…
   malusMult: 0.4,       // …then the pill malus: −60% damage…
   malusHours: 15.5,     // …for 15.5h. With a pill the build covers the 8h pill window only (24h without a pill).
-  noCapitalLink: -25,   // battle bonus % lost when the region has no capital link (bonuses add up, floor −100%)
   dayHours: 24,
   regenPerHour: 0.10,   // health and hunger regenerate 10% of max per hour
   maxOptionsPerSlot: 8, // listings kept per slot after removing the ones that are worse and more expensive
@@ -828,7 +843,7 @@ function readSetup(){
   var use = { weapon:true, helmet:true, chest:true, pants:true, gloves:true, boots:true, ammo: $('use-ammo').checked };
   var pill = $('pill').checked;
   return {
-    p: PLAYER.s, rank: (PLAYER.rankBonus || 0) / 100, country: Math.max(-100, country + ($('noCapital').checked ? GAME.noCapitalLink : 0)) / 100, bounty: bounty, pill: pill,
+    p: PLAYER.s, rank: (PLAYER.rankBonus || 0) / 100, country: Math.max(-100, country) / 100, bounty: bounty, pill: pill,
     food: $('food').value, use: use, rar: rar,
     objective: document.querySelector('input[name=obj]:checked').value,
     limit: Number($('limit').value) || 0,
@@ -871,7 +886,7 @@ function renderPicks(r, c){
   var unit = loot ? 'hits' : 'damage';
   var perK = function(x){ return sc(x) > 0 ? x.cost / (sc(x) / 1000) : 0; };
   var same = mx === va || Math.abs(mx.cost - va.cost) < 1e-9;
-  var cmp = h('div','pick-cards');
+  var cmp = h('div','pick-cards three');
   function card(x, label, sub){
     var b = h('button','pick-card' + (x === r ? ' on' : '')); b.type = 'button';
     b.appendChild(h('span','pk-l',label));
@@ -894,6 +909,15 @@ function renderPicks(r, c){
     cmp.appendChild(card(P.profit, 'Max profit', 'Earns ' + (pp >= 0 ? '+' : '') + eur(pp) + ' after costs'));
   }
   wrap.appendChild(cmp);
+  return wrap;
+}
+/* the damage-vs-cost table, shown after the build details inside a collapsed Advanced view */
+function renderOptions(r, c){
+  var P = r.picks, loot = c.objective === 'loot', mx = P.max, va = P.value;
+  var sc = function(x){ return loot ? x.hits : x.dmg; };
+  var unit = loot ? 'hits' : 'damage';
+  var perK = function(x){ return sc(x) > 0 ? x.cost / (sc(x) / 1000) : 0; };
+  var wrap = h('details','adv'); wrap.appendChild(h('summary',null,'Advanced view · damage vs cost options'));
 
   var t = document.createElement('table'); t.className = 'pick-tbl';
   t.appendChild(h('caption',null,'Damage vs cost options'));
@@ -959,10 +983,6 @@ function renderResult(r, c){
     ['Weapons', eur(r.cWeapon)], ['Equipment', eur(r.cEquip)], ['Pill', eur(r.cPill)],
     ['Live grain price', m.grain == null ? 'Unavailable' : f2(m.grain) + ' CC']
   ]));
-  var perK = r.dmg > 0 ? r.cost / (r.dmg / 1000) : 0;
-  k.appendChild(kpi('Cost per 1K damage', eur(perK), c.bounty > 0 || c.bounty === 0 && $('hasBounty').checked ? [
-    ['Bounty income', bountyIn === null ? 'Unavailable' : eur(bountyIn)], ['Net cost', net === null ? 'Unavailable' : eur(net)], ['Net per 1K dmg', net === null ? 'Unavailable' : eur(r.dmg > 0 ? net / (r.dmg / 1000) : 0)]
-  ] : [['Bounty', 'None']]));
   var pr = profitOf(r, c);
   k.appendChild(kpi('Profit', (pr.profit >= 0 ? '+' : '') + eur(pr.profit), [
     ['War spoils', pr.spoilsKnown ? eur(pr.spoils) + ' · ' + f2(pr.spoilItems) + ' items' : 'Unavailable'],
@@ -1048,6 +1068,7 @@ function renderResult(r, c){
     'Only live WarEra profile values and prices returned by connected market sources are used. Any unavailable value is excluded rather than estimated.',
     'Military-rank bonus is read directly from the player attack skill militaryRankPercent field. Market costs and bounty use the same in-game currency unit (CC); the € symbol is the planner display convention, not a real-money cash-out quote.'
   ].forEach(function(x){ notes.appendChild(h('li',null,x)); });
+  if (P) box.appendChild(renderOptions(r, c));
   box.appendChild(notes);
 }
 

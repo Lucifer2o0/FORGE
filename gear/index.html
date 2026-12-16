@@ -388,7 +388,7 @@ details.adv[open]{padding-bottom:12px}
           <div class="field">
             <label class="lbl" for="minProfit">Minimum profit (€)</label>
             <input id="minProfit" type="number" inputmode="decimal" step="0.01" value="-500" placeholder="-500">
-            <span class="hint">Skip builds that earn less than this after costs. 0 = must at least pay for itself. A negative number is your maximum acceptable loss. Default −500: no build may lose more than 500. Left blank it is −500 too.</span>
+            <span class="hint">Skip builds that earn less than this after costs. 0 = must at least pay for itself. A negative number is your maximum acceptable loss. Default −500: no build may lose more than 500 (Max damage is exempt). Left blank it is −500 too.</span>
           </div>
 
           <div class="field">
@@ -461,7 +461,7 @@ var GAME = {
   regenPerHour: 0.10,   // health and hunger regenerate 10% of max per hour
   maxOptionsPerSlot: 8, // listings kept per slot after removing the ones that are worse and more expensive
   frontierRows: 7,
-  maxLoss: -500,        // default minimum profit: no build may lose more than 500 (applies to every objective)
+  maxLoss: -500,        // default minimum profit: no build may lose more than 500 (every objective except Max damage)
   minScoreCost: 1,      // cost floor (coins) in the build score, so N / C never divides by zero
   scoreLambda: 1,       // default financial weight λ in the build score
   scoreMaxR: 1,         // cap on the reward side of N / C: a profit can at most double the λ bonus base, so a
@@ -811,6 +811,7 @@ function optimize(c){
   var value = null, valueScore = -1, valueUp = Infinity;
   var bands = {}, bandStep = Math.log(1.04);
   var most = null, mostProfit = -Infinity, fitLimit = false;
+  var bestOk = null, okScore = -1, okCost = Infinity;   // strongest build inside the loss limit (Max loot)
   scan(function(score, cost, sel, upfront, X){
     if (upfront < cheapestCost){ cheapestCost = upfront; cheapest = sel.slice(); }
     if (upfront > limit) return;
@@ -818,10 +819,12 @@ function optimize(c){
     if (X.dmg > 0 && cost / (X.dmg / 1000) > maxPerK) return;
     if (X.wearO > maxSets) return;
     var pf = profitFast(X.dmg, X.hits, cost, c);
-    if (pf < minProfit) return;
-    if (pf > mostProfit){ mostProfit = pf; most = sel.slice(); }
+    /* the strongest build (Max damage) ignores the loss limit; every other pick respects it */
     var eps = 1e-9 * Math.max(1, score);
     if (score > bestScore + eps || (Math.abs(score - bestScore) <= eps && cost < bestCost)){ bestScore = score; bestCost = cost; best = sel.slice(); }
+    if (pf < minProfit) return;
+    if (score > okScore + eps || (Math.abs(score - okScore) <= eps && cost < okCost)){ okScore = score; okCost = cost; bestOk = sel.slice(); }
+    if (pf > mostProfit){ mostProfit = pf; most = sel.slice(); }
     var v = buildScore(X.dmg, pf, cost, lambda), veps = 1e-9 * Math.max(1, v);
     if (v > valueScore + veps || (Math.abs(v - valueScore) <= veps && upfront < valueUp)){ valueScore = v; valueUp = upfront; value = sel.slice(); }
     var key = cost > 0 ? Math.floor(Math.log(cost) / bandStep) : -1e9, b = bands[key];
@@ -833,9 +836,15 @@ function optimize(c){
     var none = evalSel(cheapest[0],cheapest[1],cheapest[2],cheapest[3],cheapest[4],cheapest[5],cheapest[6],cheapest[7],c,true); none.overLimit = true; none.filtered = true; return none;
   }
   function full(sel){ return evalSel(sel[0],sel[1],sel[2],sel[3],sel[4],sel[5],sel[6],sel[7],c,true); }
-  var res = full(best || cheapest);
+  if (loot && best && !bestOk){ var cutL = full(cheapest); cutL.overLimit = true; cutL.filtered = true; return cutL; }
+  var res = full((loot ? bestOk : best) || cheapest);
   res.overLimit = overLimit;
   if (overLimit) return res;
+  if (!value){
+    /* only the strongest build exists: nothing else stays inside the loss limit */
+    if (c.objective === 'maxdmg') return res;
+    var cut = full(cheapest); cut.overLimit = true; cut.filtered = true; return cut;
+  }
   var valueRes = full(value), profitRes = full(most);
 
   /* damage-vs-cost frontier: drop every band beaten by a cheaper band with as much damage */

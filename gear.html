@@ -386,9 +386,9 @@ details.adv[open]{padding-bottom:12px}
           </div>
 
           <div class="field">
-            <label class="lbl" for="minProfit">Minimum profit (€) · optional</label>
-            <input id="minProfit" type="number" inputmode="decimal" step="0.01" placeholder="Any">
-            <span class="hint">Skip builds that earn less than this after costs. 0 = must at least pay for itself. A negative number is your maximum acceptable loss: −500 rejects any build that loses more than 500.</span>
+            <label class="lbl" for="minProfit">Minimum profit (€)</label>
+            <input id="minProfit" type="number" inputmode="decimal" step="0.01" value="-500" placeholder="-500">
+            <span class="hint">Skip builds that earn less than this after costs. 0 = must at least pay for itself. A negative number is your maximum acceptable loss. Default −500: no build may lose more than 500. Left blank it is −500 too.</span>
           </div>
 
           <div class="field">
@@ -461,6 +461,7 @@ var GAME = {
   regenPerHour: 0.10,   // health and hunger regenerate 10% of max per hour
   maxOptionsPerSlot: 8, // listings kept per slot after removing the ones that are worse and more expensive
   frontierRows: 7,
+  maxLoss: -500,        // default minimum profit: no build may lose more than 500 (applies to every objective)
   minScoreCost: 1,      // cost floor (coins) in the build score, so N / C never divides by zero
   scoreLambda: 1,       // default financial weight λ in the build score
   scoreMaxR: 1,         // cap on the reward side of N / C: a profit can at most double the λ bonus base, so a
@@ -937,7 +938,7 @@ function readSetup(){
     limit: Number($('limit').value) || 0,
     rounds: Math.max(1, Math.min(5, Math.round(Number($('rounds').value) || 2))),
     limitPill: $('lim-pill').checked, limitAmmo: $('lim-ammo').checked, limitFood: $('lim-food').checked,
-    minProfit: $('minProfit').value.trim() === '' ? NaN : Number($('minProfit').value),
+    minProfit: $('minProfit').value.trim() === '' || !isFinite(Number($('minProfit').value)) ? GAME.maxLoss : Number($('minProfit').value),
     maxPerK: Number($('maxPerK').value) || 0, maxSets: Number($('maxSets').value) || 0,
     lambda: $('lambda').value.trim() === '' ? NaN : Number($('lambda').value)
   };

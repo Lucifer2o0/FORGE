@@ -348,7 +348,7 @@ table.pick-tbl tr.on td{background:rgba(200,165,122,.08)}
           <div class="field">
             <span class="lbl" id="obj-l">Build objective</span>
             <div class="seg" role="radiogroup" aria-labelledby="obj-l">
-              <label><input type="radio" name="obj" value="damage" checked><span><i class="ico"><svg class="ic" aria-hidden="true"><use href="#i-damage"/></svg></i><i style="font-style:normal"><b>BEST VALUE</b><small>Most damage for the money (damage² ÷ cost), within your money limit</small></i></span></label>
+              <label><input type="radio" name="obj" value="damage" checked><span><i class="ico"><svg class="ic" aria-hidden="true"><use href="#i-damage"/></svg></i><i style="font-style:normal"><b>BEST VALUE</b><small>Lowest cost per 1K damage, within your money limit</small></i></span></label>
               <label><input type="radio" name="obj" value="loot"><span><i class="ico"><svg class="ic" aria-hidden="true"><use href="#i-loot"/></svg></i><i style="font-style:normal"><b>MAX LOOT</b><small>Most hits, so most cases</small></i></span></label>
             </div>
           </div>
@@ -356,7 +356,7 @@ table.pick-tbl tr.on td{background:rgba(200,165,122,.08)}
           <div class="field">
             <label class="lbl" for="limit">Money limit (€) · optional</label>
             <input id="limit" type="number" inputmode="decimal" min="0" step="0.01" placeholder="No limit">
-            <span class="hint">The build never costs more than this. Leave it blank for no limit: the best-value build is picked from every price, and the strongest build is listed next to it.</span>
+            <span class="hint">What you can pay up front for the items. The build never needs more than this. Leave it blank for no limit: the best-value build is picked from every price, and the strongest build is listed next to it.</span>
           </div>
         </section>
 
@@ -405,7 +405,7 @@ var GAME = {
   pillBonus: 0.60,
   pillHours: 8,         // the pill buff: +60% damage for 8h…
   malusMult: 0.4,       // …then the pill malus: −60% damage…
-  malusHours: 15.5,     // …for 15.5h. A build always covers the full 24h day, pill or not.
+  malusHours: 15.5,     // …for 15.5h. With a pill the build covers the 8h pill window only (24h without a pill).
   noCapitalLink: -25,   // battle bonus % lost when the region has no capital link (bonuses add up, floor −100%)
   dayHours: 24,
   regenPerHour: 0.10,   // health and hunger regenerate 10% of max per hour
@@ -529,15 +529,14 @@ function loadMarket(){
    ============================================================ */
 var R = { dmg:0, cost:0, hits:0 };   // reused by the search so it allocates nothing
 
-/* The day is split like the game does it: with a pill, 8h at ×1.6, then 15.5h at ×0.4, then the rest at ×1.
-   Hits come from the starting bars (fought in the first window) plus 10%/h regeneration in each window,
-   so pillMult is the day's average damage factor per hit and pillFirst the factor of the starting bars. */
+/* With a pill the build fights the 8h pill window only, at ×1.6 (the malus hours after it are not counted);
+   without a pill it fights a full 24h day at ×1. Hits = starting bars + 10%/h regeneration in the window. */
 function dayPlan(c){
   var day = GAME.dayHours, r = GAME.regenPerHour;
-  var segs = c.pill ? [[1 + GAME.pillBonus, GAME.pillHours], [GAME.malusMult, GAME.malusHours], [1, day - GAME.pillHours - GAME.malusHours]] : [[1, day]];
+  var segs = c.pill ? [[1 + GAME.pillBonus, GAME.pillHours]] : [[1, day]];
   var hitsF = 0, dmgF = 0;
   segs.forEach(function(sg, i){ var f = (i === 0 ? 1 : 0) + r * sg[1]; hitsF += f; dmgF += f * sg[0]; });
-  c.hours = day; c.pillFirst = segs[0][0]; c.pillMult = dmgF / hitsF;
+  c.hours = c.pill ? GAME.pillHours : day; c.pillFirst = segs[0][0]; c.pillMult = dmgF / hitsF;
   return c;
 }
 
@@ -572,9 +571,13 @@ function evalSel(w,h,gl,ch,pa,bo,am,fd,c,full){
   var pillPriceAvailable = Number.isFinite(Number(m.pill)) && Number(m.pill) > 0;
   var cPill = c.pill && pillPriceAvailable ? Number(m.pill) : 0;
   var cost = cWeapon + cEquip + cAmmo + cFood + cPill;
+  /* what you pay up front: whole items, rounded up */
+  var nW = Math.ceil(wearW - 1e-9), nO = Math.ceil(wearO - 1e-9);
+  var upfront = (w ? w.price * nW : 0) + ((h ? h.price : 0) + (gl ? gl.price : 0) + (ch ? ch.price : 0) + (pa ? pa.price : 0) + (bo ? bo.price : 0)) * nO
+    + (am ? m.ammo[am] * Math.ceil(hits) : 0) + Math.ceil(foodN - 1e-9) * m.food[fd] + cPill;
 
-  if (!full){ R.dmg = dmg; R.cost = cost; R.hits = hits; return R; }
-  return { perHit:perHit, hits:hits, startHits:startHits, dmg:dmg, startDmg:startHits*perHit/c.pillMult*c.pillFirst, cost:cost,
+  if (!full){ R.dmg = dmg; R.cost = cost; R.hits = hits; R.upfront = upfront; return R; }
+  return { upfront:upfront, perHit:perHit, hits:hits, startHits:startHits, dmg:dmg, startDmg:startHits*perHit/c.pillMult*c.pillFirst, cost:cost,
            wearW:wearW, wearO:wearO, foodN:foodN, food:fd, ammo:am,
            cWeapon:cWeapon, cEquip:cEquip, cAmmo:cAmmo, cFood:cFood, cPill:cPill, effA:effA, effD:effD,
            mult:mult, ammoB:ammoB, sel:{ weapon:w, helmet:h, gloves:gl, chest:ch, pants:pa, boots:bo } };
@@ -625,7 +628,7 @@ function optimize(c){
       for (var ai = 0; ai < ams.length; ai++){ var am = ams[ai];
       for (var fi = 0; fi < foods.length; fi++){ var fd = foods[fi];
         evalSel(w,h,gl,ch,pa,bo,am,fd,c,false);
-        visit(loot ? R.hits : R.dmg, R.cost, [w,h,gl,ch,pa,bo,am,fd]);
+        visit(loot ? R.hits : R.dmg, R.cost, [w,h,gl,ch,pa,bo,am,fd], R.upfront);
       }}
     }}}}}}
   }
@@ -634,21 +637,24 @@ function optimize(c){
      - cheapest: the cheapest build overall (fallback when nothing fits the money limit)
      - best: the strongest build (most damage, or most hits for loot) whose cost fits the limit.
        An empty money limit means unlimited: no cost cap at all. Equal strength → the cheaper build wins.
-     - value: the best-value build inside the limit, the one with the highest VALUE = score² / cost
-       (damage per window × damage per coin). It only moves to a stronger build when the extra damage is worth
-       the extra money: +10% damage is worth up to +21% cost.
+     - value: the best-value build inside the limit = the lowest cost per 1K damage (highest score / cost).
+       With a bounty on the fight it is the build that earns the most after costs (bounty income − cost).
+       Builds within 1% of that cost per damage count as equal, and the cheaper one up front wins.
+     The money limit is checked against what you pay up front (whole items), not the wear cost.
      - frontier: for each cost band (4% wide), the strongest build, so the damage-vs-cost trade-off can be listed. */
   var cheapest = null, cheapestCost = Infinity;
   var best = null, bestScore = -1, bestCost = Infinity;
-  var value = null, valueScore = -1;
+  var profit = !loot && c.bounty > 0;
+  var value = null, valueScore = profit ? -Infinity : -1, valueUp = Infinity;
   var bands = {}, bandStep = Math.log(1.04);
-  scan(function(score, cost, sel){
-    if (cost < cheapestCost){ cheapestCost = cost; cheapest = sel.slice(); }
-    if (cost > limit) return;
+  scan(function(score, cost, sel, upfront){
+    if (upfront < cheapestCost){ cheapestCost = upfront; cheapest = sel.slice(); }
+    if (upfront > limit) return;
     var eps = 1e-9 * Math.max(1, score);
     if (score > bestScore + eps || (Math.abs(score - bestScore) <= eps && cost < bestCost)){ bestScore = score; bestCost = cost; best = sel.slice(); }
-    var v = cost > 0 ? score * score / cost : Infinity;
-    if (v > valueScore){ valueScore = v; value = sel.slice(); }
+    var v = profit ? c.bounty * score / 1000 - cost : (cost > 0 ? score / cost : Infinity);
+    var near = profit ? Math.abs(v - valueScore) <= 0.01 * Math.abs(valueScore) : v >= valueScore / 1.01;
+    if ((profit ? v > valueScore + 0.01 * Math.abs(valueScore) : v > valueScore * 1.01) || (near && upfront < valueUp)){ if (v > valueScore) valueScore = v; valueUp = upfront; value = sel.slice(); }
     var key = cost > 0 ? Math.floor(Math.log(cost) / bandStep) : -1e9, b = bands[key];
     if (!b || score > b.score || (score === b.score && cost < b.cost)) bands[key] = { score:score, cost:cost, sel:sel.slice() };
   });
@@ -671,10 +677,10 @@ function optimize(c){
   rows.push(valueRes); if (res !== valueRes) rows.push(res);
   rows.sort(function(a,b){ return a.cost - b.cost; });
   var scoreOf = function(r){ return c.objective === 'loot' ? r.hits : r.dmg; };
-  var maxValue = scoreOf(valueRes) * scoreOf(valueRes) / valueRes.cost;
-  rows.forEach(function(r){ r.valueIndex = Math.round(scoreOf(r) * scoreOf(r) / r.cost / maxValue * 100); });
-  valueRes.valueIndex = 100;
-  res.valueIndex = Math.round(scoreOf(res) * scoreOf(res) / res.cost / maxValue * 100);
+  var maxValue = Math.max.apply(null, rows.concat([valueRes, res]).map(function(r){ return scoreOf(r) / r.cost; }));
+  rows.forEach(function(r){ r.valueIndex = Math.round(scoreOf(r) / r.cost / maxValue * 100); });
+  valueRes.valueIndex = Math.round(scoreOf(valueRes) / valueRes.cost / maxValue * 100);
+  res.valueIndex = Math.round(scoreOf(res) / res.cost / maxValue * 100);
   res.picks = { max:res, value:valueRes, frontier:rows };
   valueRes.picks = res.picks;
   rows.forEach(function(r){ r.picks = res.picks; });
@@ -799,7 +805,7 @@ function renderPicks(r, c){
     var b = h('button','pick-card' + (x === r ? ' on' : '')); b.type = 'button';
     b.appendChild(h('span','pk-l',label));
     b.appendChild(h('b',null,int(sc(x)) + ' ' + unit));
-    b.appendChild(h('span',null,eur(x.cost) + ' · ' + eur(perK(x)) + ' per 1K ' + (loot ? 'hits' : 'dmg')));
+    b.appendChild(h('span',null,'Pay ' + eur(x.upfront) + ' · ' + eur(perK(x)) + ' per 1K ' + (loot ? 'hits' : 'dmg')));
     b.appendChild(h('small',null,sub));
     b.addEventListener('click', function(){ renderResult(x, c); });
     return b;
@@ -808,8 +814,8 @@ function renderPicks(r, c){
     cmp.appendChild(card(va, loot ? 'Max loot = best value' : 'Best value = strongest', 'The strongest build is also the best value for money.'));
   } else {
     var keep = sc(va) / sc(mx) * 100, pay = va.cost / mx.cost * 100;
-    var vaCard = card(va, 'Best value', Math.round(keep) + '% of the ' + unit + ' for ' + Math.round(pay) + '% of the cost · saves ' + eur(mx.cost - va.cost));
-    var mxCard = card(mx, loot ? 'Max loot' : 'Strongest', 'Value ' + mx.valueIndex + '/100 · costs ' + eur(mx.cost - va.cost) + ' more');
+    var vaCard = card(va, 'Best value', Math.round(keep) + '% of the ' + unit + ' for ' + Math.round(pay) + '% of the cost · pay ' + eur(mx.upfront - va.upfront) + ' less');
+    var mxCard = card(mx, loot ? 'Max loot' : 'Strongest', 'Value ' + mx.valueIndex + '/100 · pay ' + eur(mx.upfront - va.upfront) + ' more');
     if (loot){ cmp.appendChild(mxCard); cmp.appendChild(vaCard); } else { cmp.appendChild(vaCard); cmp.appendChild(mxCard); }
   }
   wrap.appendChild(cmp);
@@ -817,12 +823,13 @@ function renderPicks(r, c){
   var t = document.createElement('table'); t.className = 'pick-tbl';
   t.appendChild(h('caption',null,'Damage vs cost options'));
   var thead = h('thead'), trh = h('tr');
-  [[loot ? 'Hits' : 'Damage','r'],['Cost','r'],['Per 1K','r'],['Extra cost per extra 1K','r'],['Value','r'],['','']].forEach(function(x){ var th = h('th',x[1],x[0]); th.scope = 'col'; trh.appendChild(th); });
+  [[loot ? 'Hits' : 'Damage','r'],['Pay','r'],['Cost','r'],['Per 1K','r'],['Extra cost per extra 1K','r'],['Value','r'],['','']].forEach(function(x){ var th = h('th',x[1],x[0]); th.scope = 'col'; trh.appendChild(th); });
   thead.appendChild(trh); t.appendChild(thead);
   var tb = h('tbody'), prev = null;
   P.frontier.forEach(function(x){
     var tr = h('tr', x === r ? 'on' : '');
     tr.appendChild(h('td','r',int(sc(x))));
+    tr.appendChild(h('td','r',eur(x.upfront)));
     tr.appendChild(h('td','r',eur(x.cost)));
     tr.appendChild(h('td','r',eur(perK(x))));
     var extra = prev && sc(x) > sc(prev) ? (x.cost - prev.cost) / ((sc(x) - sc(prev)) / 1000) : null;
@@ -837,7 +844,7 @@ function renderPicks(r, c){
   });
   t.appendChild(tb);
   var tw = h('div','tbl'); tw.appendChild(t); wrap.appendChild(tw);
-  wrap.appendChild(h('p','hint','Value = ' + unit + '² ÷ cost, scaled so the best value is 100. It balances strength and price: a build with 10% more ' + unit + ' is only worth it if it costs at most 21% more. "Extra cost per extra 1K" is what each step up costs for the ' + unit + ' it adds.'));
+  wrap.appendChild(h('p','hint','"Pay" is what you buy up front (whole items). "Cost" is the part you wear out. Value = ' + unit + ' per coin of cost, scaled so the best value (the lowest cost per 1K) is 100. "Extra cost per extra 1K" is what each step up costs for the ' + unit + ' it adds.'));
   return wrap;
 }
 function chip6(label, val){ var c = h('div','chip6'); c.appendChild(h('span',null,label)); c.appendChild(h('b',null,val)); return c; }
@@ -867,7 +874,7 @@ function renderResult(r, c){
     ['Starting bars (' + Math.round(r.startDmg / r.dmg * 100) + '%)', int(r.startDmg)],
     ['Regeneration', int(r.dmg - r.startDmg)],
     ['Hits', int(r.hits)],
-    ['Window', GAME.dayHours + 'h' + (c.pill ? ' with pill + malus' : '')]
+    ['Window', (c.pill ? GAME.pillHours + 'h pill window' : GAME.dayHours + 'h')]
   ]));
   k.appendChild(kpi('Cost', eur(r.cost), [
     ['Food', eur(r.cFood)], [r.ammo ? AMMO_NAME[r.ammo] : 'Ammo', eur(r.cAmmo)],
@@ -884,7 +891,7 @@ function renderResult(r, c){
   box.appendChild(k);
 
   box.appendChild(h('p','note', c.pill
-    ? 'Damage covers the full ' + GAME.dayHours + ' hours: ' + GAME.pillHours + 'h of pill at +60%, then ' + GAME.malusHours + 'h of pill malus at −60%, then normal damage. Over the whole day the pill averages ×' + c.pillMult.toFixed(2) + ' per hit.'
+    ? 'Damage is the pill window alone (' + GAME.pillHours + 'h at +60%). After it your damage drops by 60% for ' + GAME.malusHours + ' hours; that time is not counted here.'
     : 'No pill selected: the build covers a full ' + GAME.dayHours + ' hours at normal damage.'));
 
   var chips = h('div','chips6');
@@ -897,7 +904,7 @@ function renderResult(r, c){
   box.appendChild(chips);
 
   var st = h('ul','stack');
-  [['Rank', '×' + (1 + c.rank).toFixed(3)], ['Country', '×' + (1 + c.country).toFixed(3)], ['Ammo', '×' + (1 + r.ammoB).toFixed(2)], ['Pill (day average)', '×' + c.pillMult.toFixed(2)], ['Total bonus', '×' + (r.mult).toFixed(2)]]
+  [['Rank', '×' + (1 + c.rank).toFixed(3)], ['Country', '×' + (1 + c.country).toFixed(3)], ['Ammo', '×' + (1 + r.ammoB).toFixed(2)], ['Pill', '×' + c.pillMult.toFixed(2)], ['Total bonus', '×' + (r.mult).toFixed(2)]]
     .forEach(function(a){ var li = h('li'); li.appendChild(h('span',null,a[0])); li.appendChild(h('b',null,a[1])); st.appendChild(li); });
   box.appendChild(st);
 

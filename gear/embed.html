@@ -300,6 +300,8 @@ html,body{background:transparent!important;min-height:0!important;height:auto!im
             <span class="lbl" id="obj-l">Build objective</span>
             <div class="seg" role="radiogroup" aria-labelledby="obj-l">
               <label><input type="radio" name="obj" value="damage" checked><span><i class="ico"><svg class="ic" aria-hidden="true"><use href="#i-damage"/></svg></i><i style="font-style:normal"><b>BEST VALUE</b><small>Lowest cost per 1K damage, within your money limit</small></i></span></label>
+              <label><input type="radio" name="obj" value="maxdmg"><span><i class="ico"><svg class="ic" aria-hidden="true"><use href="#i-damage"/></svg></i><i style="font-style:normal"><b>MAX DAMAGE</b><small>The most damage your money limit allows, whatever it costs</small></i></span></label>
+              <label><input type="radio" name="obj" value="profit"><span><i class="ico"><svg class="ic" aria-hidden="true"><use href="#i-loot"/></svg></i><i style="font-style:normal"><b>MAX PROFIT</b><small>Earns the most: war spoils + cases + bounty − cost</small></i></span></label>
               <label><input type="radio" name="obj" value="loot"><span><i class="ico"><svg class="ic" aria-hidden="true"><use href="#i-loot"/></svg></i><i style="font-style:normal"><b>MAX LOOT</b><small>Most hits, so most cases</small></i></span></label>
             </div>
           </div>
@@ -308,6 +310,27 @@ html,body{background:transparent!important;min-height:0!important;height:auto!im
             <label class="lbl" for="limit">Money limit (€) · optional</label>
             <input id="limit" type="number" inputmode="decimal" min="0" step="0.01" placeholder="No limit">
             <span class="hint">What you can pay up front for the items. The build never needs more than this. Leave it blank for no limit: the best-value build is picked from every price, and the strongest build is listed next to it.</span>
+            <label class="check" style="margin-top:8px"><input type="checkbox" id="lim-pill" checked><span>Count the pill in the limit</span></label>
+            <label class="check"><input type="checkbox" id="lim-ammo" checked><span>Count ammo in the limit</span></label>
+            <label class="check"><input type="checkbox" id="lim-food" checked><span>Count food in the limit</span></label>
+          </div>
+
+          <div class="field">
+            <label class="lbl" for="minProfit">Minimum profit (€) · optional</label>
+            <input id="minProfit" type="number" inputmode="decimal" step="0.01" placeholder="Any">
+            <span class="hint">Skip builds that earn less than this after costs. 0 = must at least pay for itself. Can be negative.</span>
+          </div>
+
+          <div class="field">
+            <label class="lbl" for="maxPerK">Max cost per 1K damage (€) · optional</label>
+            <input id="maxPerK" type="number" inputmode="decimal" min="0" step="0.001" placeholder="No limit">
+            <span class="hint">Skip builds whose wear cost per 1,000 damage is above this.</span>
+          </div>
+
+          <div class="field">
+            <label class="lbl" for="maxSets">Max equipment sets worn out · optional</label>
+            <input id="maxSets" type="number" inputmode="decimal" min="0" step="0.1" placeholder="No limit">
+            <span class="hint">1 = never burn more than one set of armour pieces in the window. Weapons are not capped by this.</span>
           </div>
         </section>
 
@@ -540,6 +563,19 @@ function spoilsFor(dmg, c){
   });
   return { value:value / n, items:items / n, battles:n };
 }
+/* spoils value at log-spaced damage points, so the search can price millions of builds quickly */
+function spoilsCurve(c){
+  if (!c.market.spoils) return null;
+  var pts = [], lo = Math.log(1e3), hi = Math.log(1e9), n = 120;
+  for (var i = 0; i < n; i++){ var d = Math.exp(lo + (hi - lo) * i / (n - 1)), sp = spoilsFor(d, c); pts.push([Math.log(d), sp ? sp.value : 0]); }
+  return { lo:lo, step:(hi - lo) / (n - 1), pts:pts };
+}
+function profitFast(dmg, hits, cost, c){
+  var m = c.market, sp = 0, k = c.spoilsCurve;
+  if (k && dmg > 0){ var x = (Math.log(dmg) - k.lo) / k.step, i = Math.max(0, Math.min(k.pts.length - 2, Math.floor(x))), t = Math.max(0, Math.min(1, x - i)); sp = k.pts[i][1] + (k.pts[i+1][1] - k.pts[i][1]) * t; }
+  var cases = (Number(m.case1) > 0 ? hits * c.p.lootChance / 100 * m.case1 : 0) + (Number(m.case2) > 0 ? hits * c.p.lootChance / 10000 * m.case2 : 0);
+  return sp + cases + (c.bounty > 0 ? dmg / 1000 * c.bounty : 0) - cost;
+}
 /* everything the build brings in during the window, minus what it wears out */
 function profitOf(r, c){
   var m = c.market, sp = spoilsFor(r.dmg, c);
@@ -583,11 +619,14 @@ function evalSel(w,h,gl,ch,pa,bo,am,fd,c,full){
   var cost = cWeapon + cEquip + cAmmo + cFood + cPill;
   /* what you pay up front: whole items, rounded up */
   var nW = Math.ceil(wearW - 1e-9), nO = Math.ceil(wearO - 1e-9);
+  var upAmmo = am ? m.ammo[am] * Math.ceil(hits) : 0, upFood = Math.ceil(foodN - 1e-9) * m.food[fd];
   var upfront = (w ? w.price * nW : 0) + ((h ? h.price : 0) + (gl ? gl.price : 0) + (ch ? ch.price : 0) + (pa ? pa.price : 0) + (bo ? bo.price : 0)) * nO
-    + (am ? m.ammo[am] * Math.ceil(hits) : 0) + Math.ceil(foodN - 1e-9) * m.food[fd] + cPill;
+    + upAmmo + upFood + cPill;
+  /* the part of the up-front price that counts against the money limit (pill, ammo and food can be left out) */
+  var upLimit = upfront - (c.limitAmmo === false ? upAmmo : 0) - (c.limitFood === false ? upFood : 0) - (c.limitPill === false ? cPill : 0);
 
-  if (!full){ R.dmg = dmg; R.cost = cost; R.hits = hits; R.upfront = upfront; return R; }
-  return { upfront:upfront, perHit:perHit, hits:hits, startHits:startHits, dmg:dmg, startDmg:startHits*perHit/c.pillMult*c.pillFirst, cost:cost,
+  if (!full){ R.dmg = dmg; R.cost = cost; R.hits = hits; R.upfront = upfront; R.upLimit = upLimit; R.wearO = wearO; return R; }
+  return { upfront:upfront, upLimit:upLimit, perHit:perHit, hits:hits, startHits:startHits, dmg:dmg, startDmg:startHits*perHit/c.pillMult*c.pillFirst, cost:cost,
            wearW:wearW, wearO:wearO, foodN:foodN, food:fd, ammo:am,
            cWeapon:cWeapon, cEquip:cEquip, cAmmo:cAmmo, cFood:cFood, cPill:cPill, effA:effA, effD:effD,
            mult:mult, ammoB:ammoB, sel:{ weapon:w, helmet:h, gloves:gl, chest:ch, pants:pa, boots:bo } };
@@ -626,6 +665,9 @@ function optimize(c){
   if (!foods.length) throw new Error('No live price is available for the selected food.');
   var limit = c.limit > 0 ? c.limit : Infinity;
   var loot = c.objective === 'loot';
+  c.spoilsCurve = spoilsCurve(c);
+  var maxPerK = c.maxPerK > 0 ? c.maxPerK : Infinity, maxSets = c.maxSets > 0 ? c.maxSets : Infinity;
+  var minProfit = Number.isFinite(c.minProfit) ? c.minProfit : -Infinity;
 
   function scan(visit){
     for (var wi = 0; wi < L.weapon.length; wi++){ var w = L.weapon[wi];
@@ -638,7 +680,7 @@ function optimize(c){
       for (var ai = 0; ai < ams.length; ai++){ var am = ams[ai];
       for (var fi = 0; fi < foods.length; fi++){ var fd = foods[fi];
         evalSel(w,h,gl,ch,pa,bo,am,fd,c,false);
-        visit(loot ? R.hits : R.dmg, R.cost, [w,h,gl,ch,pa,bo,am,fd], R.upfront);
+        visit(loot ? R.hits : R.dmg, R.cost, [w,h,gl,ch,pa,bo,am,fd], R.upLimit, R);
       }}
     }}}}}}
   }
@@ -651,15 +693,25 @@ function optimize(c){
        With a bounty on the fight it is the build that earns the most after costs (bounty income − cost).
        Builds within 1% of that cost per damage count as equal, and the cheaper one up front wins.
      The money limit is checked against what you pay up front (whole items), not the wear cost.
-     - frontier: for each cost band (4% wide), the strongest build, so the damage-vs-cost trade-off can be listed. */
+     - frontier: for each cost band (4% wide), the strongest build, so the damage-vs-cost trade-off can be listed.
+     - profit: the build that earns the most (war spoils + cases + bounty − cost).
+     Filters drop a build first: cost per 1K damage above the cap, more equipment sets worn out than allowed,
+     or a profit below the minimum. */
   var cheapest = null, cheapestCost = Infinity;
   var best = null, bestScore = -1, bestCost = Infinity;
   var profit = !loot && c.bounty > 0;
   var value = null, valueScore = profit ? -Infinity : -1, valueUp = Infinity;
   var bands = {}, bandStep = Math.log(1.04);
-  scan(function(score, cost, sel, upfront){
+  var most = null, mostProfit = -Infinity, fitLimit = false;
+  scan(function(score, cost, sel, upfront, X){
     if (upfront < cheapestCost){ cheapestCost = upfront; cheapest = sel.slice(); }
     if (upfront > limit) return;
+    fitLimit = true;
+    if (X.dmg > 0 && cost / (X.dmg / 1000) > maxPerK) return;
+    if (X.wearO > maxSets) return;
+    var pf = profitFast(X.dmg, X.hits, cost, c);
+    if (pf < minProfit) return;
+    if (pf > mostProfit){ mostProfit = pf; most = sel.slice(); }
     var eps = 1e-9 * Math.max(1, score);
     if (score > bestScore + eps || (Math.abs(score - bestScore) <= eps && cost < bestCost)){ bestScore = score; bestCost = cost; best = sel.slice(); }
     var v = profit ? c.bounty * score / 1000 - cost : (cost > 0 ? score / cost : Infinity);
@@ -669,11 +721,15 @@ function optimize(c){
     if (!b || score > b.score || (score === b.score && cost < b.cost)) bands[key] = { score:score, cost:cost, sel:sel.slice() };
   });
   var overLimit = !best;
+  if (overLimit && fitLimit && cheapest){
+    /* something fit the money limit but the filters removed every build */
+    var none = evalSel(cheapest[0],cheapest[1],cheapest[2],cheapest[3],cheapest[4],cheapest[5],cheapest[6],cheapest[7],c,true); none.overLimit = true; none.filtered = true; return none;
+  }
   function full(sel){ return evalSel(sel[0],sel[1],sel[2],sel[3],sel[4],sel[5],sel[6],sel[7],c,true); }
   var res = full(best || cheapest);
   res.overLimit = overLimit;
   if (overLimit) return res;
-  var valueRes = full(value);
+  var valueRes = full(value), profitRes = full(most);
 
   /* damage-vs-cost frontier: drop every band beaten by a cheaper band with as much damage */
   var front = [], top = -1;
@@ -684,18 +740,20 @@ function optimize(c){
   for (var i = 0; i < n; i++){ var f = front[Math.round(i * (front.length - 1) / Math.max(1, n - 1))]; if (rows.indexOf(f) < 0) rows.push(f); }
   rows = rows.map(function(f){ return full(f.sel); });
   rows = rows.filter(function(r){ return Math.abs(r.cost - valueRes.cost) > 1e-9 && Math.abs(r.cost - res.cost) > 1e-9; });
-  rows.push(valueRes); if (res !== valueRes) rows.push(res);
+  rows = rows.filter(function(r){ return Math.abs(r.cost - profitRes.cost) > 1e-9; });
+  rows.push(valueRes); if (res !== valueRes) rows.push(res); if (Math.abs(profitRes.cost - valueRes.cost) > 1e-9 && Math.abs(profitRes.cost - res.cost) > 1e-9) rows.push(profitRes);
   rows.sort(function(a,b){ return a.cost - b.cost; });
   var scoreOf = function(r){ return c.objective === 'loot' ? r.hits : r.dmg; };
-  var maxValue = Math.max.apply(null, rows.concat([valueRes, res]).map(function(r){ return scoreOf(r) / r.cost; }));
+  var maxValue = Math.max.apply(null, rows.concat([valueRes, res, profitRes]).map(function(r){ return scoreOf(r) / r.cost; }));
   rows.forEach(function(r){ r.valueIndex = Math.round(scoreOf(r) / r.cost / maxValue * 100); });
   valueRes.valueIndex = Math.round(scoreOf(valueRes) / valueRes.cost / maxValue * 100);
   res.valueIndex = Math.round(scoreOf(res) / res.cost / maxValue * 100);
-  res.picks = { max:res, value:valueRes, frontier:rows };
-  valueRes.picks = res.picks;
+  profitRes.valueIndex = Math.round(scoreOf(profitRes) / profitRes.cost / maxValue * 100);
+  res.picks = { max:res, value:valueRes, profit:profitRes, frontier:rows };
+  valueRes.picks = res.picks; profitRes.picks = res.picks;
   rows.forEach(function(r){ r.picks = res.picks; });
   /* the damage objective shows the best-value build; the strongest one stays one click away */
-  return c.objective === 'loot' ? res : valueRes;
+  return c.objective === 'loot' || c.objective === 'maxdmg' ? res : c.objective === 'profit' ? profitRes : valueRes;
 }
 
 /* ============================================================
@@ -774,7 +832,10 @@ function readSetup(){
     food: $('food').value, use: use, rar: rar,
     objective: document.querySelector('input[name=obj]:checked').value,
     limit: Number($('limit').value) || 0,
-    rounds: Math.max(1, Math.min(5, Math.round(Number($('rounds').value) || 2)))
+    rounds: Math.max(1, Math.min(5, Math.round(Number($('rounds').value) || 2))),
+    limitPill: $('lim-pill').checked, limitAmmo: $('lim-ammo').checked, limitFood: $('lim-food').checked,
+    minProfit: $('minProfit').value.trim() === '' ? NaN : Number($('minProfit').value),
+    maxPerK: Number($('maxPerK').value) || 0, maxSets: Number($('maxSets').value) || 0
   };
 }
 
@@ -828,6 +889,10 @@ function renderPicks(r, c){
     var mxCard = card(mx, loot ? 'Max loot' : 'Strongest', 'Value ' + mx.valueIndex + '/100 · pay ' + eur(mx.upfront - va.upfront) + ' more');
     if (loot){ cmp.appendChild(mxCard); cmp.appendChild(vaCard); } else { cmp.appendChild(vaCard); cmp.appendChild(mxCard); }
   }
+  if (P.profit && !loot && P.profit !== va && P.profit !== mx){
+    var pp = profitOf(P.profit, c).profit;
+    cmp.appendChild(card(P.profit, 'Max profit', 'Earns ' + (pp >= 0 ? '+' : '') + eur(pp) + ' after costs'));
+  }
   wrap.appendChild(cmp);
 
   var t = document.createElement('table'); t.className = 'pick-tbl';
@@ -846,7 +911,7 @@ function renderPicks(r, c){
     tr.appendChild(h('td','r', extra === null ? '—' : eur(extra)));
     var xp = profitOf(x, c).profit; tr.appendChild(h('td','r', (xp >= 0 ? '+' : '') + eur(xp)));
     tr.appendChild(h('td','r', x.valueIndex + '/100'));
-    var td = h('td'), tag = x === va ? 'Best value' : x === mx ? (loot ? 'Max loot' : 'Strongest') : '';
+    var td = h('td'), tag = x === va ? 'Best value' : x === mx ? (loot ? 'Max loot' : 'Strongest') : x === P.profit ? 'Max profit' : '';
     var b = h('button','btn btn-ghost pick-btn', x === r ? 'Shown' : (tag || 'Show')); b.type = 'button'; b.disabled = x === r;
     if (tag && x !== r) b.classList.add('tagged');
     b.addEventListener('click', function(){ renderResult(x, c); });
@@ -869,6 +934,7 @@ function renderResult(r, c){
 
   var P = r.picks, title;
   if (r.overLimit) title = 'Cheapest build';
+  else if (P && r === P.profit && c.objective === 'profit') title = 'Max profit build';
   else if (P && r === P.value && (!loot || r !== P.max)) title = 'Best value build';
   else if (P && r === P.max) title = loot ? 'Max loot build' : 'Strongest build';
   else title = 'Custom build';
@@ -877,7 +943,8 @@ function renderResult(r, c){
   var tag = h('span','tag' + (m.source === 'live' ? ' live' : ''), m.source === 'live' ? 'Live prices' + (m.updatedAt ? ' · ' + new Date(m.updatedAt).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}) : '') : 'Prices unavailable');
   head.appendChild(tag); box.appendChild(head);
 
-  if (r.overLimit) box.appendChild(h('p','note','Nothing fits inside your money limit, so this is the cheapest build available. Raise the limit or untick fewer slots to see stronger options.'));
+  if (r.filtered) box.appendChild(h('p','note','No build passes your filters (minimum profit, max cost per 1K damage or max equipment sets), so this is the cheapest build. Loosen a filter to see real options.'));
+  else if (r.overLimit) box.appendChild(h('p','note','Nothing fits inside your money limit, so this is the cheapest build available. Raise the limit or untick fewer slots to see stronger options.'));
   if (P) box.appendChild(renderPicks(r, c));
 
   var k = h('div','kpis');

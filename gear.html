@@ -360,31 +360,17 @@ details.adv[open]{padding-bottom:12px}
           </div>
 
           <div class="field">
-            <label class="lbl" for="battle">Battle link (optional)</label>
-            <div class="bl-row">
-              <input id="battle" type="text" inputmode="url" autocomplete="off" placeholder="Paste a WarEra battle link" aria-describedby="battle-h battle-e">
-              <button class="btn btn-ghost" type="button" id="battle-btn">Load</button>
-            </div>
-            <span class="hint" id="battle-h">Fills your battle bonus and the bounty for that battle. Sworn enemy, defensive pact, contracts, resistance and government effects are not public: add them yourself.</span>
-            <span class="err" id="battle-e" hidden></span>
-            <div class="bl-box" id="battle-box" hidden></div>
-          </div>
-
-          <div class="field">
             <label class="lbl" for="country">Country bonus (%)</label>
-            <input id="country" type="number" inputmode="decimal" min="-100" step="0.1" placeholder="e.g. 50" required aria-describedby="country-h country-e">
-            <span class="hint" id="country-h">All your battle bonuses added together: country, orders, MU, alliance… It can be negative (no capital link is −25). The game caps the total at 105% (135% in a revolt).</span>
+            <input id="country" type="number" inputmode="decimal" min="-100" max="135" step="0.1" placeholder="e.g. 50" required aria-describedby="country-h country-e">
+            <span class="hint" id="country-h">All your battle bonuses added together: country, orders, MU, alliance… From −100 (no capital link is −25) up to 135, the most the game allows.</span>
             <span class="err" id="country-e" hidden></span>
-            <label class="check"><input type="checkbox" id="revolt"><span>Revolt battle <small>(bonus cap 135% instead of 105%)</small></span></label>
           </div>
 
           <div class="field">
-            <label class="check"><input type="checkbox" id="hasBounty"><span>There is a contract or bounty on this fight</span></label>
-            <div id="bounty-box" hidden>
-              <label class="lbl" for="bounty">Bounty per 1K damage (gold)</label>
-              <input id="bounty" type="number" inputmode="decimal" min="0" step="0.001" placeholder="e.g. 0.25" style="margin-top:6px" aria-describedby="bounty-e">
-              <span class="err" id="bounty-e" hidden></span>
-            </div>
+            <label class="lbl" for="bounty">Bounty per 1M damage (gold)</label>
+            <input id="bounty" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0 if there is none" aria-describedby="bounty-h bounty-e">
+            <span class="hint" id="bounty-h">What the contract or bounty on this fight pays for every 1,000,000 damage. Leave it empty when there is none.</span>
+            <span class="err" id="bounty-e" hidden></span>
           </div>
 
           <div class="field">
@@ -420,8 +406,8 @@ details.adv[open]{padding-bottom:12px}
 
           <div class="field">
             <label class="lbl" for="minProfit">Minimum profit (€)</label>
-            <input id="minProfit" type="number" inputmode="decimal" step="0.01" value="-500" placeholder="-500">
-            <span class="hint">Skip builds that earn less than this after costs. 0 = must at least pay for itself. A negative number is your maximum acceptable loss. Default −500: no build may lose more than 500 (Max damage is exempt). Left blank it is −500 too.</span>
+            <input id="minProfit" type="number" inputmode="decimal" step="0.01" value="0" placeholder="0">
+            <span class="hint">Skip builds that earn less than this after costs. 0 = must at least pay for itself. A negative number is your maximum acceptable loss. Default 0: no build may lose money (Max damage is exempt). Left blank it is 0 too.</span>
           </div>
 
           <details class="adv">
@@ -522,7 +508,7 @@ var GAME = {
   scrapBack: { gray:2, green:6, blue:18, purple:54, yellow:162, red:486 },    // armor and dodge % are rounded to 2 decimals (82%), so extra points inside one step do nothing
   maxOptionsPerSlot: 8, // listings kept per slot after removing the ones that are worse and more expensive
   frontierRows: 7,
-  maxLoss: -500,        // default minimum profit: no build may lose more than 500 (every objective except Max damage)
+  maxLoss: 0,           // default minimum profit: no build may lose money (every objective except Max damage); the user can change it
   minScoreCost: 1,      // cost floor (coins) in the build score, so N / C never divides by zero
   scoreLambda: 1,       // default financial weight λ in the build score
   scoreMaxR: 1,         // cap on the reward side of N / C: a profit can at most double the λ bonus base, so a
@@ -1062,97 +1048,8 @@ function openPlayer(name){
     .then(function(){ btn.disabled = false; btn.textContent = 'Load player ↗'; });
 }
 
-/* ---------- battle link: bonus for each side + what the player already earned there ---------- */
-var BATTLE = null, BATTLE_SIDE = null, MARKET_ONCE = null;
-function marketOnce(){ return MARKET_ONCE || (MARKET_ONCE = loadMarket().catch(function(e){ MARKET_ONCE = null; throw e; })); }
-function battleIdFrom(text){ var m = String(text || '').match(/[a-f0-9]{24}/i); return m ? m[0] : null; }
-var WEAPON_TIER = { knife:'gray', gun:'green', rifle:'blue', sniper:'purple', tank:'yellow', jet:'red' };
-var TIER_BY_DIGIT = ['gray','green','blue','purple','yellow','red'];
-function lootItemInfo(code, m){
-  var base = String(code).replace(/\d+$/, ''), digit = Number((String(code).match(/(\d+)$/) || [])[1]);
-  var tier = WEAPON_TIER[base] || TIER_BY_DIGIT[digit - 1] || null;
-  var price = null;
-  if (m && m.gear) Object.keys(m.gear).forEach(function(slot){ m.gear[slot].forEach(function(it){ if (it.id === code) price = it.price; }); });
-  if (price == null && m && m.tierValue && tier) price = m.tierValue[tier] || null;
-  var r = rarityOf(tier), name = base.charAt(0).toUpperCase() + base.slice(1);
-  return { name: (r ? r.label + ' ' : '') + name.toLowerCase(), price: price };
-}
-/* the game caps all battle bonuses together at 105%, or 135% in a revolt */
-function bonusCap(){ var r = document.getElementById('revolt'); return r && r.checked ? 135 : 105; }
-function applyBattleSide(){
-  if (!BATTLE) return;
-  var side = BATTLE.sides.find(function(s){ return s.side === BATTLE_SIDE; }) || BATTLE.sides[0];
-  var total = 0;
-  side.items.forEach(function(it){ if (it.on) total += it.percent; });
-  total = Math.min(bonusCap(), Math.max(-100, Math.round(total * 10) / 10));
-  $('country').value = String(total);
-  $('country').removeAttribute('aria-invalid'); setErr('country-e','');
-  if (side.bountyPer1k > 0){ $('hasBounty').checked = true; $('bounty-box').hidden = false; $('bounty').value = String(side.bountyPer1k); }
-  else { $('hasBounty').checked = false; $('bounty-box').hidden = true; }
-  var t = $('bl-total'); if (t) t.textContent = (total > 0 ? '+' : '') + total + '%';
-}
-function renderBattle(){
-  var box = $('battle-box'); box.textContent = ''; box.hidden = false;
-  var side = BATTLE.sides.find(function(s){ return s.side === BATTLE_SIDE; }) || BATTLE.sides[0];
-  var head = h('div','bl-head'); head.appendChild(h('span','hint','You fight for'));
-  var sw = h('div','bl-sides');
-  BATTLE.sides.forEach(function(s){
-    var b = h('button', null, (s.countryName || (s.side === 'attacker' ? 'Attacker' : 'Defender')) + (s.side === 'attacker' ? ' (attack)' : ' (defense)'));
-    b.type = 'button'; b.setAttribute('aria-pressed', String(s.side === side.side));
-    b.addEventListener('click', function(){ BATTLE_SIDE = s.side; renderBattle(); applyBattleSide(); });
-    sw.appendChild(b);
-  });
-  head.appendChild(sw); box.appendChild(head);
-  side.items.forEach(function(it){
-    if (!it.percent) return;
-    var lab = h('label','bl-item'); var cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !!it.on;
-    cb.addEventListener('change', function(){ it.on = cb.checked; applyBattleSide(); });
-    var txt = h('span', null, it.label); if (it.note){ txt.appendChild(document.createTextNode(' ')); txt.appendChild(h('small', null, it.note)); }
-    lab.appendChild(cb); lab.appendChild(txt); lab.appendChild(h('b', null, (it.percent > 0 ? '+' : '') + it.percent + '%'));
-    box.appendChild(lab);
-  });
-  var tot = h('div','bl-total'); tot.appendChild(h('span', null, 'Battle bonus')); var tb = h('span', null, ''); tb.id = 'bl-total'; tot.appendChild(tb); box.appendChild(tot);
-  if (side.bountyPer1k > 0) box.appendChild(h('p','hint','Bounty on this side: ' + f2(side.bountyPer1k) + ' per 1K damage (' + int(side.bountyPool) + ' left in the pool).'));
-  if (BATTLE.result) box.appendChild(renderBattleResult(BATTLE.result));
-}
-function renderBattleResult(res){
-  var wrap = h('div','bl-res'); wrap.appendChild(h('h3', null, 'Your result in this battle'));
-  var dl = document.createElement('dl');
-  function row(k, v, cls){ var dt = h('dt', cls, k), dd = h('dd', cls, v); dl.appendChild(dt); dl.appendChild(dd); }
-  row('Hits', int(res.hits)); row('Damage', compact.format(res.damage));
-  wrap.appendChild(dl);
-  var note = h('p','hint','Loading market prices…'); wrap.appendChild(note);
-  marketOnce().then(function(m){
-    var total = 0, known = true;
-    function money(k, count, price){ if (!count) return; if (price > 0){ total += count * price; row(k + ' × ' + int(count), eur(count * price)); } else { known = false; row(k + ' × ' + int(count), 'no price'); } }
-    money('Cases', res.case1, m.case1); money('Elite cases', res.case2, m.case2);
-    res.items.forEach(function(it){
-      var info = lootItemInfo(it.code, m), label = info.name + ' (rank ' + it.rank + (it.pool === 'battle' ? ', battle' : ', round') + ')';
-      if (info.price > 0){ total += info.price; row(label, eur(info.price)); } else { known = false; row(label, 'no price'); }
-    });
-    if (res.bounty){ total += res.bounty; row('Bounty', eur(res.bounty)); }
-    if (res.contract){ total += res.contract; row('Contract', eur(res.contract)); }
-    row('Earned' + (known ? '' : ' (priced items)'), eur(total), 'sum');
-    if (res.damage > 0) row('Earned per 1K damage', eur(total / res.damage * 1000));
-    note.textContent = 'Items are valued at today\'s market price. What you spent (gear wear, ammo, food, pills) is not included: compare "Earned per 1K damage" with the "Per 1K" cost of your build in the Advanced view.';
-  }).catch(function(){ note.textContent = 'Market prices are unavailable, so the earnings cannot be valued right now.'; });
-  return wrap;
-}
-function loadBattle(){
-  var id = battleIdFrom($('battle').value);
-  setErr('battle-e','');
-  if (!id){ setErr('battle-e','Paste a WarEra battle link (it contains the battle id).'); return; }
-  if (!PLAYER || !PLAYER.id){ setErr('battle-e','Load your player first.'); return; }
-  var btn = $('battle-btn'); btn.disabled = true; btn.textContent = 'Loading…';
-  fetch('/api/war-overview?view=bonus&battle=' + id + '&user=' + encodeURIComponent(PLAYER.id), { headers:{ accept:'application/json' } })
-    .then(function(r){ return r.json().then(function(d){ if (!r.ok) throw new Error(d.error || 'Could not load this battle.'); return d; }); })
-    .then(function(d){
-      d.sides.forEach(function(s){ s.items.forEach(function(it){ it.on = it.applies; }); });
-      BATTLE = d; BATTLE_SIDE = d.suggested; renderBattle(); applyBattleSide();
-    })
-    .catch(function(e){ setErr('battle-e', (e && e.message) || 'Could not load this battle.'); })
-    .then(function(){ btn.disabled = false; btn.textContent = 'Load'; });
-}
+/* the game caps all battle bonuses together at 135% (105% outside a revolt): the player types what applies, up to 135 */
+function bonusCap(){ return 135; }
 
 function readSetup(){
   var ok = true;
@@ -1160,11 +1057,9 @@ function readSetup(){
   $('country').removeAttribute('aria-invalid'); $('bounty').removeAttribute('aria-invalid');
   var cv = $('country').value.trim(), country = Number(cv);
   if (cv === '' || !isFinite(country) || country < -100){ setErr('country-e','Enter the war bonus for your side, for example 50 (−100 at the lowest).'); $('country').setAttribute('aria-invalid','true'); ok = false; }
-  var hasB = $('hasBounty').checked, bounty = 0;
-  if (hasB){
-    var bv = $('bounty').value.trim(); bounty = Number(bv);
-    if (bv === '' || !isFinite(bounty) || bounty < 0){ setErr('bounty-e','Enter the bounty per 1K damage, for example 0.25.'); $('bounty').setAttribute('aria-invalid','true'); ok = false; }
-  }
+  /* typed per 1M damage; the engine works per 1K */
+  var bv = $('bounty').value.trim(), bounty = bv === '' ? 0 : Number(bv) / 1000;
+  if (!isFinite(bounty) || bounty < 0){ setErr('bounty-e','Enter the bounty per 1M damage, for example 250, or leave it empty.'); $('bounty').setAttribute('aria-invalid','true'); ok = false; }
   if (!ok){ ($('country').getAttribute('aria-invalid') ? $('country') : $('bounty')).focus(); return null; }
   var rar = {}, anyRarity = false;
   document.querySelectorAll('#gear-list input').forEach(function(i){ if (i.dataset.key !== 'ammo'){ rar[i.dataset.key] = i.checked; if (i.checked) anyRarity = true; } });
@@ -1678,12 +1573,9 @@ function renderResult(r, c){
 buildGearList();
 $('gate-form').addEventListener('submit', function(e){ e.preventDefault(); var n = $('username').value.trim(); if (n) openPlayer(n); });
 $('change').addEventListener('click', function(){
-  PLAYER = null; BATTLE = null; $('battle-box').hidden = true; $('battle').value = ''; $('ws').hidden = true; $('gate').hidden = false; $('result').hidden = true;
+  PLAYER = null; $('ws').hidden = true; $('gate').hidden = false; $('result').hidden = true;
   document.title = 'Gear Planner — Sheikhdom'; $('username').focus();
 });
-$('battle-btn').addEventListener('click', loadBattle);
-$('battle').addEventListener('keydown', function(e){ if (e.key === 'Enter'){ e.preventDefault(); loadBattle(); } });
-$('hasBounty').addEventListener('change', function(){ $('bounty-box').hidden = !this.checked; if (this.checked) $('bounty').focus(); });
 $('setup').addEventListener('submit', function(e){
   e.preventDefault();
   if (!PLAYER) return;

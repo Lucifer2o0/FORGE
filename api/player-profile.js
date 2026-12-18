@@ -12,6 +12,38 @@ const SKILLS = [
   "companies", "management"
 ];
 
+// The player's companies with their automated-engine level, plus what the engine and each good need, from the
+// game config: an engine makes dailyProd production points a day (24 per level), a good takes productionPoints
+// per unit and consumes productionNeeds.
+async function loadCompanies(userId, config) {
+  try {
+    const list = await api.company.getCompanies({ userId });
+    const ids = (Array.isArray(list) ? list : list?.items ?? [])
+      .map(entry => typeof entry === "string" ? entry : entry?._id)
+      .filter(id => typeof id === "string" && /^[a-f0-9]{24}$/i.test(id))
+      .slice(0, 30);
+    const rows = await Promise.all(ids.map(companyId => api.company.getById({ companyId }).catch(() => null)));
+    const companies = rows.filter(Boolean).map(c => ({
+      id: c._id, name: typeof c.name === "string" ? c.name.slice(0, 60) : "", itemCode: c.itemCode ?? null,
+      engineLevel: Number(c.activeUpgradeLevels?.automatedEngine) || 0, isFull: c.isFull === true
+    }));
+    const engineDaily = {};
+    for (const [level, row] of Object.entries(config?.upgradesConfig?.automatedEngine?.levels ?? {})) {
+      const daily = Number(row?.stats?.dailyProd);
+      if (Number.isFinite(daily)) engineDaily[level] = daily;
+    }
+    const goods = {};
+    for (const [code, item] of Object.entries(config?.items ?? {})) {
+      const pp = Number(item?.productionPoints);
+      if (Number.isFinite(pp) && pp > 0) goods[code] = { pp, needs: item.productionNeeds && typeof item.productionNeeds === "object" ? item.productionNeeds : null };
+    }
+    return { companies, production: { engineDaily, goods } };
+  } catch (error) {
+    console.warn("Player companies unavailable:", error?.message ?? error);
+    return { companies: null };
+  }
+}
+
 export default async function handler(req, res) {
   if (req.method !== "GET") {
     res.setHeader("Allow", "GET");
@@ -37,6 +69,8 @@ export default async function handler(req, res) {
     ]);
 
     if (!user) return res.status(404).json({ error: "Player profile not found." });
+    // Companies are only loaded when asked for (?companies=1, the gear planner's daily income).
+    const companiesPromise = req.query?.companies === "1" ? loadCompanies(userId, config) : Promise.resolve(null);
     const countryId = typeof user.country === "string" ? user.country : user.country?._id;
     const muId = typeof user.mu === "string" ? user.mu : user.mu?._id;
     const [countryInfo, muInfo, memberRows] = await Promise.all([
@@ -139,7 +173,8 @@ export default async function handler(req, res) {
         },
         militaryRank: user.militaryRank ?? null,
         rankBonusPercent: numberOrNull(rawSkills.attack?.militaryRankPercent),
-        skills, skillConfig, equipment: equipped
+        skills, skillConfig, equipment: equipped,
+        ...(await companiesPromise ?? {})
       }
     });
   } catch (error) {

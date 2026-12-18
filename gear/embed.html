@@ -164,6 +164,15 @@ footer{background:var(--surface);border-top:1px solid var(--border);margin-top:7
 .stack li{display:inline-flex;gap:8px;align-items:baseline;border:1px solid var(--border);border-radius:999px;padding:3px 14px;font-size:14px;background:var(--surface)}
 .stack li span{color:var(--text-muted)}
 .stack li b{font-variant-numeric:tabular-nums;color:var(--accent-light)}
+.stmt{display:grid;gap:10px;border:1px solid var(--border);border-radius:14px;padding:14px 16px;background:var(--surface)}
+.stmt-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}.stmt-head h3{margin:0;font-size:18px}
+.stmt-big{font-size:26px;font-weight:700}.stmt-big.pos{color:#7fc98f}.stmt-big.neg{color:#e07a6a}
+.stmt-lines{display:grid;gap:2px}
+.stmt-line{display:grid;grid-template-columns:auto 1fr auto auto;align-items:center;gap:10px;padding:6px 2px;border-bottom:1px solid var(--border);cursor:pointer}
+.stmt-line small{color:var(--text-muted)}.stmt-line b{text-align:right;font-variant-numeric:tabular-nums}
+.stmt-line.plus b{color:#7fc98f}.stmt-line.minus b{color:#e07a6a}.stmt-line.off span,.stmt-line.off b{opacity:.45;text-decoration:line-through}
+.stmt-in{width:90px;padding:4px 6px;border:1px solid var(--border);border-radius:8px;background:transparent;color:inherit}
+.stmt-co summary{cursor:pointer;color:var(--text-muted)}.stmt-co ul{margin:6px 0 0;padding-left:18px;font-size:14px}.stmt-co li.off{opacity:.5}
 .skillplan{display:grid;gap:12px;margin-top:4px}
 .skillplan h3{margin:0;font-size:18px}
 .skillplan .sp-sum{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:0;border:1px solid var(--border);border-radius:12px;padding:12px 16px;background:var(--surface)}
@@ -494,7 +503,7 @@ function loadPlayer(name){
       var matches = Array.isArray(data.results) ? data.results : [];
       var player = matches.find(function(x){ return String(x.username || '').toLowerCase() === name.toLowerCase(); });
       if (!player) throw new Error('Player not found. Check the username and try again.');
-      return fetch('/api/player-profile?id=' + encodeURIComponent(player.id), { headers:{ accept:'application/json' } })
+      return fetch('/api/player-profile?companies=1&id=' + encodeURIComponent(player.id), { headers:{ accept:'application/json' } })
         .then(function(r){ if (!r.ok) throw new Error('Could not load this player profile.'); return r.json(); })
         .then(function(data){ if (!data.profile) throw new Error('Player profile data is unavailable.'); return normPlayer(data.profile); });
     });
@@ -516,6 +525,8 @@ function normPlayer(p){
   Object.keys(raw).forEach(function(k){ var l = Number(raw[k] && raw[k].level); if (Number.isInteger(l) && l >= 0) levels[k] = l; });
   return {
     skillLevels: levels, skillConfig: p.skillConfig || null,
+    companies: Array.isArray(p.companies) ? p.companies : null, production: p.production || null,
+    eco: { energy:bar('energy'), production:bar('production'), companies:bar('companies') },
     freePoints: Math.max(0, Number(p.leveling && p.leveling.availableSkillPoints) || 0),
     id: typeof p.id === 'string' ? p.id : null,
     username: String(p.username || 'Player'), avatarUrl: p.avatarUrl || null,
@@ -572,7 +583,7 @@ function loadMarket(){
     if(!gear.weapon.length)throw new Error('WarEra did not return official weapon attack and critical stats; the build cannot be calculated without them.');
     if(!Object.values(food).some(function(v){return Number.isFinite(v)&&v>0;}))throw new Error('Live food prices are unavailable; the optimizer cannot calculate a real build cost.');
     return {source:'live',updatedAt:equipment.updatedAt||general.fetchedAt||null,goldRate:1,goldRateBasis:'WarEra in-game currency (same unit as market prices and bounty)',grain:Number(prices.grain)||null,food:food,ammo:ammo,pill:Number(prices.cocain ?? prices.pill)||null,gear:gear,
-      spoils:results[2] && results[2].samples ? results[2] : null, tierValue:tierValues(gear), scraps:Number(prices.scraps)||null, case1:Number(prices.case1)||null, case2:Number(prices.case2)||null};
+      spoils:results[2] && results[2].samples ? results[2] : null, tierValue:tierValues(gear), scraps:Number(prices.scraps)||null, prices:prices, case1:Number(prices.case1)||null, case2:Number(prices.case2)||null};
   });
 }
 
@@ -1259,6 +1270,90 @@ function renderSkillPlan(plan, r, c){
   return box;
 }
 
+/* ---- Daily statement (Net) --------------------------------------------------
+   Everything the day brings in or costs, line by line, each line switchable. It is shown only: the build is still
+   chosen on the fight's own profit, so company income can never make the planner pick a fight that loses money.
+   Company engines: an automated engine makes 24 production points a day per level (game config), worth the profit
+   per point of the company's good = (price − the inputs it consumes) ÷ production points. Only as many companies as
+   your Companies skill allows count, the ones that earn most. Own work: energy regenerates 10%/h, one work action
+   costs 10 energy and makes as many production points as your Production skill, valued at your best good. */
+var NET_KEY = 'sheikhdom.net.v1';
+function netPrefs(){ try { return JSON.parse(localStorage.getItem(NET_KEY)) || {}; } catch(e){ return {}; } }
+function saveNetPrefs(p){ try { localStorage.setItem(NET_KEY, JSON.stringify(p)); } catch(e){} }
+function profitPerPoint(code, m, goods){
+  var g = goods && goods[code], price = Number(m.prices && m.prices[code]);
+  if (!g || !(g.pp > 0) || !(price > 0)) return null;
+  var input = 0;
+  if (g.needs) for (var k in g.needs){ var ip = Number(m.prices[k]); if (!(ip > 0)) return null; input += ip * Number(g.needs[k]); }
+  return (price - input) / g.pp;
+}
+function ecoIncome(m){
+  var P = PLAYER || {}, prod = P.production || {}, goods = prod.goods, daily = prod.engineDaily || {};
+  var list = (P.companies || []).map(function(co){
+    var ppp = profitPerPoint(co.itemCode, m, goods), pts = Number(daily[co.engineLevel]) || 0;
+    return { name:co.name, item:co.itemCode, level:co.engineLevel, full:co.isFull, ppp:ppp, value:ppp == null ? 0 : pts * ppp, known:ppp != null };
+  }).sort(function(a, b){ return b.value - a.value; });
+  var limit = Math.max(0, Math.floor(Number(P.eco && P.eco.companies) || 0));
+  list.forEach(function(x, i){ x.active = !limit || i < limit; });
+  var engines = list.reduce(function(a, x){ return a + (x.active ? x.value : 0); }, 0);
+  var best = list.reduce(function(a, x){ return x.ppp != null && x.ppp > a ? x.ppp : a; }, 0);
+  var e = Number(P.eco && P.eco.energy) || 0, pr = Number(P.eco && P.eco.production) || 0;
+  var actions = e * GAME.regenPerHour * GAME.dayHours / 10, work = best > 0 ? actions * pr * best : 0;
+  return { list:list, engines:engines, limit:limit, work:work, actions:actions, perAction:pr, best:best, loaded:!!P.companies };
+}
+function renderStatement(r, c){
+  var m = c.market, pr = profitOf(r, c), eco = ecoIncome(m), prefs = netPrefs();
+  var sec = h('section','stmt'), head = h('div','stmt-head'), big = h('div','stmt-big'), per = h('p','hint');
+  head.appendChild(h('h3',null,'Daily statement')); head.appendChild(big); sec.appendChild(head); sec.appendChild(per);
+  var lines = [
+    { key:'gear', label:'Gear worn out', v:-(r.cWeapon + r.cEquip) },
+    { key:'scraps', label:'Scraps back', v:r.cScrap || 0, note:m.scraps ? '' : 'no scraps price' },
+    { key:'ammo', label:r.ammo ? AMMO_NAME[r.ammo] : 'Ammo', v:-r.cAmmo },
+    { key:'food', label:FOOD_NAME[r.food] || 'Food', v:-r.cFood },
+    { key:'pill', label:'Pill', v:-r.cPill },
+    { key:'spoils', label:'War spoils', v:pr.spoils, note:pr.spoilsKnown ? '' : 'unavailable' },
+    { key:'cases', label:'Cases from hits', v:pr.cases, note:pr.casesKnown ? '' : 'no price' },
+    { key:'bounty', label:'Bounty', v:pr.bounty },
+    { key:'engines', label:'Company engines', v:eco.engines, note:!eco.loaded ? 'companies unavailable' : !eco.list.length ? 'no companies' : '' },
+    { key:'work', label:'Your own work', v:eco.work, note:eco.best > 0 ? int(eco.actions) + ' actions × ' + f2(eco.perAction) + ' pts' : 'needs a company to value it' },
+    { key:'workers', label:'Workers (your estimate)', v:Number(prefs.workers) || 0, input:true }
+  ];
+  var tbl = h('div','stmt-lines');
+  function on(l){ return prefs[l.key] !== false; }
+  function update(){
+    var net = 0; lines.forEach(function(l){ if (on(l)) net += l.v; });
+    big.textContent = (net >= 0 ? '+' : '−') + eur(Math.abs(net));
+    big.className = 'stmt-big ' + (net >= 0 ? 'pos' : 'neg');
+    per.textContent = 'Net per 1M damage: ' + (r.dmg > 0 ? (net >= 0 ? '+' : '−') + eur(Math.abs(net) / r.dmg * 1e6) : '—') + ' · the fight itself: ' + (pr.profit >= 0 ? '+' : '−') + eur(Math.abs(pr.profit)) + ' (this is what picks the build).';
+  }
+  lines.forEach(function(l){
+    var row = h('label','stmt-line' + (l.v < 0 ? ' minus' : ' plus'));
+    var cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = on(l);
+    var val = h('b', null, (l.v < 0 ? '−' : '+') + eur(Math.abs(l.v)));
+    cb.addEventListener('change', function(){ prefs[l.key] = cb.checked; saveNetPrefs(prefs); row.classList.toggle('off', !cb.checked); update(); });
+    row.appendChild(cb);
+    var t = h('span', null, l.label); if (l.note){ t.appendChild(document.createTextNode(' ')); t.appendChild(h('small', null, l.note)); } row.appendChild(t);
+    if (l.input){
+      var inp = document.createElement('input'); inp.type = 'number'; inp.min = '0'; inp.step = 'any'; inp.className = 'stmt-in'; inp.value = l.v || ''; inp.placeholder = '0'; inp.setAttribute('aria-label', 'Workers profit per day');
+      inp.addEventListener('input', function(){ var v = Number(inp.value); l.v = isFinite(v) && v > 0 ? v : 0; prefs.workers = l.v; saveNetPrefs(prefs); val.textContent = '+' + eur(l.v); update(); });
+      row.appendChild(inp);
+    }
+    row.appendChild(val); if (!cb.checked) row.classList.add('off'); tbl.appendChild(row);
+  });
+  sec.appendChild(tbl);
+  if (eco.list.length){
+    var d = h('details','stmt-co'); d.appendChild(h('summary', null, 'Your companies (' + eco.list.length + (eco.limit ? ', your Companies skill runs ' + eco.limit : '') + ')'));
+    var ul = h('ul');
+    eco.list.forEach(function(x){
+      ul.appendChild(h('li', x.active ? '' : 'off', (x.name ? x.name + ' · ' : '') + x.item + ' · engine ' + x.level + ' · ' + (x.known ? '+' + eur(x.value) + '/day' : 'no price') + (x.active ? '' : ' · over your limit, not counted') + (x.full ? ' · storage full, empty it to keep producing' : '')));
+    });
+    d.appendChild(ul); sec.appendChild(d);
+  }
+  sec.appendChild(h('p','hint','Shown only: the build is chosen on the fight\'s own profit. Company and work income are per day; the fight counts once (' + (c.pill ? GAME.pillHours + 'h pill window' : GAME.dayHours + 'h') + '). Workers\' output minus wages needs your private game token, so type it in yourself.'));
+  update();
+  return sec;
+}
+
 function kpi(title, big, rows){
   var k = h('div','kpi'); k.appendChild(h('h3',null,title)); k.appendChild(h('div','big',big));
   var dl = h('dl'); rows.forEach(function(r){ dl.appendChild(h('dt',null,r[0])); dl.appendChild(h('dd',null,r[1])); }); k.appendChild(dl);
@@ -1382,6 +1477,7 @@ function renderResult(r, c){
     ['Elite cases', f2(elite)], ['Per hit', f2(c.p.lootChance) + '% case']
   ]));
   box.appendChild(k);
+  box.appendChild(renderStatement(r, c));
 
   box.appendChild(h('p','note', c.pill
     ? 'Damage is the pill window alone (' + GAME.pillHours + 'h at +60%). After it your damage drops by 60% for ' + GAME.malusHours + ' hours; that time is not counted here.'

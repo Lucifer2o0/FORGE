@@ -178,6 +178,11 @@ footer{background:var(--surface);border-top:1px solid var(--border);margin-top:7
 .stack li{display:inline-flex;gap:8px;align-items:baseline;border:1px solid var(--border);border-radius:999px;padding:3px 14px;font-size:14px;background:var(--surface)}
 .stack li span{color:var(--text-muted)}
 .stack li b{font-variant-numeric:tabular-nums;color:var(--accent-light)}
+.skillplan{display:grid;gap:12px;margin-top:4px}
+.skillplan h3{margin:0;font-size:18px}
+.skillplan .sp-sum{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:0;border:1px solid var(--border);border-radius:12px;padding:12px 16px;background:var(--surface)}
+.skillplan .sp-sum dt{color:var(--text-muted)}.skillplan .sp-sum dd{margin:0;text-align:right;font-weight:600}
+.skillplan tr.same td{color:var(--text-muted)}.skillplan tr.diff td{font-weight:600}
 .tbl{overflow-x:auto;border:1px solid var(--border);border-radius:14px;background:var(--surface)}
 table{width:100%;border-collapse:collapse;font-size:15px;min-width:720px}
 caption{text-align:left;font-family:var(--display);font-size:20px;color:var(--accent-light);padding:18px 20px 8px}
@@ -492,7 +497,10 @@ var GAME = {
   malusHours: 15.5,     // …for 15.5h. With a pill the build covers the 8h pill window only (24h without a pill).
   dayHours: 24,
   regenPerHour: 0.10,   // health and hunger regenerate 10% of max per hour
-  softcapRound: 100,    // armor and dodge % are rounded to 2 decimals (82%), so extra points inside one step do nothing
+  softcapRound: 100,
+  /* a piece of gear that wears out in a fight is dismantled at once into scraps: craft cost ÷ 3
+     (game client: baseScrap 2/6/18/54/162/486 for common…mythic, + bonusScrap × durability left, which is 0 here) */
+  scrapBack: { gray:2, green:6, blue:18, purple:54, yellow:162, red:486 },    // armor and dodge % are rounded to 2 decimals (82%), so extra points inside one step do nothing
   maxOptionsPerSlot: 8, // listings kept per slot after removing the ones that are worse and more expensive
   frontierRows: 7,
   maxLoss: -500,        // default minimum profit: no build may lose more than 500 (every objective except Max damage)
@@ -570,7 +578,11 @@ function normPlayer(p){
     return num(s.value) + num(s.strategic) + num(s.prestige);
   }
   function bar(key){ var s = raw[key] || {}; return num(s.total ?? s.value); }
+  var levels = {};
+  Object.keys(raw).forEach(function(k){ var l = Number(raw[k] && raw[k].level); if (Number.isInteger(l) && l >= 0) levels[k] = l; });
   return {
+    skillLevels: levels, skillConfig: p.skillConfig || null,
+    freePoints: Math.max(0, Number(p.leveling && p.leveling.availableSkillPoints) || 0),
     id: typeof p.id === 'string' ? p.id : null,
     username: String(p.username || 'Player'), avatarUrl: p.avatarUrl || null,
     level: Number(p.level) || 0, militaryRank: p.militaryRank != null ? p.militaryRank : null,
@@ -625,7 +637,7 @@ function loadMarket(){
     if(!Object.values(gear).some(function(list){return list.length;}))throw new Error('Live equipment prices or official item stats are unavailable; no estimated gear was inserted.');
     if(!Object.values(food).some(function(v){return Number.isFinite(v)&&v>0;}))throw new Error('Live food prices are unavailable; the optimizer cannot calculate a real build cost.');
     return {source:'live',updatedAt:equipment.updatedAt||general.fetchedAt||null,goldRate:1,goldRateBasis:'WarEra in-game currency (same unit as market prices and bounty)',grain:Number(prices.grain)||null,food:food,ammo:ammo,pill:Number(prices.cocain ?? prices.pill)||null,gear:gear,
-      spoils:results[2] && results[2].samples ? results[2] : null, tierValue:tierValues(gear), case1:Number(prices.case1)||null, case2:Number(prices.case2)||null};
+      spoils:results[2] && results[2].samples ? results[2] : null, tierValue:tierValues(gear), scraps:Number(prices.scraps)||null, case1:Number(prices.case1)||null, case2:Number(prices.case2)||null};
   });
 }
 
@@ -759,7 +771,10 @@ function evalSel(w,h,gl,ch,pa,bo,am,fd,c,full){
   var cFood = foodN * m.food[fd];
   var pillPriceAvailable = Number.isFinite(Number(m.pill)) && Number(m.pill) > 0;
   var cPill = c.pill && pillPriceAvailable ? Number(m.pill) : 0;
-  var cost = cWeapon + cEquip + cAmmo + cFood + cPill;
+  /* worn-out gear comes back as scraps, which sell on the market */
+  var sp = Number(m.scraps) > 0 ? Number(m.scraps) : 0;
+  var cScrap = sp ? sp * (scrapOf(w) * wearW + (scrapOf(h) + scrapOf(gl) + scrapOf(ch) + scrapOf(pa) + scrapOf(bo)) * wearO) : 0;
+  var cost = cWeapon + cEquip + cAmmo + cFood + cPill - cScrap;
   /* what you pay up front: whole items, rounded up */
   var nW = Math.ceil(wearW - 1e-9), nO = Math.ceil(wearO - 1e-9);
   var upAmmo = am ? m.ammo[am] * Math.ceil(hits) : 0, upFood = Math.ceil(foodN - 1e-9) * m.food[fd];
@@ -771,15 +786,22 @@ function evalSel(w,h,gl,ch,pa,bo,am,fd,c,full){
   if (!full){ R.dmg = dmg; R.cost = cost; R.hits = hits; R.upfront = upfront; R.upLimit = upLimit; R.wearO = wearO; return R; }
   return { upfront:upfront, upLimit:upLimit, perHit:perHit, hits:hits, startHits:startHits, dmg:dmg, startDmg:startHits*perHit/c.pillMult*c.pillFirst, cost:cost,
            wearW:wearW, wearO:wearO, foodN:foodN, food:fd, ammo:am,
-           cWeapon:cWeapon, cEquip:cEquip, cAmmo:cAmmo, cFood:cFood, cPill:cPill, effA:effA, effD:effD, A:A, D:D,
+           cWeapon:cWeapon, cEquip:cEquip, cAmmo:cAmmo, cFood:cFood, cPill:cPill, cScrap:cScrap, effA:effA, effD:effD, A:A, D:D,
            mult:mult, ammoB:ammoB, sel:{ weapon:w, helmet:h, gloves:gl, chest:ch, pants:pa, boots:bo } };
 }
+
+/* scraps one worn-out item gives back (0 for an empty slot) */
+function scrapOf(it){ return it ? GAME.scrapBack[it.tier] || 0 : 0; }
+/* the price an item really costs per set worn out: its price minus the scraps it leaves */
+var SCRAP_PRICE = 0;
+function netPrice(it){ return it ? it.price - SCRAP_PRICE * scrapOf(it) : 0; }
 
 /* keep only listings that are not beaten by a cheaper one with equal or better stats */
 function prune(list, stats){
   var items = list.slice().sort(function(a,b){ return a.price - b.price; }), keep = [];
   items.forEach(function(it){
-    var beaten = keep.some(function(k){ return stats.every(function(s){ return k[s] >= it[s]; }); });
+    /* beaten = a piece at most as dear, both up front and after the scraps it gives back, with stats as good */
+    var beaten = keep.some(function(k){ return netPrice(k) <= netPrice(it) + 1e-9 && stats.every(function(s){ return k[s] >= it[s]; }); });
     if (!beaten) keep.push(it);
   });
   var cap = GAME.maxOptionsPerSlot;
@@ -799,6 +821,7 @@ function isKnife(w){ return /knife/i.test(String(w.id || '') + ' ' + String(w.na
 
 function optimize(c){
   var gear = c.market.gear, use = c.use, L = {};
+  SCRAP_PRICE = Number(c.market.scraps) > 0 ? Number(c.market.scraps) : 0;
   ['weapon','helmet','gloves','chest','pants','boots'].forEach(function(s){
     var allowed = (gear[s] || []).filter(function(it){ var r = rarityOf(it.tier); return !r || c.rar[r.id]; });
     /* a slot always gets gear from the ticked rarities; it is left empty only when the market has none of them */
@@ -809,13 +832,17 @@ function optimize(c){
      except for the Max damage objective, which may pick any kind. */
   /* Armor and dodge come in 1% steps, so only the cheapest gear that reaches each step is worth trying.
      Chest + pants are paired first (their armor adds up) and every pair that costs more than a cheaper pair with the
-     same or a higher armor step is dropped; boots the same with dodge. Wear and up-front pay both scale with the
-     summed price, so this never drops a build the search would pick. */
-  function stepFrontier(list, effOf, priceOf){
-    var out = [], top = -1;
+     same or a higher armor step is dropped; boots the same with dodge. Up-front pay scales with the summed price and
+     wear with the summed price minus the scraps given back, so a set is dropped only when another one is cheaper on both
+     counts: this never drops a build the search would pick. */
+  function stepFrontier(list, effOf, priceOf, netOf){
+    var out = [];
     list.slice().sort(function(a,b){ return priceOf(a) - priceOf(b) || effOf(b) - effOf(a); })
-      .forEach(function(x){ var e = effOf(x); if (e > top + 1e-12){ top = e; out.push(x); } });
-    return out;
+      .forEach(function(x){
+        var e = effOf(x), p = priceOf(x), n = netOf(x);
+        if (!out.some(function(y){ return y.e >= e - 1e-12 && y.p <= p + 1e-9 && y.n <= n + 1e-9; })) out.push({ x:x, e:e, p:p, n:n });
+      });
+    return out.map(function(o){ return o.x; });
   }
   function slotAll(s){
     if (!use[s]) return [null];
@@ -825,8 +852,8 @@ function optimize(c){
   var pr = function(it){ return it ? it.price : 0; }, st = function(it){ return it ? it.stat : 0; };
   var pairs = [];
   slotAll('chest').forEach(function(ch){ slotAll('pants').forEach(function(pa){ pairs.push({ ch:ch, pa:pa }); }); });
-  var AP = stepFrontier(pairs, function(x){ return softcap(c.p.armor + st(x.ch) + st(x.pa)); }, function(x){ return pr(x.ch) + pr(x.pa); });
-  L.boots = stepFrontier(slotAll('boots'), function(b){ return softcap(c.p.dodge + st(b)); }, pr);
+  var AP = stepFrontier(pairs, function(x){ return softcap(c.p.armor + st(x.ch) + st(x.pa)); }, function(x){ return pr(x.ch) + pr(x.pa); }, function(x){ return netPrice(x.ch) + netPrice(x.pa); });
+  L.boots = stepFrontier(slotAll('boots'), function(b){ return softcap(c.p.dodge + st(b)); }, pr, netPrice);
   var ammoAll = ['light','ammo','heavy'].filter(function(key){ return Number.isFinite(Number(c.market.ammo[key])) && Number(c.market.ammo[key]) > 0; });
   var ammoKeys = c.objective === 'maxdmg' ? ammoAll : ammoAll.filter(function(key){ return key === 'light'; });
   if (!ammoKeys.length) ammoKeys = ammoAll.length ? ammoAll : [null];
@@ -1117,6 +1144,7 @@ function build(c){
     btn.textContent = 'Calculating…';
     return new Promise(function(done, reject){ setTimeout(function(){ try { done(optimize(c)); } catch(error) { reject(error); } }, 30); });
   }).then(function(res){
+    try { c.skillPlan = skillPlan(c, res); } catch (e) { c.skillPlan = null; console.warn('skill plan failed', e); }
     renderResult(res, c);
     $('result').scrollIntoView({ behavior:'smooth', block:'start' });
   }).catch(function(error){
@@ -1127,6 +1155,176 @@ function build(c){
 /* ============================================================
    6. RESULT
    ============================================================ */
+/* ---- Skill reset idea -------------------------------------------------------
+   The fight skills (attack, precision, crits, armor, dodge, health, hunger, loot) are re-spent with the points they
+   use now plus any unspent ones; eco skills stay as they are. Damage per hit depends only on the attack group and
+   hits only on the survival group (for fixed gear), so each group is solved exactly for every point budget and the
+   two are then split the best way. The gear is then searched again for the new skills and the skills once more for
+   that gear, so skills and gear fit each other. */
+var FIGHT_SKILLS = [
+  { key:'attack', p:'attack', label:'Attack', g:'a' }, { key:'precision', p:'precision', label:'Precision', g:'a' },
+  { key:'criticalChance', p:'criticalChance', label:'Crit chance', g:'a' }, { key:'criticalDamages', p:'criticalDamage', label:'Crit damage', g:'a' },
+  { key:'armor', p:'armor', label:'Armor', g:'s' }, { key:'dodge', p:'dodge', label:'Dodge', g:'s' },
+  { key:'health', p:'health', label:'Health', g:'s' }, { key:'hunger', p:'hunger', label:'Hunger', g:'s' },
+  { key:'lootChance', p:'lootChance', label:'Loot chance', g:'l' }
+];
+function skillSetup(player){
+  var cfg = player && player.skillConfig, lv = player && player.skillLevels;
+  if (!cfg || !lv) return null;
+  var pool = player.freePoints || 0, out = [];
+  for (var i = 0; i < FIGHT_SKILLS.length; i++){
+    var f = FIGHT_SKILLS[i], k = cfg[f.key], cur = lv[f.key];
+    if (!k || !Array.isArray(k.value) || !Array.isArray(k.totalCost) || !Number.isInteger(cur) || !Number.isFinite(k.value[cur]) || !Number.isFinite(k.totalCost[cur])) return null;
+    pool += k.totalCost[cur];
+    var opts = [];
+    for (var l = 0; l <= (k.maxLevel || k.value.length - 1); l++){
+      if (!Number.isFinite(k.value[l]) || !Number.isFinite(k.totalCost[l])) break;
+      if (Number.isFinite(k.unlockAtLevel && k.unlockAtLevel[l]) && player.level && player.level < k.unlockAtLevel[l]) break;
+      opts.push({ level:l, cost:k.totalCost[l], value:k.value[l] });
+    }
+    /* what the skill has beyond its level (strategic resources, prestige) stays after a reset */
+    out.push({ f:f, cur:cur, extra:player.s[f.p] - k.value[cur], opts:opts });
+  }
+  return { skills:out, pool:pool };
+}
+/* best score for each budget 0..pool for one group of skills, every level combination tried */
+function skillTable(group, pool, score){
+  var best = new Array(pool + 1).fill(null), pick = {};
+  (function walk(i, cost){
+    if (i === group.length){ var v = score(pick); if (!best[cost] || v > best[cost].v + 1e-12) best[cost] = { v:v, cost:cost, pick:Object.assign({}, pick) }; return; }
+    var g = group[i];
+    for (var j = 0; j < g.opts.length; j++){ var o = g.opts[j]; if (cost + o.cost > pool) break; pick[g.f.key] = o; walk(i + 1, cost + o.cost); }
+    delete pick[g.f.key];
+  })(0, 0);
+  for (var c = 1; c <= pool; c++) if (!best[c] || (best[c-1] && best[c-1].v >= best[c].v - 1e-12)) best[c] = best[c-1];
+  return best;
+}
+function skillsFor(setup, base, sel, c){
+  var p0 = Object.assign({}, base), pool = setup.pool;
+  function withPick(pick){ var pp = Object.assign({}, p0); setup.skills.forEach(function(s){ var o = pick[s.f.key]; if (o) pp[s.f.p] = o.value + s.extra; }); return pp; }
+  var w = sel[0], h = sel[1], gl = sel[2], ch = sel[3], pa = sel[4], bo = sel[5], am = sel[6], fd = sel[7];
+  function run(pp){ var cc = Object.assign({}, c, { p:pp }); evalSel(w,h,gl,ch,pa,bo,am,fd,cc,false); return R; }
+  var A = setup.skills.filter(function(s){ return s.f.g === 'a'; }), S = setup.skills.filter(function(s){ return s.f.g === 's'; }), Lt = setup.skills.filter(function(s){ return s.f.g === 'l'; });
+  var zero = function(list){ var o = {}; list.forEach(function(s){ o[s.f.key] = s.opts[0]; }); return o; };
+  var tA = skillTable(A, pool, function(pick){ var r = run(withPick(Object.assign(zero(S), pick))); return r.hits > 0 ? r.dmg / r.hits : 0; });
+  var tS = skillTable(S, pool, function(pick){ return run(withPick(Object.assign(zero(A), pick))).hits; });
+  var tL = skillTable(Lt, pool, function(pick){ return pick.lootChance ? pick.lootChance.value + setup.skills[8].extra : 0; });
+  var loot = c.objective === 'loot', best = null;
+  /* damage objectives: most damage, spare points to loot; loot objective: most cases (hits × loot), spare points to attack */
+  var X = loot ? tL : tA, Y = loot ? tA : tL;
+  for (var a = 0; a <= pool; a++){ var x = X[a]; if (!x) continue;
+    for (var b = 0; a + b <= pool; b++){ var y = tS[b]; if (!y) continue;
+      var v = x.v * y.v, rest = Y[pool - a - b], v2 = rest ? rest.v : 0;
+      if (!best || v > best.v * (1 + 1e-9) || (v >= best.v * (1 - 1e-9) && v2 > best.v2 + 1e-12)) best = { v:v, v2:v2, pick:Object.assign({}, rest ? rest.pick : {}, x.pick, y.pick) };
+    }
+  }
+  if (!best) return null;
+  return { pick:best.pick, p:withPick(best.pick) };
+}
+function selOf(r){ return [r.sel.weapon, r.sel.helmet, r.sel.gloves, r.sel.chest, r.sel.pants, r.sel.boots, r.ammo, r.food]; }
+/* how good a build is for the chosen objective (the same order the search uses); -Infinity if it breaks a filter */
+function objScore(r, c, fast){
+  var pf = fast ? profitFast(r.dmg, r.hits, r.cost, c) : profitOf(r, c).profit, limitOk = !(c.limit > 0) || r.upfront <= c.limit;
+  if (!limitOk) return -Infinity;
+  if (c.objective === 'maxdmg') return r.dmg;
+  var minProfit = Number.isFinite(c.minProfit) ? c.minProfit : -Infinity;
+  if (pf < minProfit) return -Infinity;
+  if (c.objective === 'loot') return r.hits * c.p.lootChance;
+  if (c.objective === 'profit') return pf;
+  if (c.objective === 'dmgprofit') return r.dmg;
+  var lambda = Number.isFinite(c.lambda) && c.lambda >= 0 ? c.lambda : GAME.scoreLambda;
+  return buildScore(r.dmg, pf, r.cost, lambda);
+}
+/* hill climb on the skill levels for fixed gear, scored by the objective itself: raise one skill, or move a level
+   from one skill to another, while it helps (catches value / profit builds the damage split above does not aim at) */
+function climbSkills(setup, start, sel, c){
+  var pick = Object.assign({}, start), sk = setup.skills;
+  function pOf(pk){ var pp = Object.assign({}, c.p); sk.forEach(function(s){ pp[s.f.p] = pk[s.f.key].value + s.extra; }); return pp; }
+  function score(pk){ var cc = Object.assign({}, c, { p:pOf(pk) }); return objScore(evalSel(sel[0],sel[1],sel[2],sel[3],sel[4],sel[5],sel[6],sel[7],cc,true), cc, true); }
+  function spent(pk){ return sk.reduce(function(a, s){ return a + pk[s.f.key].cost; }, 0); }
+  function step(pk, s, d){ var i = pk[s.f.key].level + d; return i >= 0 && i < s.opts.length ? s.opts[i] : null; }
+  var cur = score(pick);
+  for (var it = 0; it < 80; it++){
+    var bestPk = null, bestV = cur;
+    for (var a = 0; a < sk.length; a++){
+      var up = step(pick, sk[a], 1);
+      if (up){ var t = Object.assign({}, pick); t[sk[a].f.key] = up; if (spent(t) <= setup.pool){ var v = score(t); if (v > bestV * (1 + 1e-9) + 1e-12){ bestV = v; bestPk = t; } } }
+      var down = step(pick, sk[a], -1); if (!down) continue;
+      for (var b = 0; b < sk.length; b++){
+        if (b === a) continue; var up2 = step(pick, sk[b], 1); if (!up2) continue;
+        var t2 = Object.assign({}, pick); t2[sk[a].f.key] = down; t2[sk[b].f.key] = up2;
+        if (spent(t2) > setup.pool) continue;
+        var v2 = score(t2); if (v2 > bestV * (1 + 1e-9) + 1e-12){ bestV = v2; bestPk = t2; }
+      }
+    }
+    if (!bestPk) break;
+    pick = bestPk; cur = bestV;
+  }
+  return { pick:pick, p:pOf(pick) };
+}
+function skillPlan(c, res){
+  var setup = skillSetup(PLAYER);
+  if (!setup || !res || !res.sel || res.overLimit) return null;
+  var now = objScore(res, c), best = null;
+  function consider(plan, r2, c2){
+    if (!r2 || r2.overLimit || !r2.sel) return;
+    var v = objScore(r2, c2);
+    /* only worth a reset when it is clearly better: 2% on the objective */
+    if (v > now + Math.max(1e-9, Math.abs(now) * 0.02) && (!best || v > best.v)) best = { v:v, pick:plan.pick, p:plan.p, res:r2, c:c2 };
+  }
+  /* start points: the levels now, and the best damage (or cases) split for this gear. Each is polished by the hill
+     climb, then the gear is searched again for those skills and the skills climbed once more for that gear. */
+  var curPick = {}; setup.skills.forEach(function(s){ curPick[s.f.key] = s.opts[Math.min(s.cur, s.opts.length - 1)]; });
+  var split = skillsFor(setup, c.p, selOf(res), c);
+  [curPick].concat(split ? [split.pick] : []).forEach(function(start){
+    var gear = res, plan = climbSkills(setup, start, selOf(res), c);
+    for (var round = 0; round < 2; round++){
+      var c2 = Object.assign({}, c, { p:plan.p }), s = selOf(gear);
+      consider(plan, evalSel(s[0],s[1],s[2],s[3],s[4],s[5],s[6],s[7],c2,true), c2);
+      var r2 = optimize(c2); consider(plan, r2, c2);
+      if (!r2 || r2.overLimit || !r2.sel) break;
+      gear = r2; plan = climbSkills(setup, plan.pick, selOf(r2), c);
+    }
+  });
+  var out = best || {};
+  out.setup = setup; out.base = res; out.changed = !!best; out.now = now;
+  return out;
+}
+function renderSkillPlan(plan, r, c){
+  var box = h('section','skillplan'); box.appendChild(h('h3',null,'Skill reset idea'));
+  if (!plan.changed){ box.appendChild(h('p','note','Your fight skills already fit this build: the planner found no reset that does better for this objective.')); return box; }
+  var n = plan.res, loot = c.objective === 'loot';
+  var gain = function(a, b){ return b > 0 ? (a >= b ? '+' : '') + Math.round((a / b - 1) * 100) + '%' : ''; };
+  var pNow = profitOf(r, c).profit, pNew = profitOf(n, plan.c).profit;
+  var dl = h('dl','sp-sum');
+  var objName = { damage:'Best value score', maxdmg:'Max damage', profit:'Max profit', loot:'Max loot', dmgprofit:'Max damage for profit' }[c.objective] || 'Objective';
+  [[objName, c.objective === 'profit' ? '+' + eur(plan.v - plan.now) + ' more' : gain(plan.v, plan.now) + ' better'], [loot ? 'Cases' : 'Damage', loot ? f2(r.hits * c.p.lootChance / 100) + ' → ' + f2(n.hits * plan.p.lootChance / 100) + ' (' + gain(n.hits * plan.p.lootChance, r.hits * c.p.lootChance) + ')'
+                                    : int(r.dmg) + ' → ' + int(n.dmg) + ' (' + gain(n.dmg, r.dmg) + ')'],
+   ['Cost', eur(r.cost) + ' → ' + eur(n.cost)],
+   ['Profit', (pNow >= 0 ? '+' : '') + eur(pNow) + ' → ' + (pNew >= 0 ? '+' : '') + eur(pNew)]]
+    .forEach(function(x){ dl.appendChild(h('dt',null,x[0])); dl.appendChild(h('dd',null,x[1])); });
+  box.appendChild(dl);
+  var wrap = h('div','tbl'), t = document.createElement('table'), thead = h('thead'), trh = h('tr');
+  [['Skill',''],['Now','r'],['After reset','r']].forEach(function(x){ var th = h('th',x[1],x[0]); th.scope = 'col'; trh.appendChild(th); });
+  thead.appendChild(trh); t.appendChild(thead);
+  var tb = h('tbody'), fmt = function(s, v){ v = Math.round(v * 10) / 10; return (s.f.key === 'precision' || s.f.key === 'criticalChance' || s.f.key === 'criticalDamages' || s.f.key === 'lootChance') ? v + '%' : String(v); };
+  plan.setup.skills.forEach(function(s){
+    var o = plan.pick[s.f.key], tr = h('tr', o.level === s.cur ? 'same' : 'diff');
+    tr.appendChild(h('td',null,s.f.label));
+    tr.appendChild(h('td','r','Lv ' + s.cur + ' · ' + fmt(s, c.p[s.f.p])));
+    tr.appendChild(h('td','r','Lv ' + o.level + ' · ' + fmt(s, plan.p[s.f.p])));
+    tb.appendChild(tr);
+  });
+  t.appendChild(tb); wrap.appendChild(t); box.appendChild(wrap);
+  var moves = [];
+  SLOTS.forEach(function(s){ if (s.id === 'ammo') return; var a = r.sel[s.id], b = n.sel[s.id]; if ((a && a.id) !== (b && b.id)) moves.push(s.label + ': ' + (b ? (rarityOf(b.tier) || {label:''}).label + ' (' + STAT_TEXT[s.id](b) + ')' : 'none')); });
+  if (r.ammo !== n.ammo) moves.push('Ammo: ' + (n.ammo ? AMMO_NAME[n.ammo] : 'none'));
+  if (r.food !== n.food) moves.push('Food: ' + FOOD_NAME[n.food]);
+  box.appendChild(h('p','note', (moves.length ? 'With these skills the planner also changes: ' + moves.join(' · ') + '. ' : 'The gear stays the same. ')
+    + 'Uses the ' + plan.setup.pool + ' points your fight skills hold now' + (PLAYER.freePoints ? ' (with ' + PLAYER.freePoints + ' unspent)' : '') + '; energy, production, companies and management are not touched. WarEra charges for a reset and allows one every 7 days.'));
+  return box;
+}
+
 function kpi(title, big, rows){
   var k = h('div','kpi'); k.appendChild(h('h3',null,title)); k.appendChild(h('div','big',big));
   var dl = h('dl'); rows.forEach(function(r){ dl.appendChild(h('dt',null,r[0])); dl.appendChild(h('dd',null,r[1])); }); k.appendChild(dl);
@@ -1236,6 +1434,7 @@ function renderResult(r, c){
   k.appendChild(kpi('Cost', eur(r.cost), [
     ['Food', eur(r.cFood)], [r.ammo ? AMMO_NAME[r.ammo] : 'Ammo', eur(r.cAmmo)],
     ['Weapons', eur(r.cWeapon)], ['Equipment', eur(r.cEquip)], ['Pill', eur(r.cPill)],
+    ['Scraps back', m.scraps ? '−' + eur(r.cScrap) : 'No price'],
     ['Live grain price', m.grain == null ? 'Unavailable' : f2(m.grain) + ' CC']
   ]));
   var pr = profitOf(r, c);
@@ -1304,7 +1503,8 @@ function renderResult(r, c){
     if (!it){ row(s, null, '', '', 0, 0, '', null, 'Not used in this build'); return; }
     var uses = s.id === 'weapon' ? r.wearW : r.wearO;
     upfront += Math.ceil(uses) * it.price;
-    row(s, true, STAT_TEXT[s.id](it), f2(uses) + (s.id === 'weapon' ? ' weapons' : ' sets') + ' · buy ' + Math.ceil(uses), it.price, it.price * uses, it.tier, it.url);
+    var back = m.scraps ? scrapOf(it) * uses : 0;
+    row(s, true, STAT_TEXT[s.id](it), f2(uses) + (s.id === 'weapon' ? ' weapons' : ' sets') + ' · buy ' + Math.ceil(uses) + (back ? ' · ' + f2(back) + ' scraps back' : ''), it.price, (it.price - (m.scraps || 0) * scrapOf(it)) * uses, it.tier, it.url);
   });
   /* consumables */
   var foodSlot = { label:'Food', icon:'food' }, pillSlot = { label:'Pill', icon:'pill' };
@@ -1318,10 +1518,11 @@ function renderResult(r, c){
   trf.appendChild(h('td','r','Buy now: ' + eur(upfront)));
   trf.appendChild(h('td','r', eur(r.cost))); tf.appendChild(trf); t.appendChild(tf);
   wrap.appendChild(t); box.appendChild(wrap);
+  if (c.skillPlan && c.skillPlan.base === r) box.appendChild(renderSkillPlan(c.skillPlan, r, c));
 
   var notes = h('ul','notes');
   [ 'Profit = war spoils + cases from hits + bounty − the gear, ammo, food and pill you wear out. War spoils: every 200K damage in a round (both sides) adds one item for that round\'s top damage dealers, every 500K in the battle one more for the battle\'s; the rank your damage reaches is estimated from ' + (m.spoils ? m.spoils.samples.length : 0) + ' recently finished battles, and items are valued at the median market price of their rarity.',
-    'Cost is the gear you actually wear out (price × durability used). "Buy now" is what you pay up front for whole items.',
+    'Cost is the gear you actually wear out (price × durability used), minus the scraps it leaves: a piece that breaks in a fight is dismantled into a third of its craft cost in scraps (2, 6, 18, 54, 162 or 486 from common to mythic), valued at the live scraps price' + (m.scraps ? ' (' + f2(m.scraps) + ')' : ', unavailable right now') + '. "Buy now" is what you pay up front for whole items.',
     'Each hit costs 1% durability on a weapon and on armor pieces you did not dodge, and uses one ammo.',
     'Armor and dodge cut damage taken by points ÷ (points + 40), rounded to whole percents, and health lost per hit is rounded down to 0.1. Points inside one percent step do nothing, so the planner only buys the cheapest chest, pants and boots that reach each step.',
     'Health and hunger regenerate 10% per hour, and the build fights for the whole window, eating whenever health runs low.',

@@ -21,7 +21,7 @@ body::after{
 }
 
 /* Hero: copy rises in, title shines, emblem floats with a breathing glow. */
-.family-hero-copy>*{animation:moRise .8s var(--mo-ease) both}
+.family-hero-copy>*{animation:moRise .8s var(--mo-ease) backwards}
 .family-hero-copy>*:nth-child(2){animation-delay:.08s}
 .family-hero-copy>*:nth-child(3){animation-delay:.16s}
 .family-hero-copy>*:nth-child(4){animation-delay:.24s}
@@ -35,7 +35,7 @@ body::after{
 .family-hero-title span:nth-child(2) em{animation-delay:1.35s}
 @keyframes moShine{0%,55%{background-position:100% 0}85%,100%{background-position:0 0}}
 
-.family-hero-emblem{position:relative;animation:moIn 1s var(--mo-ease) .1s both}
+.family-hero-emblem{position:relative;animation:moIn 1s var(--mo-ease) .1s backwards}
 .family-hero-emblem::before{
   content:"";position:absolute;inset:6%;z-index:-1;border-radius:50%;pointer-events:none;
   background:radial-gradient(circle,rgba(200,165,122,.26),rgba(200,165,122,.05) 55%,transparent 70%);
@@ -82,7 +82,7 @@ body::after{
 }
 .home-tool-card:hover::before,.home-war-card:hover::before,.home-panel:hover::before,.home-stat:hover::before,.home-family-stat:hover::before,.community-card:hover::before,.war-front-card:hover::before,.build-skill-card:hover::before{opacity:1}
 .home-tool-card:hover,.community-card:hover,.home-war-card:hover{box-shadow:0 14px 36px rgba(0,0,0,.35),0 0 0 1px rgba(200,165,122,.12)}
-.home-tool-card>span{display:inline-block;transition:transform .45s var(--mo-ease),color .3s ease}
+.home-tool-card>span{display:inline-block;align-self:flex-start;transition:transform .45s var(--mo-ease),color .3s ease}
 .home-tool-card:hover>span{transform:translateY(-3px) rotate(-10deg) scale(1.18);color:var(--accent-light)}
 .home-tool-card b,.home-panel-title a,.war-front-open{transition:letter-spacing .3s var(--mo-ease),color .2s ease}
 .home-tool-card:hover b{letter-spacing:.16em}
@@ -97,13 +97,13 @@ body::after{
 @keyframes moPing{0%{box-shadow:0 0 0 0 rgba(155,170,104,.55)}80%,100%{box-shadow:0 0 0 8px rgba(155,170,104,0)}}
 
 /* Bars fill in from the left when they appear. */
-.war-damage-left,.community-meter-fill,.country-damage-track i{animation:moGrow 1.1s var(--mo-ease) both;transform-origin:left center}
-.war-damage-right{animation:moGrow 1.1s var(--mo-ease) both;transform-origin:right center}
+.war-damage-left,.community-meter-fill,.country-damage-track i{animation:moGrow 1.1s var(--mo-ease) backwards;transform-origin:left center}
+.war-damage-right{animation:moGrow 1.1s var(--mo-ease) backwards;transform-origin:right center}
 @keyframes moGrow{from{transform:scaleX(0)}to{transform:none}}
 
 /* Page heading and tool content rise in when a page opens (motion.js picks when). */
-.page-heading>div{animation:moRise .6s var(--mo-ease) both}
-.mo-enter{animation:moRise .55s var(--mo-ease) both;animation-delay:calc(var(--mo-i,0)*70ms)}
+.page-heading>div{animation:moRise .6s var(--mo-ease) backwards}
+.mo-enter{animation:moRise .55s var(--mo-ease) backwards;animation-delay:calc(var(--mo-i,0)*70ms)}
 
 /* Scroll reveal on the home page (only once motion.js has started). */
 .mo-ready .mo-reveal{opacity:0;transform:translateY(18px);transition:opacity .7s var(--mo-ease),transform .7s var(--mo-ease);transition-delay:calc(var(--mo-i,0)*80ms)}
@@ -126,4 +126,72 @@ body::after{
 @media (prefers-reduced-motion:reduce){
   body::after,.family-hero-emblem img,.family-hero-emblem::before,.family-hero-title em,.home-live-tag::before,.empty-state strong{animation:none!important}
   .mo-ready .mo-reveal{opacity:1;transform:none;transition:none}
+}
+
+/* ---- Per-page life (round 2) ---- */
+
+/* Page titles: the coloured word shines now and then, like the home hero. */
+.page-heading h1 span{
+  background:linear-gradient(110deg,var(--accent) 0%,var(--accent-dark) 30%,#F3E4C8 46%,var(--accent) 56%,var(--accent-dark) 80%,var(--accent) 100%);
+  background-size:250% 100%;background-clip:text;-webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  animation:moShine 7s ease-in-out .8s infinite;
+}
+
+/* Lists arrive one after another instead of all at once. */
+.eco-price-column>.eco-price-row,.war-front-list>*,.community-grid>*,.build-skill-grid>*,.build-stat-strip>*,.community-country-list>*,.community-bonus-grid>*,.community-unit-summary>*{animation:moRise .5s var(--mo-ease) backwards}
+:is(.eco-price-column,.war-front-list,.community-grid,.build-skill-grid,.build-stat-strip,.community-country-list,.community-bonus-grid,.community-unit-summary)>:nth-child(2){animation-delay:.04s}
+:is(.eco-price-column,.war-front-list,.community-grid,.build-skill-grid,.build-stat-strip,.community-country-list,.community-bonus-grid,.community-unit-summary)>:nth-child(3){animation-delay:.08s}
+:is(.eco-price-column,.war-front-list,.community-grid,.build-skill-grid,.build-stat-strip,.community-country-list,.community-bonus-grid,.community-unit-summary)>:nth-child(4){animation-delay:.12s}
+:is(.eco-price-column,.war-front-list,.community-grid,.build-skill-grid,.build-stat-strip,.community-country-list,.community-bonus-grid,.community-unit-summary)>:nth-child(5){animation-delay:.16s}
+:is(.eco-price-column,.war-front-list,.community-grid,.build-skill-grid,.build-stat-strip,.community-country-list,.community-bonus-grid,.community-unit-summary)>:nth-child(6){animation-delay:.2s}
+:is(.eco-price-column,.war-front-list,.community-grid,.build-skill-grid,.build-stat-strip,.community-country-list,.community-bonus-grid,.community-unit-summary)>:nth-child(7){animation-delay:.24s}
+:is(.eco-price-column,.war-front-list,.community-grid,.build-skill-grid,.build-stat-strip,.community-country-list,.community-bonus-grid,.community-unit-summary)>:nth-child(n+8){animation-delay:.28s}
+.community-table tbody tr{animation:moRise .45s var(--mo-ease) backwards}
+.community-table tbody tr:nth-child(n+2){animation-delay:.05s}.community-table tbody tr:nth-child(n+4){animation-delay:.1s}.community-table tbody tr:nth-child(n+7){animation-delay:.15s}
+
+/* Market: rows lift, the item art pops, an opened item slides down. */
+.eco-price-row{transition:border-color .2s ease,background .2s ease,transform .25s var(--mo-ease),box-shadow .3s ease}
+.eco-price-row:hover{transform:translateY(-2px);box-shadow:0 10px 26px rgba(0,0,0,.3)}
+.eco-price-row img,.war-country-flag,.community-emblem,.community-member img{transition:transform .35s var(--mo-ease)}
+.eco-price-row:hover img,.community-card:hover .community-emblem,.community-member-clickable:hover img{transform:scale(1.12) rotate(-5deg)}
+.eco-detail{animation:moRise .4s var(--mo-ease) backwards}
+.eco-spark-line{stroke-dasharray:3000;stroke-dashoffset:3000;animation:moDraw 1.4s var(--mo-ease) .15s forwards}
+@keyframes moDraw{to{stroke-dashoffset:0}}
+.eco-spark-area{animation:moFade .9s ease .6s backwards}
+@keyframes moFade{from{opacity:0}}
+
+/* War: a light runs across each damage bar, cards lift, flags tilt on hover. */
+.war-damage-bar{position:relative;overflow:hidden}
+.war-damage-bar::after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(90deg,transparent,rgba(255,240,215,.28),transparent);width:30%;
+  animation:moRun 3.2s ease-in-out 1.2s infinite;transform:translateX(-120%);
+}
+@keyframes moRun{0%{transform:translateX(-120%)}60%,100%{transform:translateX(420%)}}
+.war-front-card{transition:transform .25s var(--mo-ease),border-color .2s ease,box-shadow .3s ease}
+.war-front-card:hover{transform:translateY(-3px);border-color:var(--accent-dark);box-shadow:0 14px 34px rgba(0,0,0,.35)}
+.war-front-card:hover .war-country-flag{transform:scale(1.08) rotate(-3deg)}
+.war-front-open,.home-war-open{transition:color .2s ease,letter-spacing .3s var(--mo-ease)}
+.war-front-card:hover .war-front-open{letter-spacing:.14em}
+
+/* Build: skill bars fill one segment after another; modes and tiles respond. */
+.build-skill-meter .build-meter-segment.is-filled{animation:moPop .35s var(--mo-ease) backwards}
+.build-skill-meter .build-meter-segment:nth-child(2){animation-delay:.03s}.build-skill-meter .build-meter-segment:nth-child(3){animation-delay:.06s}
+.build-skill-meter .build-meter-segment:nth-child(4){animation-delay:.09s}.build-skill-meter .build-meter-segment:nth-child(5){animation-delay:.12s}
+.build-skill-meter .build-meter-segment:nth-child(6){animation-delay:.15s}.build-skill-meter .build-meter-segment:nth-child(7){animation-delay:.18s}
+.build-skill-meter .build-meter-segment:nth-child(8){animation-delay:.21s}.build-skill-meter .build-meter-segment:nth-child(9){animation-delay:.24s}
+.build-skill-meter .build-meter-segment:nth-child(n+10){animation-delay:.27s}
+@keyframes moPop{from{opacity:0;transform:scaleY(.2)}to{opacity:1;transform:none}}
+.build-skill-card:hover{border-color:var(--accent-dark);box-shadow:0 12px 30px rgba(0,0,0,.3)}
+.build-mode-option,.build-stat-tile,.community-stat,.community-bonus,.community-country{transition:transform .25s var(--mo-ease),border-color .2s ease,background .2s ease}
+.build-mode-option:hover,.build-stat-tile:hover,.community-bonus:hover,.community-country:hover{transform:translateY(-2px);border-color:var(--accent-dark)}
+.community-stat:hover{border-color:#4a3c2d}
+
+/* Inputs glow softly when focused. */
+input,select,textarea{transition:border-color .2s ease,box-shadow .3s ease}
+input:focus-visible,select:focus-visible{box-shadow:0 0 0 3px rgba(200,165,122,.14)}
+
+@media (prefers-reduced-motion:reduce){
+  .page-heading h1 span,.war-damage-bar::after{animation:none!important}
+  .eco-spark-line{stroke-dashoffset:0}
 }

@@ -266,7 +266,7 @@ html,body{background:transparent!important;min-height:0!important;height:auto!im
 .bl-res dl{display:grid;grid-template-columns:1fr auto;gap:4px 12px;font-size:14px}
 .bl-res dd{text-align:right;font-variant-numeric:tabular-nums}
 .bl-res .sum{font-weight:600;color:var(--accent-light);border-top:1px solid var(--border);padding-top:4px}
-</style><link rel="stylesheet" href="/warera-assets.css"></head><body><svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+</style><link rel="stylesheet" href="/warera-assets.css"><link rel="stylesheet" href="/gear/motion.css"></head><body><svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
   <symbol id="i-weapon" viewBox="0 0 24 24"><path d="M12 2l3 9-3 4-3-4z"/><path d="M7.5 15h9"/><path d="M12 15v6"/></symbol>
   <symbol id="i-ammo" viewBox="0 0 24 24"><path d="M8 21V10c0-2.5 1.8-5 4-7 2.2 2 4 4.5 4 7v11z"/><path d="M8 16h8"/></symbol>
   <symbol id="i-helmet" viewBox="0 0 24 24"><path d="M4 15a8 8 0 0 1 16 0v2H4z"/><path d="M4 17v2.5h16V17M12 7v4"/></symbol>
@@ -1488,4 +1488,4 @@ else { $('username').value = ''; }
   document.addEventListener('click',function(event){var link=event.target.closest('a[href]');if(!link)return;var target=new URL(link.href,location.href);if(target.origin===location.origin && !target.pathname.startsWith('/api/')){event.preventDefault();parent.postMessage({type:'sheikhdom-gear-navigate',path:target.pathname+target.search+target.hash},location.origin);}});
   function reportGearHeight(){ var nodes=Array.from(document.body.children); var bottom=0; nodes.forEach(function(node){if(node.hidden)return;var rect=node.getBoundingClientRect();bottom=Math.max(bottom,rect.bottom+window.scrollY);});var height=Math.max(260,Math.ceil(bottom+4));parent.postMessage({type:'sheikhdom-gear-height',height:height},location.origin); }
   try { var ro=new ResizeObserver(reportGearHeight);ro.observe(document.body);Array.from(document.body.children).forEach(function(node){ro.observe(node);});window.addEventListener('load',reportGearHeight);window.addEventListener('resize',reportGearHeight);setTimeout(reportGearHeight,50);setTimeout(reportGearHeight,300); } catch(e) { setTimeout(reportGearHeight,100); }
-})();</script></body></html>
+})();</script><script src="/gear/motion.js" defer></script></body></html>

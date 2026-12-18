@@ -86,7 +86,7 @@ footer{background:var(--surface);border-top:1px solid var(--border);margin-top:7
 .card>.sub{color:var(--text-muted);font-size:14px;margin-bottom:18px}
 .field{display:flex;flex-direction:column;gap:6px;margin-top:18px}
 .field label.lbl,.lbl{font-size:12px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--text-muted)}
-.field input[type=number],.field input[type=text],.field select{min-height:48px;width:100%;padding:0 14px;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:10px;font-size:16px}
+.field input[type=number],.field input[type=text],.field input[type=password],.field select{min-height:48px;width:100%;padding:0 14px;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:10px;font-size:16px}
 .field select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--text-muted) 50%),linear-gradient(135deg,var(--text-muted) 50%,transparent 50%);background-position:calc(100% - 20px) 21px,calc(100% - 15px) 21px;background-size:5px 5px;background-repeat:no-repeat;padding-right:36px}
 .field input::placeholder{color:var(--text-muted)}
 .field input[aria-invalid="true"]{border-color:var(--danger)}
@@ -174,6 +174,11 @@ footer{background:var(--surface);border-top:1px solid var(--border);margin-top:7
 .chip6{border:1px solid var(--border);border-radius:12px;padding:12px 16px;background:var(--surface);display:flex;flex-direction:column;min-width:0}
 .chip6 span{font-size:12px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--text-muted)}
 .chip6 b{font-size:20px;font-weight:600;color:var(--text);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+@media (max-width:560px){table.gtab{min-width:0;font-size:14px}.gtab .pc{display:none}.gtab th,.gtab td{padding-left:10px;padding-right:10px}.gtab td .badge{display:table;margin:0 0 4px}}
+.res-sum{display:flex;flex-wrap:wrap;gap:8px 24px;list-style:none;margin:0;padding:0}
+.res-sum li{display:grid;gap:2px}.res-sum span{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-muted)}.res-sum b{font-size:22px;font-variant-numeric:tabular-nums;color:var(--accent-light)}
+.adv .stack{margin:10px 0}
+.tbl td .badge{margin-right:6px}
 .stack{display:flex;flex-wrap:wrap;gap:8px}
 .stack li{display:inline-flex;gap:8px;align-items:baseline;border:1px solid var(--border);border-radius:999px;padding:3px 14px;font-size:14px;background:var(--surface)}
 .stack li span{color:var(--text-muted)}
@@ -358,7 +363,7 @@ details.adv[open]{padding-bottom:12px}
       <div class="setup">
         <section class="card" aria-labelledby="fight-h">
           <h2 id="fight-h">Fight setup</h2>
-          <p class="sub">Level and rank are filled in from your profile. Add what changes from fight to fight.</p>
+          
 
           <div class="auto">
             <div><span class="k">Level</span><b id="a-level">–</b><span class="ok">Auto-filled</span></div>
@@ -368,21 +373,21 @@ details.adv[open]{padding-bottom:12px}
           <div class="field">
             <label class="lbl" for="country">Country bonus (%)</label>
             <input id="country" type="number" inputmode="decimal" min="-100" max="135" step="0.1" placeholder="e.g. 50" required aria-describedby="country-h country-e">
-            <span class="hint" id="country-h">All your battle bonuses added together: country, orders, MU, alliance… From −100 (no capital link is −25) up to 135, the most the game allows.</span>
+            <span class="hint" id="country-h">All bonuses added: −100 to 135.</span>
             <span class="err" id="country-e" hidden></span>
           </div>
 
           <div class="field">
             <label class="lbl" for="bounty">Bounty per 1M damage (gold)</label>
-            <input id="bounty" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0 if there is none" aria-describedby="bounty-h bounty-e">
-            <span class="hint" id="bounty-h">What the contract or bounty on this fight pays for every 1,000,000 damage. Leave it empty when there is none.</span>
+            <input id="bounty" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0" aria-describedby="bounty-h bounty-e">
+            <span class="hint" id="bounty-h">Empty = none.</span>
             <span class="err" id="bounty-e" hidden></span>
           </div>
 
           <div class="field">
             <label class="lbl" for="rounds">Rounds you fight in</label>
             <input id="rounds" type="number" inputmode="numeric" min="1" max="5" step="1" value="2">
-            <span class="hint">Your damage is split over these rounds of one battle. Each round pays spoils to its top damage dealers, and the battle pays its own on top.</span>
+            <span class="hint">Rounds your damage is spread over.</span>
           </div>
 
           <div class="field">
@@ -411,7 +416,7 @@ details.adv[open]{padding-bottom:12px}
           <div class="field">
             <label class="lbl" for="minProfit">Minimum profit (€)</label>
             <input id="minProfit" type="number" inputmode="decimal" step="0.01" value="0" placeholder="0">
-            <span class="hint">Skip builds that earn less than this after costs. 0 = must at least pay for itself. A negative number is your maximum acceptable loss. Default 0: no build may lose money (Max damage is exempt). Left blank it is 0 too.</span>
+            <span class="hint">Negative = most you accept to lose.</span>
           </div>
 
           <details class="adv">
@@ -420,7 +425,7 @@ details.adv[open]{padding-bottom:12px}
           <div class="field">
             <label class="lbl" for="limit">Money limit (€) · optional</label>
             <input id="limit" type="number" inputmode="decimal" min="0" step="0.01" placeholder="No limit">
-            <span class="hint">What you can pay up front for the items. The build never needs more than this. Leave it blank for no limit: the best-value build is picked from every price, and the strongest build is listed next to it.</span>
+            <span class="hint">Empty = no limit.</span>
             <label class="check" style="margin-top:8px"><input type="checkbox" id="lim-pill" checked><span>Count the pill in the limit</span></label>
             <label class="check"><input type="checkbox" id="lim-ammo" checked><span>Count ammo in the limit</span></label>
             <label class="check"><input type="checkbox" id="lim-food" checked><span>Count food in the limit</span></label>
@@ -429,30 +434,30 @@ details.adv[open]{padding-bottom:12px}
           <div class="field">
             <label class="lbl" for="maxPerK">Max cost per 1K damage (€) · optional</label>
             <input id="maxPerK" type="number" inputmode="decimal" min="0" step="0.001" placeholder="No limit">
-            <span class="hint">Skip builds whose wear cost per 1,000 damage is above this.</span>
+            
           </div>
 
           <div class="field">
             <label class="lbl" for="maxSets">Max equipment sets worn out · optional</label>
             <input id="maxSets" type="number" inputmode="decimal" min="0" step="0.1" placeholder="No limit">
-            <span class="hint">1 = never burn more than one set of armour pieces in the window. Weapons are not capped by this.</span>
+            <span class="hint">Weapons not counted.</span>
           </div>
           </details>
         </section>
 
         <section class="card" aria-labelledby="gear-h">
           <h2 id="gear-h">Gear to include</h2>
-          <p class="sub">Everything is ticked. Untick a rarity you don't want in your gear and it stays out of the build.</p>
+          
           <div class="gear-list" id="gear-list"></div>
         </section>
 
         <section class="card" aria-labelledby="tok-h">
           <h2 id="tok-h">Your companies' workers · optional</h2>
-          <p class="sub">Company engines and your own work are read from the game for everyone. Workers and their wages are shared by the game only with your own API token: add it to count them in the daily statement, or leave it empty and the build skips them.</p>
+          <p class="sub">Your API token adds workers' output and wages to "Your day".</p>
           <div class="field">
             <label class="lbl" for="wtoken">WarEra API token</label>
             <input id="wtoken" type="password" autocomplete="off" spellcheck="false" placeholder="Optional">
-            <span class="hint" id="wtoken-h">Saved in this browser for next time, never on the site's server. Clear the field to forget it.</span>
+            <span class="hint" id="wtoken-h">Kept in this browser only.</span>
             <span class="err" id="wtoken-e" role="alert" hidden></span>
           </div>
         </section>
@@ -1026,7 +1031,7 @@ function showPlayer(p){
   PLAYER = p;
   if ($('wtoken')){ $('wtoken').value = p.id ? savedToken(p.id) : ''; setErr('wtoken-e', tokenProblem(p.workers)); }
   $('p-name').textContent = p.username;
-  $('p-sub').textContent = 'Skills loaded from the public WarEra profile';
+  $('p-sub').textContent = 'Skills loaded';
   $('a-level').textContent = p.level || '–';
   $('a-rank').textContent = p.militaryRank != null ? p.militaryRank : '–';
   $('a-rankb').textContent = p.rankBonus == null ? 'Unavailable' : '+' + p.rankBonus + '%';
@@ -1359,11 +1364,6 @@ function renderStatement(r, c){
   return sec;
 }
 
-function kpi(title, big, rows){
-  var k = h('div','kpi'); k.appendChild(h('h3',null,title)); k.appendChild(h('div','big',big));
-  var dl = h('dl'); rows.forEach(function(r){ dl.appendChild(h('dt',null,r[0])); dl.appendChild(h('dd',null,r[1])); }); k.appendChild(dl);
-  return k;
-}
 /* Best value vs strongest build, plus the damage-vs-cost options in between. Picking a row shows that build below. */
 function renderPicks(r, c){
   var P = r.picks, loot = c.objective === 'loot', mx = P.max, va = P.value;
@@ -1403,7 +1403,7 @@ function renderOptions(r, c){
   var sc = function(x){ return loot ? x.hits : x.dmg; };
   var unit = loot ? 'hits' : 'damage';
   var perK = function(x){ return sc(x) > 0 ? x.cost / (sc(x) / 1000) : 0; };
-  var wrap = h('details','adv'); wrap.appendChild(h('summary',null,'Advanced view · damage vs cost options'));
+  var wrap = h('details','adv'); wrap.appendChild(h('summary',null,'Other options: damage vs cost'));
 
   var t = document.createElement('table'); t.className = 'pick-tbl';
   t.appendChild(h('caption',null,'Damage vs cost options'));
@@ -1430,18 +1430,14 @@ function renderOptions(r, c){
   });
   t.appendChild(tb);
   var tw = h('div','tbl'); tw.appendChild(t); wrap.appendChild(tw);
-  wrap.appendChild(h('p','hint','"Pay" is what you buy up front (whole items). "Cost" is the part you wear out. Value = damage weighted by net profit ÷ cost, scaled so the best value is 100. "Extra cost per extra 1K" is what each step up costs for the ' + unit + ' it adds.'));
+  wrap.appendChild(h('p','hint','Pay = bought up front. Cost = worn out. Click a row to see that build.'));
   return wrap;
 }
-function chip6(label, val){ var c = h('div','chip6'); c.appendChild(h('span',null,label)); c.appendChild(h('b',null,val)); return c; }
 
 function renderResult(r, c){
   LAST = { r:r, c:c };
   var box = $('result'); box.textContent = ''; box.hidden = false;
   var m = c.market, loot = c.objective === 'loot';
-  var cases = r.hits * c.p.lootChance / 100, elite = r.hits * c.p.lootChance / 10000;
-  var bountyIn = Number.isFinite(Number(m.goldRate)) ? r.dmg / 1000 * c.bounty * Number(m.goldRate) : null;
-  var net = bountyIn === null ? null : r.cost - bountyIn;
 
   var P = r.picks, title;
   if (r.overLimit) title = 'Cheapest build';
@@ -1452,121 +1448,87 @@ function renderResult(r, c){
   else title = 'Custom build';
   var head = h('div','res-head');
   head.appendChild(h('h2',null, title));
-  var tag = h('span','tag' + (m.source === 'live' ? ' live' : ''), m.source === 'live' ? 'Live prices' + (m.updatedAt ? ' · ' + new Date(m.updatedAt).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}) : '') : 'Prices unavailable');
-  head.appendChild(tag); box.appendChild(head);
+  head.appendChild(h('span','tag' + (m.source === 'live' ? ' live' : ''), m.source === 'live' ? 'Live prices' + (m.updatedAt ? ' · ' + new Date(m.updatedAt).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}) : '') : 'Prices unavailable'));
+  box.appendChild(head);
 
-  if (r.filtered) box.appendChild(h('p','note','No build passes your filters (minimum profit, max cost per 1K damage or max equipment sets), so this is the cheapest build. Loosen a filter to see real options.'));
-  else if (r.overLimit) box.appendChild(h('p','note','Nothing fits inside your money limit, so this is the cheapest build available. Raise the limit or untick fewer slots to see stronger options.'));
-  /* only the build for the chosen objective is shown; other picks stay in the Advanced view table */
+  if (r.filtered) box.appendChild(h('p','note','No build passes your filters, so this is the cheapest one. Loosen a filter to see real options.'));
+  else if (r.overLimit) box.appendChild(h('p','note','Nothing fits your money limit, so this is the cheapest build. Raise the limit to see stronger ones.'));
 
-  var k = h('div','kpis');
-  k.appendChild(kpi('Damage', int(r.dmg), [
-    ['Start: 100% health + full food', int(r.startDmg) + ' (' + Math.round(r.startDmg / r.dmg * 100) + '%)'],
-    ['Regeneration', int(r.dmg - r.startDmg)],
-    ['Hits', int(r.hits)],
-    ['Window', (c.pill ? GAME.pillHours + 'h pill window' : GAME.dayHours + 'h')]
-  ]));
-  k.appendChild(kpi('Cost', eur(r.cost), [
-    ['Food', eur(r.cFood)], [r.ammo ? AMMO_NAME[r.ammo] : 'Ammo', eur(r.cAmmo)],
-    ['Weapons', eur(r.cWeapon)], ['Equipment', eur(r.cEquip)], ['Pill', eur(r.cPill)],
-    ['Scraps back', m.scraps ? '−' + eur(r.cScrap) : 'No price'],
-    ['Live grain price', m.grain == null ? 'Unavailable' : f2(m.grain) + ' CC']
-  ]));
-  var pr = profitOf(r, c);
-  k.appendChild(kpi('Profit', (pr.profit >= 0 ? '+' : '') + eur(pr.profit), [
-    ['War spoils', pr.spoilsKnown ? eur(pr.spoils) + ' · ' + f2(pr.spoilItems) + ' items' : 'Unavailable'],
-    ['Cases from hits', pr.casesKnown ? eur(pr.cases) : 'No price'],
-    ['Bounty', eur(pr.bounty)],
-    ['Minus cost', '−' + eur(r.cost)]
-  ]));
-  k.appendChild(kpi('Loot', f2(cases) + ' cases', [
-    ['Elite cases', f2(elite)], ['Per hit', f2(c.p.lootChance) + '% case']
-  ]));
-  box.appendChild(k);
-  box.appendChild(renderStatement(r, c));
-
-  box.appendChild(h('p','note', c.pill
-    ? 'Damage is the pill window alone (' + GAME.pillHours + 'h at +60%). After it your damage drops by 60% for ' + GAME.malusHours + ' hours; that time is not counted here.'
-    : 'No pill selected: the build covers a full ' + GAME.dayHours + ' hours at normal damage.'));
-
-  var chips = h('div','chips6');
-  chips.appendChild(chip6('Equipment sets used', f2(r.wearO)));
-  chips.appendChild(chip6('Weapons used', r.sel.weapon ? f2(r.wearW) : '—'));
-  chips.appendChild(chip6(FOOD_NAME[r.food] + ' used', f2(r.foodN)));
-  chips.appendChild(chip6(r.ammo ? AMMO_NAME[r.ammo] + ' used' : 'Ammo used', r.ammo ? f2(r.hits) : '—'));
-  chips.appendChild(chip6('Cases', f2(cases)));
-  chips.appendChild(chip6('Pill', c.pill ? 'Yes' : 'No'));
-  box.appendChild(chips);
-
-  var st = h('ul','stack');
-  [['Rank', '×' + (1 + c.rank).toFixed(3)], ['Country', '×' + (1 + c.country).toFixed(3)], ['Ammo', '×' + (1 + r.ammoB).toFixed(2)], ['Pill', '×' + c.pillMult.toFixed(2)], ['Total bonus', '×' + (r.mult).toFixed(2)]]
-    .forEach(function(a){ var li = h('li'); li.appendChild(h('span',null,a[0])); li.appendChild(h('b',null,a[1])); st.appendChild(li); });
-  box.appendChild(st);
-  /* armor / dodge steps: where this build sits, and what the next 1% would take */
-  function stepText(label, pts, eff){
-    var from = pointsFor(eff), next = pointsFor(Math.round(eff * GAME.softcapRound + 1) / GAME.softcapRound);
-    return label + ' ' + int(pts) + ' pts → ' + Math.round(eff * 100) + '% (this % starts at ' + int(from) + (pts > from ? ', so ' + int(pts - from) + ' pts do nothing' : '') + '; ' + (Number.isFinite(next) ? Math.round(eff * 100 + 1) + '% needs ' + int(next) : 'max') + ')';
-  }
-  if (r.A != null) box.appendChild(h('p','note', stepText('Armor', r.A, r.effA) + ' · ' + stepText('Dodge', r.D, r.effD)));
-
-  /* gear table */
+  /* 1. the build itself: what to buy and use */
   var wrap = h('div','tbl'), t = document.createElement('table');
-  t.appendChild(h('caption',null,'Gear to use'));
+  t.className = 'gtab'; t.appendChild(h('caption',null,'Gear to use'));
   var thead = h('thead'), trh = h('tr');
-  [['Slot',''],['Tier',''],['Stats',''],['Use',''],['Price','r'],['Cost','r']].forEach(function(x){ var th = h('th',x[1],x[0]); th.scope = 'col'; trh.appendChild(th); });
+  [['Slot',''],['Gear',''],['Buy','r'],['Price','r pc'],['Cost','r']].forEach(function(x){ var th = h('th',x[1],x[0]); th.scope = 'col'; trh.appendChild(th); });
   thead.appendChild(trh); t.appendChild(thead);
   var tb = h('tbody'), upfront = 0;
-
-  function row(slot, item, stats, use, price, cost, tier, url, skipText){
-    var tr = h('tr', item ? '' : 'skip'), td = h('td'), sl = h('span','slot'); sl.appendChild(ico(slot.icon)); sl.appendChild(h('span',null,slot.label)); td.appendChild(sl); tr.appendChild(td);
-    var t2 = h('td'); var rr = tier && rarityOf(tier);
-    if (item && rr){ t2.appendChild(h('span','badge ' + rr.color, rr.label)); } else t2.textContent = '—'; tr.appendChild(t2);
-    tr.appendChild(h('td',null, item ? stats : skipText));
-    tr.appendChild(h('td',null, item ? use : ''));
-    var tp = h('td','r'); if (item){ tp.appendChild(document.createTextNode(eur(price))); var u = url && safeUrl(url); if (u){ var a = h('a','lnk','market ↗'); a.href = u; a.target = '_blank'; a.rel = 'noopener noreferrer'; tp.appendChild(a); } } else tp.textContent = '';
+  function row(slot, stats, buy, price, cost, tier, url, code){
+    var tr = h('tr'), td = h('td'), sl = h('span','slot');
+    var art = code && window.WarEraAssets ? WarEraAssets.itemIcon(code, { size:'sm', rarity: tier && rarityOf(tier) ? rarityOf(tier).id : null, alt:'' }) : null;
+    sl.appendChild(art || ico(slot.icon)); sl.appendChild(h('span',null,slot.label)); td.appendChild(sl); tr.appendChild(td);
+    var t2 = h('td'), rr = tier && rarityOf(tier);
+    if (rr){ t2.appendChild(h('span','badge ' + rr.color, rr.label)); t2.appendChild(document.createTextNode(' ')); }
+    t2.appendChild(document.createTextNode(stats)); tr.appendChild(t2);
+    tr.appendChild(h('td','r', buy));
+    var tp = h('td','r pc'); tp.appendChild(document.createTextNode(eur(price))); var u = url && safeUrl(url); if (u){ var a = h('a','lnk','↗'); a.href = u; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.setAttribute('aria-label','Market'); tp.appendChild(a); }
     tr.appendChild(tp);
-    tr.appendChild(h('td','r', item ? eur(cost) : ''));
+    tr.appendChild(h('td','r', eur(cost)));
     tb.appendChild(tr);
   }
   SLOTS.forEach(function(s){
-    if (!c.use[s.id]){ row(s, null, '', '', 0, 0, '', null, 'Left out'); return; }
+    if (!c.use[s.id]) return;
     if (s.id === 'ammo'){
-      if (!r.ammo){ row(s, null, '', '', 0, 0, '', null, r.sel.weapon && isKnife(r.sel.weapon) ? 'The knife does not use ammo' : 'No ammo price available'); return; }
+      if (!r.ammo) return;
       var n = Math.ceil(r.hits); upfront += n * m.ammo[r.ammo];
-      row(s, true, '+' + Math.round(GAME.ammo[r.ammo] * 100) + '% attack', int(n) + ' pcs', m.ammo[r.ammo], r.cAmmo, '', null); return;
+      row(s, AMMO_NAME[r.ammo] + ' · +' + Math.round(GAME.ammo[r.ammo] * 100) + '% attack', int(n), m.ammo[r.ammo], r.cAmmo, '', null, r.ammo); return;
     }
-    var it = r.sel[s.id];
-    if (!it){ row(s, null, '', '', 0, 0, '', null, 'Not used in this build'); return; }
+    var it = r.sel[s.id]; if (!it) return;
     var uses = s.id === 'weapon' ? r.wearW : r.wearO;
     upfront += Math.ceil(uses) * it.price;
-    var back = m.scraps ? scrapOf(it) * uses : 0;
-    row(s, true, STAT_TEXT[s.id](it), f2(uses) + (s.id === 'weapon' ? ' weapons' : ' sets') + ' · buy ' + Math.ceil(uses) + (back ? ' · ' + f2(back) + ' scraps back' : ''), it.price, (it.price - (m.scraps || 0) * scrapOf(it)) * uses, it.tier, it.url);
+    row(s, STAT_TEXT[s.id](it), String(Math.ceil(uses)), it.price, (it.price - (m.scraps || 0) * scrapOf(it)) * uses, it.tier, it.url, it.id);
   });
-  /* consumables */
   var foodSlot = { label:'Food', icon:'food' }, pillSlot = { label:'Pill', icon:'pill' };
   upfront += Math.ceil(r.foodN) * m.food[r.food];
-  row(foodSlot, true, FOOD_NAME[r.food] + ' · +' + Math.round(GAME.food[r.food] * 100) + '% HP', f2(r.foodN) + ' pcs', m.food[r.food], r.cFood, '', null);
-  if (c.pill && Number.isFinite(Number(m.pill)) && Number(m.pill) > 0){ upfront += Number(m.pill); row(pillSlot, true, '+60% DMG for 8h, then −60% for 15.5h', '1 pill', Number(m.pill), r.cPill, '', null); }
-  else if (c.pill) row(pillSlot, null, '+60% DMG for 8h, then −60% for 15.5h', '1 pill', 0, 0, '', null, 'Active; live price unavailable — excluded from cost');
-  else row(pillSlot, null, '', '', 0, 0, '', null, 'Not used');
+  row(foodSlot, FOOD_NAME[r.food] + ' · +' + Math.round(GAME.food[r.food] * 100) + '% HP', String(Math.ceil(r.foodN - 1e-9)), m.food[r.food], r.cFood, '', null, r.food);
+  if (c.pill && Number(m.pill) > 0){ upfront += Number(m.pill); row(pillSlot, '+60% damage for ' + GAME.pillHours + 'h', '1', Number(m.pill), r.cPill, '', null, 'pill'); }
   t.appendChild(tb);
-  var tf = h('tfoot'), trf = h('tr'); var td1 = h('td',null,'Total'); td1.colSpan = 4; trf.appendChild(td1);
-  trf.appendChild(h('td','r','Buy now: ' + eur(upfront)));
+  var tf = h('tfoot'), trf = h('tr'), td1 = h('td',null,'Total'); td1.colSpan = 2; trf.appendChild(td1);
+  var tdb = h('td','r','Pay now ' + eur(upfront)); trf.appendChild(tdb); trf.appendChild(h('td','pc'));
   trf.appendChild(h('td','r', eur(r.cost))); tf.appendChild(trf); t.appendChild(tf);
-  wrap.appendChild(t); box.appendChild(wrap);
-  if (c.skillPlan && c.skillPlan.base === r) box.appendChild(renderSkillPlan(c.skillPlan, r, c));
+  wrap.appendChild(t);
 
-  var notes = h('ul','notes');
-  [ 'Profit = war spoils + cases from hits + bounty − the gear, ammo, food and pill you wear out. War spoils: every 200K damage in a round (both sides) adds one item for that round\'s top damage dealers, every 500K in the battle one more for the battle\'s; the rank your damage reaches is estimated from ' + (m.spoils ? m.spoils.samples.length : 0) + ' recently finished battles, and items are valued at the median market price of their rarity.',
-    'Cost is the gear you actually wear out (price × durability used), minus the scraps it leaves: a piece that breaks in a fight is dismantled into a third of its craft cost in scraps (2, 6, 18, 54, 162 or 486 from common to mythic), valued at the live scraps price' + (m.scraps ? ' (' + f2(m.scraps) + ')' : ', unavailable right now') + '. "Buy now" is what you pay up front for whole items.',
-    'Each hit costs 1% durability on a weapon and on armor pieces you did not dodge, and uses one ammo.',
-    'Armor and dodge cut damage taken by points ÷ (points + 40), rounded to whole percents, and health lost per hit is rounded down to 0.1. Points inside one percent step do nothing, so the planner only buys the cheapest chest, pants and boots that reach each step.',
-    'Health and hunger regenerate 10% per hour, and the build fights for the whole window, eating whenever health runs low.',
-    'Only live WarEra profile values and prices returned by connected market sources are used. Any unavailable value is excluded rather than estimated.',
-    'Military-rank bonus is read directly from the player attack skill militaryRankPercent field. Market costs and bounty use the same in-game currency unit (CC); the € symbol is the planner display convention, not a real-money cash-out quote.'
-  ].forEach(function(x){ notes.appendChild(h('li',null,x)); });
+  /* one line of what it does, right above the table */
+  var sum = h('ul','res-sum');
+  [['Damage', int(r.dmg)], ['Hits', int(r.hits)]]
+    .forEach(function(a){ var li = h('li'); li.appendChild(h('span',null,a[0])); li.appendChild(h('b',null,a[1])); sum.appendChild(li); });
+  box.appendChild(sum);
+  box.appendChild(wrap);
+
+  /* 2. money for the day */
+  box.appendChild(renderStatement(r, c));
+
+  /* 3. a skill reset, only when it helps */
+  if (c.skillPlan && c.skillPlan.base === r && c.skillPlan.changed) box.appendChild(renderSkillPlan(c.skillPlan, r, c));
+
+  /* 4. details for those who want them */
   if (P) box.appendChild(renderOptions(r, c));
-  box.appendChild(notes);
+  var how = h('details','adv'); how.appendChild(h('summary',null,'How this is calculated'));
+  var st = h('ul','stack');
+  [['Rank', '×' + (1 + c.rank).toFixed(2)], ['Country', '×' + (1 + c.country).toFixed(2)], ['Ammo', '×' + (1 + r.ammoB).toFixed(2)], ['Pill', '×' + c.pillMult.toFixed(2)], ['Total', '×' + (r.mult).toFixed(2)]]
+    .forEach(function(a){ var li = h('li'); li.appendChild(h('span',null,a[0])); li.appendChild(h('b',null,a[1])); st.appendChild(li); });
+  how.appendChild(st);
+  function stepText(label, pts, eff){
+    var from = pointsFor(eff), next = pointsFor(Math.round(eff * GAME.softcapRound + 1) / GAME.softcapRound);
+    return label + ' ' + int(pts) + ' pts = ' + Math.round(eff * 100) + '%' + (pts > from ? ' (' + int(pts - from) + ' wasted)' : '') + (Number.isFinite(next) ? ', ' + Math.round(eff * 100 + 1) + '% at ' + int(next) : '');
+  }
+  var notes = h('ul','notes');
+  [ 'Damage: ' + int(r.startDmg) + ' from full health and food at the start, ' + int(r.dmg - r.startDmg) + ' from regeneration (10%/h).',
+    r.A != null ? stepText('Armor', r.A, r.effA) + ' · ' + stepText('Dodge', r.D, r.effD) + '. Armor and dodge = points ÷ (points + 40), in whole %.' : null,
+    'Each hit wears 1% of the weapon, and 1% of the armor when not dodged. Worn-out gear gives back a third of its craft cost in scraps.',
+    'War spoils: every 200K damage in a round and 500K in the battle adds an item for the top damage dealers; your rank is estimated from recent battles.',
+    'Prices are live market prices in the game currency; nothing is estimated when a price is missing.'
+  ].filter(Boolean).forEach(function(x){ notes.appendChild(h('li',null,x)); });
+  how.appendChild(notes);
+  box.appendChild(how);
 }
 
 /* ============================================================

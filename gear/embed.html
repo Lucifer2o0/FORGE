@@ -972,7 +972,7 @@ function showPlayer(p){
   $('a-level').textContent = p.level || '–';
   $('a-rank').textContent = p.militaryRank != null ? p.militaryRank : '–';
   $('a-rankb').textContent = p.rankBonus == null ? 'Unavailable' : '+' + p.rankBonus + '%';
-  var av = $('av'); av.textContent = ''; av.appendChild(h('span',null,(p.username.charAt(0) || '?').toUpperCase()));
+  var av = $('av'); av.textContent = ''; var def = document.createElement('img'); def.alt = ''; def.src = '/img/avatar-default.svg'; av.appendChild(def); /* default avatar until (or instead of) the WarEra picture */
   var url = p.avatarUrl && safeUrl(p.avatarUrl);
   if (url){ var im = document.createElement('img'); im.alt = ''; im.referrerPolicy = 'no-referrer'; im.onload = function(){ av.textContent = ''; av.appendChild(im); }; im.src = url; }
   $('gate').hidden = true; $('ws').hidden = false; $('result').hidden = true;

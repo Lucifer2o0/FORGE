@@ -1225,7 +1225,7 @@ function renderResult(r, c){
 
   var k = h('div','kpis');
   k.appendChild(kpi('Damage', int(r.dmg), [
-    ['Starting bars (' + Math.round(r.startDmg / r.dmg * 100) + '%)', int(r.startDmg)],
+    ['Start: 100% health + full food', int(r.startDmg) + ' (' + Math.round(r.startDmg / r.dmg * 100) + '%)'],
     ['Regeneration', int(r.dmg - r.startDmg)],
     ['Hits', int(r.hits)],
     ['Window', (c.pill ? GAME.pillHours + 'h pill window' : GAME.dayHours + 'h')]

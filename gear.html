@@ -288,6 +288,31 @@ details.adv[open]{padding-bottom:12px}
 .bl-res dd{text-align:right;font-variant-numeric:tabular-nums}
 .bl-res .sum{font-weight:600;color:var(--accent-light);border-top:1px solid var(--border);padding-top:4px}
 </style>
+<style id="motion">
+/* Motion layer (2026-12-18): same feel as the main site's motion.css; layout and colours unchanged. */
+html{background:var(--bg)}
+body::after{content:"";position:fixed;inset:-25%;z-index:-1;pointer-events:none;background:radial-gradient(38% 32% at 22% 18%,rgba(200,165,122,.075),transparent 70%),radial-gradient(34% 30% at 80% 72%,rgba(184,113,74,.06),transparent 70%);animation:moDrift 38s ease-in-out infinite alternate}
+body{background:transparent}
+@keyframes moDrift{0%{transform:translate3d(0,0,0) scale(1)}50%{transform:translate3d(4%,-3%,0) scale(1.06)}100%{transform:translate3d(-3%,4%,0) scale(1.02)}}
+@keyframes moRise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.pagehead,.gate-card,.setup>*,.buildbar,.result{animation:moRise .6s cubic-bezier(.2,.75,.25,1) both}
+.setup>*:nth-child(2){animation-delay:.08s}.buildbar{animation-delay:.14s}
+nav.main a{position:relative}
+nav.main a::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;border-radius:2px;background:var(--metal);transform:scaleX(0);transition:transform .3s cubic-bezier(.2,.75,.25,1)}
+nav.main a:hover::after{transform:scaleX(1)}
+nav.main i{display:inline-block;transition:transform .3s cubic-bezier(.2,.75,.25,1)}
+nav.main a:hover i{transform:rotate(-12deg) scale(1.15)}
+.logo img{transition:transform .5s cubic-bezier(.2,.75,.25,1)}
+.brand:hover .logo img{transform:scale(1.14) rotate(-8deg)}
+.btn{position:relative;overflow:hidden;isolation:isolate;transition:background .18s ease,border-color .18s ease,color .18s ease,transform .18s ease,box-shadow .25s ease}
+.btn::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(105deg,transparent 35%,rgba(255,240,215,.22) 50%,transparent 65%);transform:translateX(-110%)}
+.btn:hover:not(:disabled)::after{transform:translateX(110%);transition:transform .7s cubic-bezier(.2,.75,.25,1)}
+.btn-primary:hover:not(:disabled){box-shadow:0 10px 28px rgba(200,165,122,.2)}
+.btn:active:not(:disabled){transform:scale(.97)}
+.card{transition:border-color .25s ease,box-shadow .3s ease}
+.card:hover{border-color:#4a3c2d;box-shadow:0 14px 36px rgba(0,0,0,.3)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
 </head>
 <body>
 

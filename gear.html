@@ -178,14 +178,22 @@ footer{background:var(--surface);border-top:1px solid var(--border);margin-top:7
 .stack li{display:inline-flex;gap:8px;align-items:baseline;border:1px solid var(--border);border-radius:999px;padding:3px 14px;font-size:14px;background:var(--surface)}
 .stack li span{color:var(--text-muted)}
 .stack li b{font-variant-numeric:tabular-nums;color:var(--accent-light)}
-.stmt{display:grid;gap:10px;border:1px solid var(--border);border-radius:14px;padding:14px 16px;background:var(--surface)}
-.stmt-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}.stmt-head h3{margin:0;font-size:18px}
-.stmt-big{font-size:26px;font-weight:700}.stmt-big.pos{color:#7fc98f}.stmt-big.neg{color:#e07a6a}
-.stmt-lines{display:grid;gap:2px}
-.stmt-line{display:grid;grid-template-columns:auto 1fr auto auto;align-items:center;gap:10px;padding:6px 2px;border-bottom:1px solid var(--border);cursor:pointer}
-.stmt-line small{color:var(--text-muted)}.stmt-line b{text-align:right;font-variant-numeric:tabular-nums}
-.stmt-line.plus b{color:#7fc98f}.stmt-line.minus b{color:#e07a6a}.stmt-line.off span,.stmt-line.off b{opacity:.45;text-decoration:line-through}
-.stmt-co summary{cursor:pointer;color:var(--text-muted)}.stmt-co ul{margin:6px 0 0;padding-left:18px;font-size:14px}.stmt-co li.off{opacity:.5}
+.stmt{display:grid;gap:14px;border:1px solid var(--border);border-radius:14px;padding:16px;background:var(--surface)}
+.stmt .pos{color:#7fc98f}.stmt .neg{color:#e07a6a}
+.stmt-head h3{margin:0;font-size:18px}.stmt-verdict{margin:4px 0 0;color:var(--text-muted);font-size:14px}
+.stmt-eq{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;align-items:stretch;gap:8px}
+.stmt-eq .op{align-self:center;font-style:normal;font-size:20px;color:var(--text-muted)}
+.stmt-tile{display:grid;gap:2px;align-content:center;border:1px solid var(--border);border-radius:12px;padding:10px 12px;text-align:center}
+.stmt-tile span{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-muted)}
+.stmt-tile b{font-size:20px;font-variant-numeric:tabular-nums}.stmt-tile small{font-size:12px;color:var(--text-muted)}
+.stmt-tile.total{border-color:var(--accent,#c9a46a)}.stmt-tile.total b{font-size:24px}
+.stmt-cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.stmt-gh{display:flex;justify-content:space-between;gap:8px;font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:var(--text-muted);border-bottom:1px solid var(--border);padding-bottom:6px}
+.stmt-g ul{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:4px;font-size:14px}
+.stmt-g li{display:flex;justify-content:space-between;gap:8px}.stmt-g li b{font-weight:500;font-variant-numeric:tabular-nums}.stmt-g li small{color:var(--text-muted)}.stmt-g li.none{color:var(--text-muted)}
+.stmt-co summary{cursor:pointer;color:var(--text-muted);font-size:14px}.stmt-co ul{margin:6px 0 0;padding-left:18px;font-size:13px;color:var(--text-muted)}.stmt-co li.off{opacity:.5}
+@media (max-width:640px){.stmt-eq{grid-template-columns:1fr;gap:4px}.stmt-eq .op{justify-self:center;line-height:1;font-size:16px}.stmt-cols{grid-template-columns:1fr}
+  .stmt-tile{grid-template-columns:1fr auto;text-align:left;padding:8px 12px}.stmt-tile b{grid-column:2;grid-row:1/3;align-self:center;font-size:18px}.stmt-tile.total b{font-size:20px}.stmt-tile small{grid-row:2}}
 .skillplan{display:grid;gap:12px;margin-top:4px}
 .skillplan h3{margin:0;font-size:18px}
 .skillplan .sp-sum{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:0;border:1px solid var(--border);border-radius:12px;padding:12px 16px;background:var(--surface)}
@@ -1261,15 +1269,12 @@ function renderSkillPlan(plan, r, c){
 }
 
 /* ---- Daily statement (Net) --------------------------------------------------
-   Everything the day brings in or costs, line by line, each line switchable. It is shown only: the build is still
+   Fight (costs vs earnings) + companies & work = net for the day; every line always counts. It is shown only: the build is still
    chosen on the fight's own profit, so company income can never make the planner pick a fight that loses money.
    Company engines: an automated engine makes 24 production points a day per level (game config), worth the profit
    per point of the company's good = (price − the inputs it consumes) ÷ production points. Only as many companies as
    your Companies skill allows count, the ones that earn most. Own work: energy regenerates 10%/h, one work action
    costs 10 energy and makes as many production points as your Production skill, valued at your best good. */
-var NET_KEY = 'sheikhdom.net.v1';
-function netPrefs(){ try { return JSON.parse(localStorage.getItem(NET_KEY)) || {}; } catch(e){ return {}; } }
-function saveNetPrefs(p){ try { localStorage.setItem(NET_KEY, JSON.stringify(p)); } catch(e){} }
 function profitPerPoint(code, m, goods){
   var g = goods && goods[code], price = Number(m.prices && m.prices[code]);
   if (!g || !(g.pp > 0) || !(price > 0)) return null;
@@ -1300,51 +1305,59 @@ function ecoIncome(m){
   return { list:list, engines:engines, limit:limit, flagged:flagged, workersKnown:workersKnown, workers:workers, workerCount:workerCount, work:work, actions:actions, perAction:pr, best:best, loaded:!!P.companies };
 }
 function renderStatement(r, c){
-  var m = c.market, pr = profitOf(r, c), eco = ecoIncome(m), prefs = netPrefs();
-  var sec = h('section','stmt'), head = h('div','stmt-head'), big = h('div','stmt-big'), per = h('p','hint');
-  head.appendChild(h('h3',null,'Daily statement')); head.appendChild(big); sec.appendChild(head); sec.appendChild(per);
-  var lines = [
-    { key:'gear', label:'Gear worn out', v:-(r.cWeapon + r.cEquip) },
-    { key:'scraps', label:'Scraps back', v:r.cScrap || 0, note:m.scraps ? '' : 'no scraps price' },
-    { key:'ammo', label:r.ammo ? AMMO_NAME[r.ammo] : 'Ammo', v:-r.cAmmo },
-    { key:'food', label:FOOD_NAME[r.food] || 'Food', v:-r.cFood },
-    { key:'pill', label:'Pill', v:-r.cPill },
-    { key:'spoils', label:'War spoils', v:pr.spoils, note:pr.spoilsKnown ? '' : 'unavailable' },
-    { key:'cases', label:'Cases from hits', v:pr.cases, note:pr.casesKnown ? '' : 'no price' },
-    { key:'bounty', label:'Bounty', v:pr.bounty },
-    { key:'engines', label:'Company engines', v:eco.engines, note:!eco.loaded ? 'companies unavailable' : !eco.list.length ? 'no companies' : '' },
-    { key:'work', label:'Your own work', v:eco.work, note:eco.best > 0 ? int(eco.actions) + ' actions × ' + f2(eco.perAction) + ' pts' : 'needs a company to value it' },
-    { key:'workers', label:'Workers', v:eco.workers, note:int(eco.workerCount) + ' workers, output minus wages' }
-  ].filter(function(l){ return l.key !== 'workers' || eco.workersKnown; });   // no token: workers are left out
-  var tbl = h('div','stmt-lines');
-  function on(l){ return prefs[l.key] !== false; }
-  function update(){
-    var net = 0; lines.forEach(function(l){ if (on(l)) net += l.v; });
-    big.textContent = (net >= 0 ? '+' : '−') + eur(Math.abs(net));
-    big.className = 'stmt-big ' + (net >= 0 ? 'pos' : 'neg');
-    per.textContent = 'Net per 1M damage: ' + (r.dmg > 0 ? (net >= 0 ? '+' : '−') + eur(Math.abs(net) / r.dmg * 1e6) : '—') + ' · the fight itself: ' + (pr.profit >= 0 ? '+' : '−') + eur(Math.abs(pr.profit)) + ' (this is what picks the build).';
+  var m = c.market, pr = profitOf(r, c), eco = ecoIncome(m);
+  var spentLines = [
+    ['Gear worn out', r.cWeapon + r.cEquip - (r.cScrap || 0), m.scraps ? 'after scraps back' : ''],
+    [r.ammo ? AMMO_NAME[r.ammo] : 'Ammo', r.cAmmo], [FOOD_NAME[r.food] || 'Food', r.cFood], ['Pill', r.cPill]
+  ].filter(function(l){ return l[1] > 0.005; });
+  var earnLines = [['War spoils', pr.spoils], ['Cases', pr.cases], ['Bounty', pr.bounty]].filter(function(l){ return l[1] > 0.005; });
+  var incomeLines = [['Company engines', eco.engines], ['Your own work', eco.work]];
+  if (eco.workersKnown) incomeLines.push(['Workers', eco.workers]);
+  incomeLines = incomeLines.filter(function(l){ return Math.abs(l[1]) > 0.005; });
+  var sum = function(ls){ return ls.reduce(function(a, l){ return a + l[1]; }, 0); };
+  var spent = sum(spentLines), earned = sum(earnLines), fight = earned - spent, income = sum(incomeLines), net = fight + income;
+  var sign = function(v){ return (v >= 0 ? '+' : '−') + eur(Math.abs(v)); }, tone = function(v){ return v >= 0 ? 'pos' : 'neg'; };
+
+  var sec = h('section','stmt');
+  var head = h('div','stmt-head'); head.appendChild(h('h3',null,'Your day'));
+  head.appendChild(h('p','stmt-verdict', fight >= 0 ? (income > 0 ? 'The fight pays for itself, and your companies add on top.' : 'The fight pays for itself.')
+    : net >= 0 ? 'The fight loses money, but your companies cover it.' : 'You lose money today, even with your companies.'));
+  sec.appendChild(head);
+
+  /* the sum at a glance: fight + daily income = net */
+  var eq = h('div','stmt-eq');
+  function tile(label, v, sub, cls){ var t = h('div','stmt-tile ' + (cls || '')); t.appendChild(h('span',null,label)); t.appendChild(h('b', tone(v), sign(v))); if (sub) t.appendChild(h('small',null,sub)); return t; }
+  eq.appendChild(tile('Fight', fight, c.pill ? GAME.pillHours + 'h pill window' : GAME.dayHours + 'h'));
+  eq.appendChild(h('i','op','+'));
+  eq.appendChild(tile('Companies & work', income, 'per day'));
+  eq.appendChild(h('i','op','='));
+  eq.appendChild(tile('Net', net, r.dmg > 0 ? sign(net / r.dmg * 1e6) + ' per 1M dmg' : '', 'total'));
+  sec.appendChild(eq);
+
+  /* where each part comes from */
+  var cols = h('div','stmt-cols');
+  function group(title, lines, total, minus){
+    var g = h('div','stmt-g'); var hd = h('div','stmt-gh'); hd.appendChild(h('span',null,title)); hd.appendChild(h('b', minus ? 'neg' : 'pos', (minus ? '−' : '+') + eur(total))); g.appendChild(hd);
+    var ul = h('ul');
+    if (!lines.length) ul.appendChild(h('li','none','Nothing'));
+    lines.forEach(function(l){ var li = h('li'); var t = h('span',null,l[0]); if (l[2]){ t.appendChild(document.createTextNode(' ')); t.appendChild(h('small',null,l[2])); } li.appendChild(t); li.appendChild(h('b',null,eur(Math.abs(l[1])))); ul.appendChild(li); });
+    g.appendChild(ul); return g;
   }
-  lines.forEach(function(l){
-    var row = h('label','stmt-line' + (l.v < 0 ? ' minus' : ' plus'));
-    var cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = on(l);
-    var val = h('b', null, (l.v < 0 ? '−' : '+') + eur(Math.abs(l.v)));
-    cb.addEventListener('change', function(){ prefs[l.key] = cb.checked; saveNetPrefs(prefs); row.classList.toggle('off', !cb.checked); update(); });
-    row.appendChild(cb);
-    var t = h('span', null, l.label); if (l.note){ t.appendChild(document.createTextNode(' ')); t.appendChild(h('small', null, l.note)); } row.appendChild(t);
-    row.appendChild(val); if (!cb.checked) row.classList.add('off'); tbl.appendChild(row);
-  });
-  sec.appendChild(tbl);
+  cols.appendChild(group('Fight costs', spentLines, spent, true));
+  cols.appendChild(group('Fight earns', earnLines, earned, false));
+  cols.appendChild(group('Companies & work', incomeLines, income, income < 0));
+  sec.appendChild(cols);
+
   if (eco.list.length){
-    var d = h('details','stmt-co'); d.appendChild(h('summary', null, 'Your companies (' + eco.list.length + (eco.limit ? ', your Companies skill runs ' + eco.limit : '') + ')'));
+    var d = h('details','stmt-co'); d.appendChild(h('summary', null, 'Your ' + eco.list.length + ' companies'));
     var ul = h('ul');
     eco.list.forEach(function(x){
-      var wtxt = x.workers ? ' · ' + x.workers.count + ' workers ' + (x.workersValue == null ? '(no price)' : (x.workersValue >= 0 ? '+' : '−') + eur(Math.abs(x.workersValue)) + '/day') : '';
-      ul.appendChild(h('li', x.active ? '' : 'off', (x.name ? x.name + ' · ' : '') + x.item + ' · engine ' + x.level + ' · ' + (x.known ? '+' + eur(x.value) + '/day' : 'no price') + wtxt + (x.active ? '' : (x.disabled ? ' · disabled in the game, not counted' : ' · over your limit, not counted')) + (x.full ? ' · storage full, empty it to keep producing' : '')));
+      var wtxt = x.workers && x.workersValue != null ? ' · workers ' + (x.workersValue >= 0 ? '+' : '−') + eur(Math.abs(x.workersValue)) : '';
+      ul.appendChild(h('li', x.active ? '' : 'off', x.item + ' · engine ' + x.level + ' · ' + (x.known ? '+' + eur(x.value) + '/day' : 'no price') + wtxt + (x.active ? '' : (x.disabled ? ' · disabled' : ' · over your limit')) + (x.full ? ' · storage full' : '')));
     });
     d.appendChild(ul); sec.appendChild(d);
   }
-  sec.appendChild(h('p','hint','Shown only: the build is chosen on the fight\'s own profit. Company and work income are per day; the fight counts once (' + (c.pill ? GAME.pillHours + 'h pill window' : GAME.dayHours + 'h') + '). ' + (eco.workersKnown ? 'Workers: each one\'s production per hour from the game × 24, valued like the engine, minus their wages.' : 'Workers are left out: add your WarEra API token in the form to count them.')));
-  update();
+  if (!eco.workersKnown && eco.list.length) sec.appendChild(h('p','hint','Add your WarEra API token in the form to count your workers too.'));
   return sec;
 }
 

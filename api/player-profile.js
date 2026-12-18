@@ -15,24 +15,30 @@ const SKILLS = [
 // The player's companies with their automated-engine level, plus what the engine and each good need, from the
 // game config: an engine makes dailyProd production points a day (24 per level), a good takes productionPoints
 // per unit and consumes productionNeeds.
-async function loadCompanies(userId, config) {
+async function loadCompanies(userId, config, token) {
   try {
     const list = await api.company.getCompanies({ userId });
     const ids = (Array.isArray(list) ? list : list?.items ?? [])
       .map(entry => typeof entry === "string" ? entry : entry?._id)
       .filter(id => typeof id === "string" && /^[a-f0-9]{24}$/i.test(id))
       .slice(0, 30);
-    // Workers: each employee's estimate (production points and wage per hour) needs the site's API key; when the
-    // game refuses, workers stay null and the planner says so instead of guessing.
+    // Workers: the game shares employees (production points and wage per hour, companyDisabled) only with the
+    // owner's own API token. The player can send it (x-warera-token); it is used for this request only, never
+    // stored or logged, and only employees owned by this player count.
     const num = v => typeof v === "number" && Number.isFinite(v) ? v : null;
-    const [rows, staff, workStats] = await Promise.all([
+    const own = token ? createAPIClient({ apiKey: token, timeoutMs: 15000 }) : null;
+    let tokenError = null;
+    const [rows, staffAll, workStats] = await Promise.all([
       Promise.all(ids.map(companyId => api.company.getById({ companyId }).catch(() => null))),
-      Promise.all(ids.map(companyId => api.employee.getCompanyEmployees({ companyId }).catch(() => null))),
-      api.work.getStatsByUserId({ userId, days: 7 }).catch(() => null)
+      own ? own.employee.getMyEmployees().catch(error => { tokenError = Number(error?.data?.httpStatus ?? error?.cause?.status) === 401 ? "rejected" : "unavailable"; return null; }) : Promise.resolve(null),
+      own ? own.work.getStatsByUserId({ userId, days: 7 }).catch(() => null) : Promise.resolve(null)
     ]);
-    const companies = rows.map((c, i) => {
+    const staffList = Array.isArray(staffAll) ? staffAll : Array.isArray(staffAll?.items) ? staffAll.items : null;
+    const mine = staffList ? staffList.filter(e => e && (typeof e.owner === "string" ? e.owner : e.owner?._id) === userId) : null;
+    if (staffList && staffList.length && !mine.length) tokenError = "other-player";
+    const companies = rows.map(c => {
       if (!c) return null;
-      const list = Array.isArray(staff[i]) ? staff[i] : Array.isArray(staff[i]?.items) ? staff[i].items : null;
+      const list = mine && !tokenError ? mine.filter(e => (typeof e.company === "string" ? e.company : e.company?._id) === c._id) : null;
       const workers = list ? {
         count: list.length,
         ppPerHour: list.reduce((sum, e) => sum + (num(e?.estimate?.production) ?? 0), 0),
@@ -58,7 +64,7 @@ async function loadCompanies(userId, config) {
       const pp = Number(item?.productionPoints);
       if (Number.isFinite(pp) && pp > 0) goods[code] = { pp, needs: item.productionNeeds && typeof item.productionNeeds === "object" ? item.productionNeeds : null };
     }
-    return { companies, workHistory: history, production: { engineDaily, goods } };
+    return { companies, workHistory: tokenError ? null : history, workers: token ? (tokenError || (mine ? "ok" : "unavailable")) : null, production: { engineDaily, goods } };
   } catch (error) {
     console.warn("Player companies unavailable:", error?.message ?? error);
     return { companies: null };
@@ -91,7 +97,9 @@ export default async function handler(req, res) {
 
     if (!user) return res.status(404).json({ error: "Player profile not found." });
     // Companies are only loaded when asked for (?companies=1, the gear planner's daily income).
-    const companiesPromise = req.query?.companies === "1" ? loadCompanies(userId, config) : Promise.resolve(null);
+    const rawToken = req.headers?.["x-warera-token"];
+    const token = typeof rawToken === "string" && /^[\w.\-]{10,400}$/.test(rawToken.trim()) ? rawToken.trim() : null;
+    const companiesPromise = req.query?.companies === "1" ? loadCompanies(userId, config, token) : Promise.resolve(null);
     const countryId = typeof user.country === "string" ? user.country : user.country?._id;
     const muId = typeof user.mu === "string" ? user.mu : user.mu?._id;
     const [countryInfo, muInfo, memberRows] = await Promise.all([
@@ -170,7 +178,9 @@ export default async function handler(req, res) {
         };
       });
 
-    res.setHeader("Cache-Control", "public, s-maxage=120, stale-while-revalidate=600");
+    // A reply built with the player's own token is private to them: never cache it.
+    res.setHeader("Cache-Control", token ? "private, no-store" : "public, s-maxage=120, stale-while-revalidate=600");
+    if (token) res.setHeader("Vary", "x-warera-token");
     return res.status(200).json({
       profile: {
         id: user._id, username: user.username, avatarUrl: user.avatarUrl ?? null,

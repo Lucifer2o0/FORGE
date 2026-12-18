@@ -171,6 +171,7 @@ footer{background:var(--surface);border-top:1px solid var(--border);margin-top:7
 .stmt-line{display:grid;grid-template-columns:auto 1fr auto auto;align-items:center;gap:10px;padding:6px 2px;border-bottom:1px solid var(--border);cursor:pointer}
 .stmt-line small{color:var(--text-muted)}.stmt-line b{text-align:right;font-variant-numeric:tabular-nums}
 .stmt-line.plus b{color:#7fc98f}.stmt-line.minus b{color:#e07a6a}.stmt-line.off span,.stmt-line.off b{opacity:.45;text-decoration:line-through}
+.stmt-tok{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.stmt-tok .hint{flex-basis:100%;margin:0}.stmt-tok label{font-size:14px;color:var(--text-muted)}.stmt-in.wide{width:min(320px,100%)}
 .stmt-in{width:90px;padding:4px 6px;border:1px solid var(--border);border-radius:8px;background:transparent;color:inherit}
 .stmt-co summary{cursor:pointer;color:var(--text-muted)}.stmt-co ul{margin:6px 0 0;padding-left:18px;font-size:14px}.stmt-co li.off{opacity:.5}
 .skillplan{display:grid;gap:12px;margin-top:4px}
@@ -496,6 +497,27 @@ var STAT_TEXT = {
 /* Player: resolve to { username, avatarUrl, level, militaryRank, rankBonus (percent),
    skills: { attack, precision, criticalChance, criticalDamage, armor, dodge, health, hunger, lootChance } }
    skills must be the SKILL values only (without the gear the player is wearing now). */
+/* the player's own WarEra API token (optional): kept in this browser only, per player, and sent only to read
+   their workers; the reply is never cached */
+function tokenKey(id){ return 'sheikhdom.wtoken.' + id; }
+function savedToken(id){ try { return localStorage.getItem(tokenKey(id)) || ''; } catch(e){ return ''; } }
+function fetchProfile(id){
+  var tok = savedToken(id), headers = { accept:'application/json' };
+  if (tok) headers['x-warera-token'] = tok;
+  return fetch('/api/player-profile?companies=1' + (tok ? '&t=1' : '') + '&id=' + encodeURIComponent(id), { headers:headers, cache: tok ? 'no-store' : 'default' });
+}
+/* load workers again with a new token, then redraw the result on screen */
+function useToken(tok, done){
+  if (!PLAYER || !PLAYER.id) return;
+  try { if (tok) localStorage.setItem(tokenKey(PLAYER.id), tok); else localStorage.removeItem(tokenKey(PLAYER.id)); } catch(e){}
+  fetchProfile(PLAYER.id).then(function(r){ return r.json(); }).then(function(d){
+    var n = d && d.profile ? normPlayer(d.profile) : null;
+    if (n){ PLAYER.companies = n.companies; PLAYER.workers = n.workers; PLAYER.production = n.production; }
+    if (LAST) renderResult(LAST.r, LAST.c);
+    if (done) done(PLAYER.workers);
+  }).catch(function(){ if (done) done('unavailable'); });
+}
+var LAST = null;
 function loadPlayer(name){
   return fetch('/api/player-search?q=' + encodeURIComponent(name), { headers:{ accept:'application/json' } })
     .then(function(r){ if (!r.ok) throw new Error('Player search is temporarily unavailable.'); return r.json(); })
@@ -503,7 +525,7 @@ function loadPlayer(name){
       var matches = Array.isArray(data.results) ? data.results : [];
       var player = matches.find(function(x){ return String(x.username || '').toLowerCase() === name.toLowerCase(); });
       if (!player) throw new Error('Player not found. Check the username and try again.');
-      return fetch('/api/player-profile?companies=1&id=' + encodeURIComponent(player.id), { headers:{ accept:'application/json' } })
+      return fetchProfile(player.id)
         .then(function(r){ if (!r.ok) throw new Error('Could not load this player profile.'); return r.json(); })
         .then(function(data){ if (!data.profile) throw new Error('Player profile data is unavailable.'); return normPlayer(data.profile); });
     });
@@ -525,7 +547,7 @@ function normPlayer(p){
   Object.keys(raw).forEach(function(k){ var l = Number(raw[k] && raw[k].level); if (Number.isInteger(l) && l >= 0) levels[k] = l; });
   return {
     skillLevels: levels, skillConfig: p.skillConfig || null,
-    companies: Array.isArray(p.companies) ? p.companies : null, production: p.production || null,
+    companies: Array.isArray(p.companies) ? p.companies : null, production: p.production || null, workers: p.workers || null,
     eco: { energy:bar('energy'), production:bar('production'), companies:bar('companies') },
     freePoints: Math.max(0, Number(p.leveling && p.leveling.availableSkillPoints) || 0),
     id: typeof p.id === 'string' ? p.id : null,
@@ -1296,10 +1318,11 @@ function ecoIncome(m){
     return { name:co.name, item:co.itemCode, level:co.engineLevel, full:co.isFull, disabled:co.disabled === true, ppp:ppp, value:ppp == null ? 0 : pts * ppp, known:ppp != null,
              workers:wk || null, workersValue:wv };
   }).sort(function(a, b){ return b.value - a.value; });
-  /* the game marks companies over the Companies-skill limit as disabled; without that flag the limit is applied here */
+  /* the game marks companies over the Companies-skill limit as disabled (seen on their workers); without that the limit is applied here */
   var flagged = list.some(function(x){ return x.workers; });
   var limit = Math.max(0, Math.floor(Number(P.eco && P.eco.companies) || 0));
-  list.forEach(function(x, i){ x.active = flagged ? !x.disabled : (!limit || i < limit); });
+  var anyDisabled = list.some(function(x){ return x.disabled; });
+  list.forEach(function(x, i){ x.active = anyDisabled ? !x.disabled : (!limit || i < limit); });
   var engines = list.reduce(function(a, x){ return a + (x.active ? x.value : 0); }, 0);
   var workersKnown = flagged, workers = list.reduce(function(a, x){ return a + (x.active && x.workersValue != null ? x.workersValue : 0); }, 0);
   var workerCount = list.reduce(function(a, x){ return a + (x.active && x.workers ? x.workers.count : 0); }, 0);
@@ -1307,6 +1330,28 @@ function ecoIncome(m){
   var e = Number(P.eco && P.eco.energy) || 0, pr = Number(P.eco && P.eco.production) || 0;
   var actions = e * GAME.regenPerHour * GAME.dayHours / 10, work = best > 0 ? actions * pr * best : 0;
   return { list:list, engines:engines, limit:limit, flagged:flagged, workersKnown:workersKnown, workers:workers, workerCount:workerCount, work:work, actions:actions, perAction:pr, best:best, loaded:!!P.companies };
+}
+function tokenBox(eco){
+  var st = PLAYER && PLAYER.workers, has = PLAYER && PLAYER.id && savedToken(PLAYER.id);
+  var box = h('div','stmt-tok');
+  if (has && st === 'ok'){
+    box.appendChild(h('span','hint','Workers come from the game with your API token (kept in this browser only). '));
+    var forget = h('button','lnk','Forget token'); forget.type = 'button';
+    forget.addEventListener('click', function(){ forget.disabled = true; useToken('', null); });
+    box.appendChild(forget); return box;
+  }
+  var lab = h('label', null, 'Your WarEra API token'); lab.htmlFor = 'wtoken';
+  var inp = document.createElement('input'); inp.type = 'password'; inp.id = 'wtoken'; inp.className = 'stmt-in wide'; inp.autocomplete = 'off'; inp.placeholder = 'paste it here'; inp.value = '';
+  var btn = h('button','btn','Load my workers'); btn.type = 'button';
+  var msg = h('p','hint', has ? (st === 'rejected' ? 'The game refused the saved token. Paste a new one.' : st === 'other-player' ? 'That token belongs to another player.' : 'The game did not answer with the saved token. Try again.')
+                             : 'The game shares workers and their wages only with your own API token. It stays in this browser and is sent only to read your workers; the site never stores it.');
+  btn.addEventListener('click', function(){
+    var tok = inp.value.trim(); if (!tok){ inp.focus(); return; }
+    btn.disabled = true; btn.textContent = 'Loading…';
+    useToken(tok, function(s){ if (s !== 'ok'){ btn.disabled = false; btn.textContent = 'Load my workers'; } });
+  });
+  box.appendChild(lab); box.appendChild(inp); box.appendChild(btn); box.appendChild(msg);
+  return box;
 }
 function renderStatement(r, c){
   var m = c.market, pr = profitOf(r, c), eco = ecoIncome(m), prefs = netPrefs();
@@ -1325,7 +1370,7 @@ function renderStatement(r, c){
     { key:'work', label:'Your own work', v:eco.work, note:eco.best > 0 ? int(eco.actions) + ' actions × ' + f2(eco.perAction) + ' pts' : 'needs a company to value it' },
     eco.workersKnown
       ? { key:'workers', label:'Workers', v:eco.workers, note:int(eco.workerCount) + ' workers, output minus wages' }
-      : { key:'workers', label:'Workers (your estimate)', v:Number(prefs.workers) || 0, input:true, note:'the game did not share them' }
+      : { key:'workers', label:'Workers (your estimate)', v:Number(prefs.workers) || 0, input:true, note:'add your token below to get them from the game' }
   ];
   var tbl = h('div','stmt-lines');
   function on(l){ return prefs[l.key] !== false; }
@@ -1350,6 +1395,7 @@ function renderStatement(r, c){
     row.appendChild(val); if (!cb.checked) row.classList.add('off'); tbl.appendChild(row);
   });
   sec.appendChild(tbl);
+  sec.appendChild(tokenBox(eco));
   if (eco.list.length){
     var d = h('details','stmt-co'); d.appendChild(h('summary', null, 'Your companies (' + eco.list.length + (eco.limit ? ', your Companies skill runs ' + eco.limit : '') + ')'));
     var ul = h('ul');
@@ -1441,6 +1487,7 @@ function renderOptions(r, c){
 function chip6(label, val){ var c = h('div','chip6'); c.appendChild(h('span',null,label)); c.appendChild(h('b',null,val)); return c; }
 
 function renderResult(r, c){
+  LAST = { r:r, c:c };
   var box = $('result'); box.textContent = ''; box.hidden = false;
   var m = c.market, loot = c.objective === 'loot';
   var cases = r.hits * c.p.lootChance / 100, elite = r.hits * c.p.lootChance / 10000;

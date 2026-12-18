@@ -91,7 +91,26 @@
     c.style.setProperty('--mx',(e.clientX-r.left)+'px');c.style.setProperty('--my',(e.clientY-r.top)+'px');
   },{passive:true});
 
+  /* War room theme: embers rising in the hero and the final call to arms. */
+  function embers(host,n){
+    if(!host||host.querySelector('.mo-embers'))return;
+    const box=document.createElement('div');box.className='mo-embers';box.setAttribute('aria-hidden','true');
+    for(let i=0;i<n;i++){const e=document.createElement('i');const r=Math.random;
+      e.style.cssText=`left:${(r()*100).toFixed(1)}%;--s:${(2+r()*4).toFixed(1)}px;--d:${(7+r()*8).toFixed(1)}s;--delay:${(-r()*14).toFixed(1)}s;--x:${(r()*120-60).toFixed(0)}px;--h:${(380+r()*420).toFixed(0)}px`;
+      box.append(e);}
+    host.prepend(box);
+  }
+  /* Hero badge: shows how many battles are live once the home stats arrive. */
+  function heroLive(){
+    const src=document.querySelector('[data-home-stat="battles"]'),badge=document.querySelector('.hero-live'),out=badge&&badge.querySelector('[data-hero-live]');
+    if(!src||!badge)return;
+    const sync=()=>{const n=parseInt((src.textContent||'').replace(/[^\d]/g,''),10);if(n>0){out.textContent=n;badge.hidden=false;}};
+    sync();new MutationObserver(()=>setTimeout(sync,1500)).observe(src,{childList:true,characterData:true,subtree:true});
+  }
   function start(){
+    embers(document.querySelector('.family-hero'),innerWidth<620?14:28);
+    embers(document.querySelector('.home-cta'),innerWidth<620?8:16);
+    heroLive();
     setupReveal();
     document.querySelectorAll(NUM).forEach(queue);
     mo.observe(document.body,{childList:true,subtree:true,characterData:true});

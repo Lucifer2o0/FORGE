@@ -360,8 +360,9 @@ details.adv[open]{padding-bottom:12px}
           <div class="field">
             <label class="lbl" for="country">Country bonus (%)</label>
             <input id="country" type="number" inputmode="decimal" min="-100" step="0.1" placeholder="e.g. 50" required aria-describedby="country-h country-e">
-            <span class="hint" id="country-h">All your battle bonuses added together: country, orders, MU, alliance… It can be negative (no capital link is −25).</span>
+            <span class="hint" id="country-h">All your battle bonuses added together: country, orders, MU, alliance… It can be negative (no capital link is −25). The game caps the total at 105% (135% in a revolt).</span>
             <span class="err" id="country-e" hidden></span>
+            <label class="check"><input type="checkbox" id="revolt"><span>Revolt battle <small>(bonus cap 135% instead of 105%)</small></span></label>
           </div>
 
           <div class="field">
@@ -1000,12 +1001,14 @@ function lootItemInfo(code, m){
   var r = rarityOf(tier), name = base.charAt(0).toUpperCase() + base.slice(1);
   return { name: (r ? r.label + ' ' : '') + name.toLowerCase(), price: price };
 }
+/* the game caps all battle bonuses together at 105%, or 135% in a revolt */
+function bonusCap(){ var r = document.getElementById('revolt'); return r && r.checked ? 135 : 105; }
 function applyBattleSide(){
   if (!BATTLE) return;
   var side = BATTLE.sides.find(function(s){ return s.side === BATTLE_SIDE; }) || BATTLE.sides[0];
   var total = 0;
   side.items.forEach(function(it){ if (it.on) total += it.percent; });
-  total = Math.max(-100, Math.round(total * 10) / 10);
+  total = Math.min(bonusCap(), Math.max(-100, Math.round(total * 10) / 10));
   $('country').value = String(total);
   $('country').removeAttribute('aria-invalid'); setErr('country-e','');
   if (side.bountyPer1k > 0){ $('hasBounty').checked = true; $('bounty-box').hidden = false; $('bounty').value = String(side.bountyPer1k); }
@@ -1093,7 +1096,7 @@ function readSetup(){
   var use = { weapon:true, helmet:true, chest:true, pants:true, gloves:true, boots:true, ammo: true };   // ammo is not optional: every weapon but the knife needs it
   var pill = $('pill').checked;
   return {
-    p: PLAYER.s, rank: (PLAYER.rankBonus || 0) / 100, country: Math.max(-100, country) / 100, bounty: bounty, pill: pill,
+    p: PLAYER.s, rank: (PLAYER.rankBonus || 0) / 100, country: Math.min(bonusCap(), Math.max(-100, country)) / 100, bounty: bounty, pill: pill,
     food: $('food').value, use: use, rar: rar,
     objective: document.querySelector('input[name=obj]:checked').value,
     limit: Number($('limit').value) || 0,

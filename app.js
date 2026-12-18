@@ -616,7 +616,7 @@ function renderCombatDamageSimulator(root,profile){
   const ammoNow={10:'1.1',20:'1.2',40:'1.4'}[num(skills.attack?.ammoPercent)];if(ammoNow)ammo.value=ammoNow;
   if(num(skills.attack?.buffsPercent)>0)pill.value='1.6';else if(num(skills.attack?.debuffsPercent)>0)pill.value='0.4';
   const bonusLabel=document.createElement('label');bonusLabel.textContent='Other battle bonus % (−25 with no capital link)';
-  const bonus=document.createElement('input');bonus.type='number';bonus.min='-100';bonus.max='200';bonus.value='0';bonus.step='1';bonusLabel.append(bonus);
+  const bonus=document.createElement('input');bonus.type='number';bonus.min='-100';bonus.max='135';bonus.value='0';bonus.step='1';bonusLabel.append(bonus);
   options.append(ammoLabel,pillLabel,bonusLabel);
   const output=document.createElement('div');output.className='combat-gear-sim-output';
   const results=document.createElement('div');results.className='combat-gear-sim-results';
@@ -626,7 +626,7 @@ function renderCombatDamageSimulator(root,profile){
     const n=key=>Math.max(0,Number(controls[key].value)||0);
     const rawPrecision=n('precision');
     const rawCrit=n('critChance');
-    const attack=(n('attack')+Math.max(0,rawPrecision-100)*4)*Number(ammo.value)*Number(pill.value)*(1+n('rank')/100)*(1+Math.min(200,Math.max(-100,Number(bonus.value)||0))/100);
+    const attack=(n('attack')+Math.max(0,rawPrecision-100)*4)*Number(ammo.value)*Number(pill.value)*(1+n('rank')/100)*(1+Math.min(135,Math.max(-100,Number(bonus.value)||0))/100);
     const precision=Math.min(100,rawPrecision)/100;
     const crit=Math.min(100,rawCrit)/100;
     const critBonus=(n('critDamage')+Math.max(0,rawCrit-100)*4)/100;

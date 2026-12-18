@@ -312,3 +312,36 @@ footer::before{opacity:.5}
 }
 .empty-state{border:0!important;background:transparent!important}
 .home-market-row{background:transparent!important}
+
+/* ---------- Unit page (tony, 2026-12-18): rank members by unit damage, bigger icons ---------- */
+.community-sort{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:6px 0 14px}
+.community-sort-label{font:600 11px 'IBM Plex Sans Arabic','Segoe UI',sans-serif;letter-spacing:.14em;color:var(--text-muted);margin-right:6px}
+.community-sort-btn{
+  min-height:40px;padding:0 20px;cursor:pointer;border:1px solid rgba(200,165,122,.22);background:rgba(20,15,11,.5);
+  color:var(--accent-light);font:600 13px 'IBM Plex Sans Arabic','Segoe UI',sans-serif;letter-spacing:.08em;text-transform:uppercase;
+  clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px);transition:background .2s,color .2s,border-color .2s;
+}
+.community-sort-btn:hover{border-color:var(--ember);color:var(--gold-hi)}
+.community-sort-btn.on{background:var(--fire);color:#170D06;border-color:transparent;box-shadow:0 0 20px rgba(227,103,46,.3)}
+.community-table th{font-size:12px!important;background:rgba(20,15,11,.75)!important}
+.community-dmg-th{cursor:pointer;user-select:none;transition:color .2s}
+.community-dmg-th:hover{color:var(--gold-hi)!important}
+.community-dmg-th.on{color:var(--ember-light)!important}
+.community-dmg-th.on::after{content:" ▼";font-size:9px}
+.community-table td.community-dmg{color:var(--text-muted);font-variant-numeric:tabular-nums}
+.community-table td.community-dmg.on{color:var(--gold-hi);font-weight:700}
+.community-table td.community-dmg.on .community-cell-icon{color:var(--ember-light)}
+.community-rank{width:44px;text-align:center!important;font:700 15px 'Cinzel',Georgia,serif;color:var(--text-muted)}
+.community-rank.top1,.community-rank.top2,.community-rank.top3{color:#170D06}
+.community-rank.top1{background:radial-gradient(circle,#F3DDB0 0 13px,transparent 14px)}
+.community-rank.top2{background:radial-gradient(circle,#C9C2B6 0 13px,transparent 14px)}
+.community-rank.top3{background:radial-gradient(circle,#D08A52 0 13px,transparent 14px)}
+/* Bigger icons, same style */
+.community-table td .community-cell-icon{flex:0 0 22px!important;width:22px!important;font-size:18px!important;margin-right:4px!important}
+.community-table td>.community-cell-icon{display:inline-flex;vertical-align:-2px}
+.community-member img{width:42px!important;height:42px!important;border:1px solid rgba(200,165,122,.3)}
+.community-member strong{font-size:14px}
+.community-stat-icon{font-size:22px!important;margin-bottom:9px!important;opacity:.95!important}
+.community-unit-profile-head .community-owner-avatar{box-shadow:0 0 0 2px rgba(227,103,46,.45),0 0 26px rgba(227,103,46,.25)}
+.community-unit-rank img{width:28px!important;height:28px!important}
+@media(max-width:620px){.community-sort-label{flex-basis:100%;margin:0 0 2px}.community-sort-btn{flex:1 1 0;padding:0 8px}}

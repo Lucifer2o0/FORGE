@@ -79,12 +79,15 @@ export default async function handler(req,res){
       const eco=["energy","production","companies","management"].reduce((sum,key)=>sum+(finite(skills?.[key]?.level)??0),0);
       return {
         id:userId,username:user.username??"Unknown player",avatar:user.avatarUrl??null,level:finite(user.leveling?.level),
-        health:{current:finite(skills?.health?.currentBarValue),max:finite(gameSettings?.maxHealth??config?.maxHealth??skills?.health?.value)},
-        hunger:{current:finite(skills?.hunger?.currentBarValue),max:finite(gameSettings?.maxHunger??config?.maxHunger??skills?.hunger?.value)},
+        // Max bars are the player's own totals (base + skills + strategic bonus), as the game's profile shows them.
+        health:{current:finite(skills?.health?.currentBarValue),max:finite(skills?.health?.total??skills?.health?.value??gameSettings?.maxHealth)},
+        hunger:{current:finite(skills?.hunger?.currentBarValue),max:finite(skills?.hunger?.total??skills?.hunger?.value??gameSettings?.maxHunger)},
         build:combat===eco?"Balanced":combat>eco?"War":"Eco",
         pill:{status:pillStatus,active:buffCodes.length>0,codes:buffCodes},
         skillsReset:{available:freeResets>0?true:resetReadyAt?Date.now()>=new Date(resetReadyAt).getTime():null,readyAt:freeResets>0?new Date().toISOString():resetReadyAt,lastResetAt:resetAt,freeResets},
-        damage:finite(row?.totalDamagesCount)
+        damage:finite(row?.totalDamagesCount),
+        monthlyDamage:finite(row?.monthlyDamagesCount),
+        weeklyDamage:finite(row?.weeklyDamagesCount)
       };
     });
     const validMembers=members.filter(Boolean).sort((a,b)=>(b.damage??0)-(a.damage??0));

@@ -82,3 +82,27 @@ nav.main a[aria-current="page"]::after{transform:scaleX(1)}
 .stmt-tile.total{border-color:var(--ember);box-shadow:0 0 24px -6px rgba(227,103,46,.45)}
 .gtab tfoot td{color:var(--gold-hi)}
 footer{border-top:1px solid transparent;border-image:linear-gradient(90deg,transparent,rgba(227,103,46,.55),rgba(200,165,122,.6),rgba(227,103,46,.55),transparent) 1}
+
+/* Round 2 (tony): fire up both edges of the screen, header and cards blend into the background. */
+body::after{inset:0;transform-origin:50% 100%;animation:fireFlicker 3.6s ease-in-out infinite alternate;
+  background:
+    radial-gradient(60% 55% at 0% 100%,rgba(227,103,46,.30),transparent 70%),
+    radial-gradient(60% 55% at 100% 100%,rgba(227,103,46,.30),transparent 70%),
+    radial-gradient(22% 70% at 0% 70%,rgba(158,52,24,.30),transparent 75%),
+    radial-gradient(22% 70% at 100% 70%,rgba(158,52,24,.30),transparent 75%),
+    radial-gradient(14% 45% at 0% 40%,rgba(255,140,60,.10),transparent 80%),
+    radial-gradient(14% 45% at 100% 40%,rgba(255,140,60,.10),transparent 80%),
+    linear-gradient(90deg,rgba(227,103,46,.16),transparent 9vw,transparent calc(100% - 9vw),rgba(227,103,46,.16))}
+@keyframes fireFlicker{0%{opacity:.78;transform:scaleY(1)}35%{opacity:1;transform:scaleY(1.03)}60%{opacity:.86;transform:scaleY(.99)}100%{opacity:.98;transform:scaleY(1.02)}}
+.mo-sidefire{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden}
+.mo-sidefire>div{position:absolute;top:0;bottom:0;width:clamp(70px,13vw,240px)}
+.mo-sidefire>div:first-child{left:0}.mo-sidefire>div:last-child{right:0}
+.mo-sidefire i{position:absolute;bottom:-14px;width:var(--s,4px);height:var(--s,4px);border-radius:50%;background:radial-gradient(circle,#FFE2B0 0,#FF8A3C 45%,rgba(227,103,46,0) 70%);opacity:0;animation:ember var(--d,10s) linear var(--delay,0s) infinite}
+@keyframes ember{0%{opacity:0;transform:translate3d(0,0,0)}10%{opacity:.95}70%{opacity:.6}100%{opacity:0;transform:translate3d(var(--x,30px),calc(-1 * var(--h,620px)),0)}}
+header.top{border-image:none;border-bottom:1px solid rgba(200,165,122,.10);background:linear-gradient(180deg,rgba(13,10,8,.72),rgba(13,10,8,.25));-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+footer{background:transparent;border-image:none;border-top:1px solid rgba(200,165,122,.10)}
+.card,.stmt,.tbl,.gate-card,.pick-card,.stmt-tile{background:linear-gradient(160deg,rgba(32,24,17,.55),rgba(14,11,8,.38));border-color:rgba(200,165,122,.14)}
+.card{border-image:none;border-top:1px solid rgba(227,103,46,.35)}
+/* Inside the site's page (iframe): no second fire layer, let the page behind show. */
+.mo-embed body::after{display:none}
+.mo-embed,.mo-embed body{background:transparent}

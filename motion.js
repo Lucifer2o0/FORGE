@@ -107,7 +107,20 @@
     const sync=()=>{const n=parseInt((src.textContent||'').replace(/[^\d]/g,''),10);if(n>0){out.textContent=n;badge.hidden=false;}};
     sync();new MutationObserver(()=>setTimeout(sync,1500)).observe(src,{childList:true,characterData:true,subtree:true});
   }
+  /* Embers rising up both edges of the screen, on every page. */
+  function sideFire(){
+    if(document.querySelector('.mo-sidefire'))return;
+    const wrap=document.createElement('div');wrap.className='mo-sidefire';wrap.setAttribute('aria-hidden','true');
+    const n=innerWidth<620?7:16;
+    for(const side of [0,1]){const strip=document.createElement('div');
+      for(let i=0;i<n;i++){const e=document.createElement('i'),r=Math.random;
+        e.style.cssText=`left:${(r()*100).toFixed(1)}%;--s:${(2+r()*4.5).toFixed(1)}px;--d:${(8+r()*9).toFixed(1)}s;--delay:${(-r()*17).toFixed(1)}s;--x:${(side?-1:1)*(r()*70).toFixed(0)}px;--h:${(innerHeight*(.55+r()*.5)).toFixed(0)}px`;
+        strip.append(e);}
+      wrap.append(strip);}
+    document.body.append(wrap);
+  }
   function start(){
+    sideFire();
     embers(document.querySelector('.family-hero'),innerWidth<620?14:28);
     embers(document.querySelector('.home-cta'),innerWidth<620?8:16);
     heroLive();

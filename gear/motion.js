@@ -30,7 +30,21 @@
   const queue=new Set();let raf=0;
   const flush=()=>{raf=0;queue.forEach(el=>{if(el.isConnected)animate(el);});queue.clear();};
   const add=el=>{queue.add(el);if(!raf)raf=requestAnimationFrame(flush);};
+  function sideFire(){
+    if(document.querySelector('.mo-sidefire'))return;
+    const wrap=document.createElement('div');wrap.className='mo-sidefire';wrap.setAttribute('aria-hidden','true');
+    const n=innerWidth<620?7:16;
+    for(const side of [0,1]){const strip=document.createElement('div');
+      for(let i=0;i<n;i++){const e=document.createElement('i'),r=Math.random;
+        e.style.cssText=`left:${(r()*100).toFixed(1)}%;--s:${(2+r()*4.5).toFixed(1)}px;--d:${(8+r()*9).toFixed(1)}s;--delay:${(-r()*17).toFixed(1)}s;--x:${(side?-1:1)*(r()*70).toFixed(0)}px;--h:${(innerHeight*(.55+r()*.5)).toFixed(0)}px`;
+        strip.append(e);}
+      wrap.append(strip);}
+    document.body.append(wrap);
+  }
+  const embedded=window.self!==window.top;
+  if(embedded)document.documentElement.classList.add('mo-embed');
   function start(){
+    if(!embedded)sideFire();
     const root=document.getElementById('result')||document.body;
     new MutationObserver(list=>list.forEach(m=>m.addedNodes.forEach(n=>{
       if(n.nodeType!==1)return;

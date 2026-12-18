@@ -971,14 +971,14 @@ function optimize(c){
   if (needOk && best && !bestOk){ var cutL = full(cheapest); cutL.overLimit = true; cutL.filtered = true; return cutL; }
   var res = full((loot ? bestOk : best) || cheapest);
   /* Damage-or-net scale, as a floor on the day's net (fight profit + companies & work):
-     0 = net at least 0, +10 = the highest net reachable, −10 = no floor (the strongest build); steps in between
-     move the floor evenly. The pick is always the most damage above the floor, cheaper on ties, so no build
+     0 = net at least 0, +10 = the highest net reachable, −10 = no floor (the strongest build). Toward +10 the floor
+     moves evenly; toward −10 the allowed loss halves with every step back from −10 (−9 = half the strongest build's loss). The pick is always the most damage above the floor, cheaper on ties, so no build
      ever pays more for the same damage. */
   var scaled = null;
   if (c.objective === 'dmgprofit' && best && most){
     if (!c.scaleRef){
       var zero = Math.min(mostProfit, Math.max(bestPf, -(c.ecoNet || 0))), s10 = c.scale / 10;
-      c.scaleRef = { floor: s10 >= 0 ? zero + (mostProfit - zero) * s10 : zero + (bestPf - zero) * -s10 };
+      c.scaleRef = { floor: s10 >= 0 ? zero + (mostProfit - zero) * s10 : zero + (bestPf - zero) * Math.pow(2, -(10 + c.scale)) };
       if (c.scale >= 10) c.scaleRef.floor = mostProfit;
       if (c.scale <= -10) c.scaleRef.floor = -Infinity;
     }

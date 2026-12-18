@@ -22,11 +22,32 @@ async function loadCompanies(userId, config) {
       .map(entry => typeof entry === "string" ? entry : entry?._id)
       .filter(id => typeof id === "string" && /^[a-f0-9]{24}$/i.test(id))
       .slice(0, 30);
-    const rows = await Promise.all(ids.map(companyId => api.company.getById({ companyId }).catch(() => null)));
-    const companies = rows.filter(Boolean).map(c => ({
-      id: c._id, name: typeof c.name === "string" ? c.name.slice(0, 60) : "", itemCode: c.itemCode ?? null,
-      engineLevel: Number(c.activeUpgradeLevels?.automatedEngine) || 0, isFull: c.isFull === true
-    }));
+    // Workers: each employee's estimate (production points and wage per hour) needs the site's API key; when the
+    // game refuses, workers stay null and the planner says so instead of guessing.
+    const num = v => typeof v === "number" && Number.isFinite(v) ? v : null;
+    const [rows, staff, workStats] = await Promise.all([
+      Promise.all(ids.map(companyId => api.company.getById({ companyId }).catch(() => null))),
+      Promise.all(ids.map(companyId => api.employee.getCompanyEmployees({ companyId }).catch(() => null))),
+      api.work.getStatsByUserId({ userId, days: 7 }).catch(() => null)
+    ]);
+    const companies = rows.map((c, i) => {
+      if (!c) return null;
+      const list = Array.isArray(staff[i]) ? staff[i] : Array.isArray(staff[i]?.items) ? staff[i].items : null;
+      const workers = list ? {
+        count: list.length,
+        ppPerHour: list.reduce((sum, e) => sum + (num(e?.estimate?.production) ?? 0), 0),
+        wagePerHour: list.reduce((sum, e) => sum + (num(e?.estimate?.wage) ?? num(e?.wage) ?? 0), 0),
+        disabled: list.some(e => e?.companyDisabled === true)
+      } : null;
+      return {
+        id: c._id, name: typeof c.name === "string" ? c.name.slice(0, 60) : "", itemCode: c.itemCode ?? null,
+        engineLevel: Number(c.activeUpgradeLevels?.automatedEngine) || 0, isFull: c.isFull === true,
+        disabled: c.disabled === true || c.isDisabled === true || workers?.disabled === true, workers
+      };
+    }).filter(Boolean);
+    // Daily production history (what the game actually logged: engine, own work, employees, wages), last 7 days.
+    const history = (Array.isArray(workStats) ? workStats : Array.isArray(workStats?.items) ? workStats.items : null)
+      ?.map(d => ({ day: d.dailyDate ?? null, total: num(d.total), engine: num(d.automatedEngine), selfWork: num(d.selfWork), employees: num(d.employeeProd), wage: num(d.wage) })) ?? null;
     const engineDaily = {};
     for (const [level, row] of Object.entries(config?.upgradesConfig?.automatedEngine?.levels ?? {})) {
       const daily = Number(row?.stats?.dailyProd);
@@ -37,7 +58,7 @@ async function loadCompanies(userId, config) {
       const pp = Number(item?.productionPoints);
       if (Number.isFinite(pp) && pp > 0) goods[code] = { pp, needs: item.productionNeeds && typeof item.productionNeeds === "object" ? item.productionNeeds : null };
     }
-    return { companies, production: { engineDaily, goods } };
+    return { companies, workHistory: history, production: { engineDaily, goods } };
   } catch (error) {
     console.warn("Player companies unavailable:", error?.message ?? error);
     return { companies: null };

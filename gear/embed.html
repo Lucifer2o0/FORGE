@@ -1291,15 +1291,22 @@ function ecoIncome(m){
   var P = PLAYER || {}, prod = P.production || {}, goods = prod.goods, daily = prod.engineDaily || {};
   var list = (P.companies || []).map(function(co){
     var ppp = profitPerPoint(co.itemCode, m, goods), pts = Number(daily[co.engineLevel]) || 0;
-    return { name:co.name, item:co.itemCode, level:co.engineLevel, full:co.isFull, ppp:ppp, value:ppp == null ? 0 : pts * ppp, known:ppp != null };
+    /* workers: production points and wages per hour from the game, for 24 hours */
+    var wk = co.workers, wv = wk && ppp != null ? wk.ppPerHour * 24 * ppp - wk.wagePerHour * 24 : null;
+    return { name:co.name, item:co.itemCode, level:co.engineLevel, full:co.isFull, disabled:co.disabled === true, ppp:ppp, value:ppp == null ? 0 : pts * ppp, known:ppp != null,
+             workers:wk || null, workersValue:wv };
   }).sort(function(a, b){ return b.value - a.value; });
+  /* the game marks companies over the Companies-skill limit as disabled; without that flag the limit is applied here */
+  var flagged = list.some(function(x){ return x.workers; });
   var limit = Math.max(0, Math.floor(Number(P.eco && P.eco.companies) || 0));
-  list.forEach(function(x, i){ x.active = !limit || i < limit; });
+  list.forEach(function(x, i){ x.active = flagged ? !x.disabled : (!limit || i < limit); });
   var engines = list.reduce(function(a, x){ return a + (x.active ? x.value : 0); }, 0);
+  var workersKnown = flagged, workers = list.reduce(function(a, x){ return a + (x.active && x.workersValue != null ? x.workersValue : 0); }, 0);
+  var workerCount = list.reduce(function(a, x){ return a + (x.active && x.workers ? x.workers.count : 0); }, 0);
   var best = list.reduce(function(a, x){ return x.ppp != null && x.ppp > a ? x.ppp : a; }, 0);
   var e = Number(P.eco && P.eco.energy) || 0, pr = Number(P.eco && P.eco.production) || 0;
   var actions = e * GAME.regenPerHour * GAME.dayHours / 10, work = best > 0 ? actions * pr * best : 0;
-  return { list:list, engines:engines, limit:limit, work:work, actions:actions, perAction:pr, best:best, loaded:!!P.companies };
+  return { list:list, engines:engines, limit:limit, flagged:flagged, workersKnown:workersKnown, workers:workers, workerCount:workerCount, work:work, actions:actions, perAction:pr, best:best, loaded:!!P.companies };
 }
 function renderStatement(r, c){
   var m = c.market, pr = profitOf(r, c), eco = ecoIncome(m), prefs = netPrefs();
@@ -1316,7 +1323,9 @@ function renderStatement(r, c){
     { key:'bounty', label:'Bounty', v:pr.bounty },
     { key:'engines', label:'Company engines', v:eco.engines, note:!eco.loaded ? 'companies unavailable' : !eco.list.length ? 'no companies' : '' },
     { key:'work', label:'Your own work', v:eco.work, note:eco.best > 0 ? int(eco.actions) + ' actions × ' + f2(eco.perAction) + ' pts' : 'needs a company to value it' },
-    { key:'workers', label:'Workers (your estimate)', v:Number(prefs.workers) || 0, input:true }
+    eco.workersKnown
+      ? { key:'workers', label:'Workers', v:eco.workers, note:int(eco.workerCount) + ' workers, output minus wages' }
+      : { key:'workers', label:'Workers (your estimate)', v:Number(prefs.workers) || 0, input:true, note:'the game did not share them' }
   ];
   var tbl = h('div','stmt-lines');
   function on(l){ return prefs[l.key] !== false; }
@@ -1345,11 +1354,12 @@ function renderStatement(r, c){
     var d = h('details','stmt-co'); d.appendChild(h('summary', null, 'Your companies (' + eco.list.length + (eco.limit ? ', your Companies skill runs ' + eco.limit : '') + ')'));
     var ul = h('ul');
     eco.list.forEach(function(x){
-      ul.appendChild(h('li', x.active ? '' : 'off', (x.name ? x.name + ' · ' : '') + x.item + ' · engine ' + x.level + ' · ' + (x.known ? '+' + eur(x.value) + '/day' : 'no price') + (x.active ? '' : ' · over your limit, not counted') + (x.full ? ' · storage full, empty it to keep producing' : '')));
+      var wtxt = x.workers ? ' · ' + x.workers.count + ' workers ' + (x.workersValue == null ? '(no price)' : (x.workersValue >= 0 ? '+' : '−') + eur(Math.abs(x.workersValue)) + '/day') : '';
+      ul.appendChild(h('li', x.active ? '' : 'off', (x.name ? x.name + ' · ' : '') + x.item + ' · engine ' + x.level + ' · ' + (x.known ? '+' + eur(x.value) + '/day' : 'no price') + wtxt + (x.active ? '' : (x.disabled ? ' · disabled in the game, not counted' : ' · over your limit, not counted')) + (x.full ? ' · storage full, empty it to keep producing' : '')));
     });
     d.appendChild(ul); sec.appendChild(d);
   }
-  sec.appendChild(h('p','hint','Shown only: the build is chosen on the fight\'s own profit. Company and work income are per day; the fight counts once (' + (c.pill ? GAME.pillHours + 'h pill window' : GAME.dayHours + 'h') + '). Workers\' output minus wages needs your private game token, so type it in yourself.'));
+  sec.appendChild(h('p','hint','Shown only: the build is chosen on the fight\'s own profit. Company and work income are per day; the fight counts once (' + (c.pill ? GAME.pillHours + 'h pill window' : GAME.dayHours + 'h') + '). ' + (eco.workersKnown ? 'Workers: each one\'s production per hour from the game × 24, valued like the engine, minus their wages.' : 'Workers: the game did not share them right now, so type their daily profit in yourself.')));
   update();
   return sec;
 }

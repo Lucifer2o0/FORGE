@@ -341,11 +341,9 @@ html,body{background:transparent!important;min-height:0!important;height:auto!im
           <div class="field">
             <span class="lbl" id="obj-l">Build objective</span>
             <div class="seg" role="radiogroup" aria-labelledby="obj-l">
-              <label><input type="radio" name="obj" value="damage" checked><span><i class="ico"><svg class="ic" aria-hidden="true"><use href="#i-damage"/></svg></i><i style="font-style:normal"><b>BEST VALUE</b><small>Most damage, weighted by profit or loss: damage × (1 + λ·net ÷ cost)</small></i></span></label>
+              <label><input type="radio" name="obj" value="dmgprofit" checked><span><i class="ico"><svg class="ic" aria-hidden="true"><use href="#i-damage"/></svg></i><i style="font-style:normal"><b>MAX DAMAGE FOR PROFIT</b><small>The most damage whose profit is at least your minimum profit</small></i></span></label>
               <label><input type="radio" name="obj" value="maxdmg"><span><i class="ico"><svg class="ic" aria-hidden="true"><use href="#i-damage"/></svg></i><i style="font-style:normal"><b>MAX DAMAGE</b><small>The most damage your money limit allows, whatever it costs</small></i></span></label>
-              <label><input type="radio" name="obj" value="dmgprofit"><span><i class="ico"><svg class="ic" aria-hidden="true"><use href="#i-damage"/></svg></i><i style="font-style:normal"><b>MAX DAMAGE FOR PROFIT</b><small>The most damage whose profit is at least your minimum profit</small></i></span></label>
               <label><input type="radio" name="obj" value="profit"><span><i class="ico"><svg class="ic" aria-hidden="true"><use href="#i-loot"/></svg></i><i style="font-style:normal"><b>MAX PROFIT</b><small>Earns the most: war spoils + cases + bounty − cost</small></i></span></label>
-              <label><input type="radio" name="obj" value="loot"><span><i class="ico"><svg class="ic" aria-hidden="true"><use href="#i-loot"/></svg></i><i style="font-style:normal"><b>MAX LOOT</b><small>Most hits, so most cases</small></i></span></label>
             </div>
           </div>
 
@@ -365,13 +363,6 @@ html,body{background:transparent!important;min-height:0!important;height:auto!im
             <label class="check" style="margin-top:8px"><input type="checkbox" id="lim-pill" checked><span>Count the pill in the limit</span></label>
             <label class="check"><input type="checkbox" id="lim-ammo" checked><span>Count ammo in the limit</span></label>
             <label class="check"><input type="checkbox" id="lim-food" checked><span>Count food in the limit</span></label>
-          </div>
-
-
-          <div class="field">
-            <label class="lbl" for="lambda">Financial weight λ</label>
-            <input id="lambda" type="number" inputmode="decimal" min="0" step="0.05" value="1">
-            <span class="hint">Best value = damage × (1 + λ × net profit ÷ cost). 0 = damage only; higher = profit and losses count more.</span>
           </div>
 
           <div class="field">
@@ -1009,7 +1000,7 @@ function readSetup(){
     limitPill: $('lim-pill').checked, limitAmmo: $('lim-ammo').checked, limitFood: $('lim-food').checked,
     minProfit: $('minProfit').value.trim() === '' || !isFinite(Number($('minProfit').value)) ? GAME.maxLoss : Number($('minProfit').value),
     maxPerK: Number($('maxPerK').value) || 0, maxSets: Number($('maxSets').value) || 0,
-    lambda: $('lambda').value.trim() === '' ? NaN : Number($('lambda').value)
+    lambda: NaN   // the λ field was removed with the Best value objective; the Value column uses the default weight
   };
 }
 
@@ -1362,7 +1353,7 @@ function renderOptions(r, c){
   });
   t.appendChild(tb);
   var tw = h('div','tbl'); tw.appendChild(t); wrap.appendChild(tw);
-  wrap.appendChild(h('p','hint','"Pay" is what you buy up front (whole items). "Cost" is the part you wear out. Value = the build score, damage × (1 + λ × net profit ÷ cost), scaled so the best value is 100. "Extra cost per extra 1K" is what each step up costs for the ' + unit + ' it adds.'));
+  wrap.appendChild(h('p','hint','"Pay" is what you buy up front (whole items). "Cost" is the part you wear out. Value = damage weighted by net profit ÷ cost, scaled so the best value is 100. "Extra cost per extra 1K" is what each step up costs for the ' + unit + ' it adds.'));
   return wrap;
 }
 function chip6(label, val){ var c = h('div','chip6'); c.appendChild(h('span',null,label)); c.appendChild(h('b',null,val)); return c; }

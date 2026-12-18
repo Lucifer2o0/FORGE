@@ -1163,3 +1163,18 @@ a.bt-hit:hover{background:#201910}
   .war-front-card .war-country-meta{margin-top:0}
   .war-front-card .war-vs-score b{font-size:20px}
 }
+
+/* Declutter (2026-12-18): one title per page, no repeated workspace header, short disclaimer in the footer. */
+.main-card>.card-head{display:none}
+.page-heading{padding-bottom:18px}
+.page-heading h1 span:empty{display:none}
+.home-stat-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:620px){.home-stat-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.community-page-head{justify-content:flex-end}
+.war-front-foot span:empty{display:none}
+footer{flex-wrap:wrap}
+.footer-note{flex-basis:100%;margin:6px 0 0;font-size:11px;letter-spacing:.04em;color:var(--text-muted);opacity:.75}
+.war-front-foot,.home-war-foot{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.war-front-foot .war-front-open,.home-war-foot .home-war-open{margin:0;padding:0}
+.home-tool-card{min-height:0}
+@media(max-width:620px){.home-stat:last-child{grid-column:auto}}

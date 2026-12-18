@@ -161,6 +161,9 @@ footer{background:var(--surface);border-top:1px solid var(--border);margin-top:7
 .chip6 span{font-size:12px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--text-muted)}
 .chip6 b{font-size:20px;font-weight:600;color:var(--text);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 @media (max-width:560px){table.gtab{min-width:0;font-size:14px}.gtab .pc{display:none}.gtab th,.gtab td{padding-left:10px;padding-right:10px}.gtab td .badge{display:table;margin:0 0 4px}}
+.field input[type=range]{width:100%;accent-color:var(--accent,#c9a46a);margin:6px 0 0}
+.scale-ends{display:flex;justify-content:space-between;font-size:12px;color:var(--text-muted)}
+#scale-v{margin-left:8px;color:var(--text);font-variant-numeric:tabular-nums}
 .res-sum{display:flex;flex-wrap:wrap;gap:8px 24px;list-style:none;margin:0;padding:0}
 .res-sum li{display:grid;gap:2px}.res-sum span{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-muted)}.res-sum b{font-size:22px;font-variant-numeric:tabular-nums;color:var(--accent-light)}
 .adv .stack{margin:10px 0}
@@ -356,16 +359,17 @@ html,body{background:transparent!important;min-height:0!important;height:auto!im
           <div class="field">
             <span class="lbl" id="obj-l">Build objective</span>
             <div class="seg" role="radiogroup" aria-labelledby="obj-l">
-              <label><input type="radio" name="obj" value="dmgprofit" checked><span><i class="ico"><svg class="ic" aria-hidden="true"><use href="#i-damage"/></svg></i><i style="font-style:normal"><b>MAX DAMAGE FOR PROFIT</b><small>The most damage whose daily net is at least your minimum</small></i></span></label>
+              <label><input type="radio" name="obj" value="dmgprofit" checked><span><i class="ico"><svg class="ic" aria-hidden="true"><use href="#i-damage"/></svg></i><i style="font-style:normal"><b>MAX DAMAGE FOR PROFIT</b><small>Balance damage and daily net with the scale below</small></i></span></label>
               <label><input type="radio" name="obj" value="maxdmg"><span><i class="ico"><svg class="ic" aria-hidden="true"><use href="#i-damage"/></svg></i><i style="font-style:normal"><b>MAX DAMAGE</b><small>The most damage your money limit allows, whatever it costs</small></i></span></label>
               <label><input type="radio" name="obj" value="profit"><span><i class="ico"><svg class="ic" aria-hidden="true"><use href="#i-loot"/></svg></i><i style="font-style:normal"><b>MAX PROFIT</b><small>Earns the most: war spoils + cases + bounty − cost</small></i></span></label>
             </div>
           </div>
 
-          <div class="field">
-            <label class="lbl" for="minProfit">Minimum net per day (€)</label>
-            <input id="minProfit" type="number" inputmode="decimal" step="0.01" value="0" placeholder="0">
-            <span class="hint">Net = fight + companies &amp; work. Negative = most you accept to lose.</span>
+          <div class="field" id="scale-f">
+            <label class="lbl" for="scale">Damage or net <output id="scale-v" for="scale">0</output></label>
+            <input id="scale" type="range" min="-10" max="10" step="1" value="0" aria-describedby="scale-h">
+            <div class="scale-ends" aria-hidden="true"><span>−10 most damage</span><span>0 net ≥ 0</span><span>+10 most net</span></div>
+            <span class="hint" id="scale-h">0 = no daily loss. Each point is the cheapest build for its damage.</span>
           </div>
 
           <details class="adv">
@@ -688,6 +692,7 @@ function spoilsFor(dmg, c){
    λ = 0 ranks by damage alone; a larger λ rewards builds that pay for themselves and penalises losses in
    proportion to their size. A loss bigger than the user's limit (the minimum-profit field) is rejected before
    scoring. Every build is scored over the same window, rounds and market prices. */
+function scaleOk(pf, c){ return !c.scaleRef || pf >= c.scaleRef.floor - 1e-9; }
 function buildScore(D, N, C, lambda){
   var R = Math.min(GAME.scoreMaxR, N / Math.max(C, GAME.minScoreCost));
   return D * Math.max(0, 1 + lambda * R);
@@ -872,7 +877,7 @@ function optimize(c){
   var lambda = Number.isFinite(c.lambda) && c.lambda >= 0 ? c.lambda : GAME.scoreLambda;
   var value = null, valueScore = -1, valueUp = Infinity;
   var bands = {}, bandStep = Math.log(1.04);
-  var most = null, mostProfit = -Infinity, fitLimit = false;
+  var most = null, mostProfit = -Infinity, fitLimit = false, mostDmg = 0, bestDmg = 0, bestPf = 0;
   var bestOk = null, okScore = -1, okCost = Infinity;   // strongest build inside the loss limit (Max loot)
   scan(function(score, cost, sel, upfront, X){
     if (upfront < cheapestCost){ cheapestCost = upfront; cheapest = sel.slice(); }
@@ -883,10 +888,10 @@ function optimize(c){
     var pf = profitFast(X.dmg, X.hits, cost, c);
     /* the strongest build (Max damage) ignores the loss limit; every other pick respects it */
     var eps = 1e-9 * Math.max(1, score);
-    if (score > bestScore + eps || (Math.abs(score - bestScore) <= eps && cost < bestCost)){ bestScore = score; bestCost = cost; best = sel.slice(); }
+    if (score > bestScore + eps || (Math.abs(score - bestScore) <= eps && cost < bestCost)){ bestScore = score; bestCost = cost; best = sel.slice(); bestDmg = X.dmg; bestPf = pf; }
     if (pf < minProfit) return;
     if (score > okScore + eps || (Math.abs(score - okScore) <= eps && cost < okCost)){ okScore = score; okCost = cost; bestOk = sel.slice(); }
-    if (pf > mostProfit){ mostProfit = pf; most = sel.slice(); }
+    if (pf > mostProfit){ mostProfit = pf; most = sel.slice(); mostDmg = X.dmg; }
     var v = buildScore(X.dmg, pf, cost, lambda), veps = 1e-9 * Math.max(1, v);
     if (v > valueScore + veps || (Math.abs(v - valueScore) <= veps && upfront < valueUp)){ valueScore = v; valueUp = upfront; value = sel.slice(); }
     var key = cost > 0 ? Math.floor(Math.log(cost) / bandStep) : -1e9, b = bands[key];
@@ -901,7 +906,29 @@ function optimize(c){
   var needOk = loot || c.objective === 'dmgprofit';
   if (needOk && best && !bestOk){ var cutL = full(cheapest); cutL.overLimit = true; cutL.filtered = true; return cutL; }
   var res = full((loot ? bestOk : best) || cheapest);
-  var okRes = c.objective === 'dmgprofit' && bestOk ? full(bestOk) : null;
+  /* Damage-or-net scale, as a floor on the day's net (fight profit + companies & work):
+     0 = net at least 0, +10 = the highest net reachable, −10 = no floor (the strongest build); steps in between
+     move the floor evenly. The pick is always the most damage above the floor, cheaper on ties, so no build
+     ever pays more for the same damage. */
+  var scaled = null;
+  if (c.objective === 'dmgprofit' && best && most){
+    if (!c.scaleRef){
+      var zero = Math.min(mostProfit, Math.max(bestPf, -(c.ecoNet || 0))), s10 = c.scale / 10;
+      c.scaleRef = { floor: s10 >= 0 ? zero + (mostProfit - zero) * s10 : zero + (bestPf - zero) * -s10 };
+      if (c.scale >= 10) c.scaleRef.floor = mostProfit;
+      if (c.scale <= -10) c.scaleRef.floor = -Infinity;
+    }
+    var fl = c.scaleRef.floor - 1e-9, sBest = -1, sCost = Infinity;
+    scan(function(score, cost, sel, upfront, X){
+      if (upfront > limit) return;
+      if (X.dmg > 0 && cost / (X.dmg / 1000) > maxPerK) return;
+      if (X.wearO > maxSets) return;
+      if (profitFast(X.dmg, X.hits, cost, c) < fl) return;
+      var e = 1e-9 * Math.max(1, score);
+      if (score > sBest + e || (Math.abs(score - sBest) <= e && cost < sCost)){ sBest = score; sCost = cost; scaled = sel.slice(); }
+    });
+  }
+  var okRes = scaled ? full(scaled) : c.objective === 'dmgprofit' && bestOk ? full(bestOk) : null;
   res.overLimit = overLimit;
   if (overLimit) return res;
   if (!value){
@@ -991,6 +1018,13 @@ function openPlayer(name){
 /* the game caps all battle bonuses together at 135% (105% outside a revolt): the player types what applies, up to 135 */
 function bonusCap(){ return 135; }
 
+function scaleUi(){
+  var sc = $('scale'); if (!sc) return;
+  var show = function(){ $('scale-v').textContent = (sc.value > 0 ? '+' : '') + sc.value; var o = document.querySelector('input[name=obj]:checked'); $('scale-f').hidden = !!o && o.value !== 'dmgprofit'; };
+  sc.addEventListener('input', show);
+  document.querySelectorAll('input[name=obj]').forEach(function(x){ x.addEventListener('change', show); });
+  show();
+}
 function readSetup(){
   var ok = true;
   setErr('country-e',''); setErr('bounty-e',''); setErr('build-err','');
@@ -1013,7 +1047,8 @@ function readSetup(){
     limit: Number($('limit').value) || 0,
     rounds: Math.max(1, Math.min(5, Math.round(Number($('rounds').value) || 2))),
     limitPill: $('lim-pill').checked, limitAmmo: $('lim-ammo').checked, limitFood: $('lim-food').checked,
-    minProfit: $('minProfit').value.trim() === '' || !isFinite(Number($('minProfit').value)) ? GAME.maxLoss : Number($('minProfit').value),
+    minProfit: NaN,   // replaced by the damage-or-net scale
+    scale: Math.max(-10, Math.min(10, Math.round(Number($('scale').value) || 0))),
     maxPerK: Number($('maxPerK').value) || 0, maxSets: Number($('maxSets').value) || 0,
     lambda: NaN   // the λ field was removed with the Best value objective; the Value column uses the default weight
   };
@@ -1025,9 +1060,8 @@ function build(c){
     c.market = m;
     c.pill = Boolean(c.pill);
     dayPlan(c);
-    /* the minimum is on the day's Net: fight profit + companies & work, so the fight may lose what the companies earn back */
+    /* the scale's floor is on the day's net: fight profit + companies & work */
     var eco = ecoIncome(m); c.ecoNet = eco.engines + eco.work + (eco.workersKnown ? eco.workers : 0);
-    if (Number.isFinite(c.minProfit)){ c.minNet = c.minProfit; c.minProfit = c.minNet - c.ecoNet; }
     btn.textContent = 'Calculating…';
     return new Promise(function(done, reject){ setTimeout(function(){ try { done(optimize(c)); } catch(error) { reject(error); } }, 30); });
   }).then(function(res){
@@ -1118,7 +1152,7 @@ function objScore(r, c, fast){
   if (pf < minProfit) return -Infinity;
   if (c.objective === 'loot') return r.hits * c.p.lootChance;
   if (c.objective === 'profit') return pf;
-  if (c.objective === 'dmgprofit') return r.dmg;
+  if (c.objective === 'dmgprofit') return scaleOk(pf, c) ? r.dmg : -Infinity;
   var lambda = Number.isFinite(c.lambda) && c.lambda >= 0 ? c.lambda : GAME.scoreLambda;
   return buildScore(r.dmg, pf, r.cost, lambda);
 }
@@ -1476,6 +1510,7 @@ function renderResult(r, c){
    7. EVENTS
    ============================================================ */
 buildGearList();
+scaleUi();
 $('gate-form').addEventListener('submit', function(e){ e.preventDefault(); var n = $('username').value.trim(); if (n) openPlayer(n); });
 $('change').addEventListener('click', function(){
   PLAYER = null; $('ws').hidden = true; $('gate').hidden = false; $('result').hidden = true;

@@ -177,7 +177,9 @@ footer{background:var(--surface);border-top:1px solid var(--border);margin-top:7
 .stmt-tile{display:grid;gap:2px;align-content:center;border:1px solid var(--border);border-radius:12px;padding:10px 12px;text-align:center}
 .stmt-tile span{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-muted)}
 .stmt-tile b{font-size:20px;font-variant-numeric:tabular-nums}.stmt-tile small{font-size:12px;color:var(--text-muted)}
-.stmt-tile.total{border-color:var(--accent,#c9a46a)}.stmt-tile.total b{font-size:24px}
+.stmt-tile{box-shadow:none}.stmt-tile.total b{font-size:24px}
+.stmt-tile.total.up{border-color:#7fc98f;box-shadow:0 0 0 1px rgba(127,201,143,.35),0 0 22px rgba(127,201,143,.28);background:rgba(127,201,143,.06)}
+.stmt-tile.total.down{border-color:#ff6a2b;box-shadow:0 0 0 1px rgba(255,106,43,.4),0 0 24px rgba(255,90,30,.35);background:rgba(255,106,43,.07)}.stmt-tile.total.down b{color:#ff7a45}
 .stmt-cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .stmt-gh{display:flex;justify-content:space-between;gap:8px;font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:var(--text-muted);border-bottom:1px solid var(--border);padding-bottom:6px}
 .stmt-g ul{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:4px;font-size:14px}
@@ -1273,7 +1275,7 @@ function renderStatement(r, c){
   eq.appendChild(h('i','op','+'));
   eq.appendChild(tile('Companies & work', income, 'per day'));
   eq.appendChild(h('i','op','='));
-  eq.appendChild(tile('Net', net, r.dmg > 0 ? sign(net / r.dmg * 1e6) + ' per 1M dmg' : '', 'total'));
+  eq.appendChild(tile('Net', net, r.dmg > 0 ? sign(net / r.dmg * 1e6) + ' per 1M dmg' : '', 'total ' + (net >= 0 ? 'up' : 'down')));
   sec.appendChild(eq);
 
   /* where each part comes from */

@@ -6,37 +6,51 @@
       <stop offset="1" stop-color="#0D0A07"/>
     </radialGradient>
     <radialGradient id="fire" cx="50%" cy="100%" r="65%">
-      <stop offset="0" stop-color="#E3672E" stop-opacity=".55"/>
+      <stop offset="0" stop-color="#E3672E" stop-opacity=".6"/>
       <stop offset="1" stop-color="#E3672E" stop-opacity="0"/>
     </radialGradient>
-    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+    <linearGradient id="dome" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#F3DDB0"/>
-      <stop offset=".5" stop-color="#C8A57A"/>
-      <stop offset="1" stop-color="#8C6A3F"/>
+      <stop offset=".45" stop-color="#C8A57A"/>
+      <stop offset="1" stop-color="#7A5A34"/>
+    </linearGradient>
+    <linearGradient id="shine" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#FFF6E2" stop-opacity="0"/>
+      <stop offset=".5" stop-color="#FFF6E2" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#FFF6E2" stop-opacity="0"/>
     </linearGradient>
     <linearGradient id="ring" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#F3DDB0"/>
       <stop offset=".6" stop-color="#C8A57A"/>
       <stop offset="1" stop-color="#E3672E"/>
     </linearGradient>
+    <clipPath id="badge"><circle cx="64" cy="64" r="61"/></clipPath>
   </defs>
   <circle cx="64" cy="64" r="64" fill="url(#bg)"/>
   <circle cx="64" cy="64" r="64" fill="url(#fire)"/>
-  <!-- low-poly wolf head, same family as the Sheikhdom emblem -->
-  <g transform="translate(64 62) scale(1.32) translate(-64 -64)" stroke="#0D0A07" stroke-width="1" stroke-linejoin="round">
-    <polygon points="34,30 50,50 40,58" fill="url(#gold)"/>
-    <polygon points="94,30 78,50 88,58" fill="url(#gold)"/>
-    <polygon points="38,34 47,49 41,53" fill="#6B4A2A"/>
-    <polygon points="90,34 81,49 87,53" fill="#6B4A2A"/>
-    <polygon points="40,58 50,50 64,46 78,50 88,58 82,74 64,70 46,74" fill="#C8A57A"/>
-    <polygon points="50,50 64,46 64,70 46,74 40,58" fill="#E6D3B3" opacity=".55"/>
-    <polygon points="46,74 64,70 64,98 52,88" fill="#A8834F"/>
-    <polygon points="82,74 64,70 64,98 76,88" fill="#8C6A3F"/>
-    <polygon points="57,88 71,88 64,98" fill="#1A120C"/>
-  </g>
-  <g transform="translate(64 62) scale(1.32) translate(-64 -64)" fill="#FF9C52">
-    <polygon points="50,60 58,62 51,64"/>
-    <polygon points="78,60 70,62 77,64"/>
+  <g clip-path="url(#badge)">
+    <!-- shoulders -->
+    <path d="M18 128 C22 104 40 96 64 96 C88 96 106 104 110 128 Z" fill="#2A1C12" stroke="#0D0A07" stroke-width="1.2"/>
+    <path d="M40 104 L64 118 L88 104" fill="none" stroke="#8C6A3F" stroke-width="2"/>
+    <!-- face in shadow -->
+    <path d="M42 62 C42 86 52 98 64 98 C76 98 86 86 86 62 Z" fill="#140D08" stroke="#0D0A07" stroke-width="1.2"/>
+    <!-- glowing eyes -->
+    <path d="M49 72 L60 73 L50 76 Z" fill="#FF9C52"/>
+    <path d="M79 72 L68 73 L78 76 Z" fill="#FF9C52"/>
+    <!-- chin strap -->
+    <path d="M40 64 C44 84 52 92 64 94 C76 92 84 84 88 64" fill="none" stroke="#A8834F" stroke-width="2.4" stroke-linecap="round"/>
+    <!-- helmet dome -->
+    <path d="M28 66 C26 40 42 22 64 22 C86 22 102 40 100 66 Z" fill="url(#dome)" stroke="#0D0A07" stroke-width="1.4"/>
+    <!-- dome highlight -->
+    <path d="M44 34 C52 27 76 27 84 34 C76 31 52 31 44 34 Z" fill="url(#shine)"/>
+    <!-- brim -->
+    <path d="M22 64 C40 58 88 58 106 64 L104 71 C86 66 42 66 24 71 Z" fill="#8C6A3F" stroke="#0D0A07" stroke-width="1.4"/>
+    <!-- rivets on the band -->
+    <circle cx="36" cy="64" r="1.6" fill="#F3DDB0"/>
+    <circle cx="92" cy="64" r="1.6" fill="#F3DDB0"/>
+    <!-- rank chevrons -->
+    <path d="M54 40 L64 46 L74 40 L74 45 L64 51 L54 45 Z" fill="#E3672E" stroke="#3A1A0C" stroke-width="1"/>
+    <path d="M54 48 L64 54 L74 48 L74 53 L64 59 L54 53 Z" fill="#FF9C52" stroke="#3A1A0C" stroke-width="1"/>
   </g>
   <circle cx="64" cy="64" r="61" fill="none" stroke="url(#ring)" stroke-width="4"/>
 </svg>

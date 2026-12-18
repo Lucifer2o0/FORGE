@@ -354,16 +354,16 @@ html,body{background:transparent!important;min-height:0!important;height:auto!im
           <div class="field">
             <span class="lbl" id="obj-l">Build objective</span>
             <div class="seg" role="radiogroup" aria-labelledby="obj-l">
-              <label><input type="radio" name="obj" value="dmgprofit" checked><span><i class="ico"><svg class="ic" aria-hidden="true"><use href="#i-damage"/></svg></i><i style="font-style:normal"><b>MAX DAMAGE FOR PROFIT</b><small>The most damage whose profit is at least your minimum profit</small></i></span></label>
+              <label><input type="radio" name="obj" value="dmgprofit" checked><span><i class="ico"><svg class="ic" aria-hidden="true"><use href="#i-damage"/></svg></i><i style="font-style:normal"><b>MAX DAMAGE FOR PROFIT</b><small>The most damage whose daily net is at least your minimum</small></i></span></label>
               <label><input type="radio" name="obj" value="maxdmg"><span><i class="ico"><svg class="ic" aria-hidden="true"><use href="#i-damage"/></svg></i><i style="font-style:normal"><b>MAX DAMAGE</b><small>The most damage your money limit allows, whatever it costs</small></i></span></label>
               <label><input type="radio" name="obj" value="profit"><span><i class="ico"><svg class="ic" aria-hidden="true"><use href="#i-loot"/></svg></i><i style="font-style:normal"><b>MAX PROFIT</b><small>Earns the most: war spoils + cases + bounty − cost</small></i></span></label>
             </div>
           </div>
 
           <div class="field">
-            <label class="lbl" for="minProfit">Minimum profit (€)</label>
+            <label class="lbl" for="minProfit">Minimum net per day (€)</label>
             <input id="minProfit" type="number" inputmode="decimal" step="0.01" value="0" placeholder="0">
-            <span class="hint">Negative = most you accept to lose.</span>
+            <span class="hint">Net = fight + companies &amp; work. Negative = most you accept to lose.</span>
           </div>
 
           <details class="adv">
@@ -1023,6 +1023,9 @@ function build(c){
     c.market = m;
     c.pill = Boolean(c.pill);
     dayPlan(c);
+    /* the minimum is on the day's Net: fight profit + companies & work, so the fight may lose what the companies earn back */
+    var eco = ecoIncome(m); c.ecoNet = eco.engines + eco.work + (eco.workersKnown ? eco.workers : 0);
+    if (Number.isFinite(c.minProfit)){ c.minNet = c.minProfit; c.minProfit = c.minNet - c.ecoNet; }
     btn.textContent = 'Calculating…';
     return new Promise(function(done, reject){ setTimeout(function(){ try { done(optimize(c)); } catch(error) { reject(error); } }, 30); });
   }).then(function(res){

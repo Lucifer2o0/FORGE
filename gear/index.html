@@ -491,6 +491,7 @@ var GAME = {
   malusHours: 15.5,     // …for 15.5h. With a pill the build covers the 8h pill window only (24h without a pill).
   dayHours: 24,
   regenPerHour: 0.10,   // health and hunger regenerate 10% of max per hour
+  softcapRound: 100,    // armor and dodge % are rounded to 2 decimals (82%), so extra points inside one step do nothing
   maxOptionsPerSlot: 8, // listings kept per slot after removing the ones that are worse and more expensive
   frontierRows: 7,
   maxLoss: -500,        // default minimum profit: no build may lose more than 500 (every objective except Max damage)
@@ -517,6 +518,10 @@ var RARITY = [
   { id:'legendary', color:'yellow', label:'Legendary', desc:'Gold' },
   { id:'mythic',    color:'red',    label:'Mythic',    desc:'Red' }
 ];
+/* armor / dodge reduction: total / (total + 40), rounded to 2 decimals as the game does */
+function softcap(x){ x = Math.max(0, x); return Math.round(x / (x + GAME.k) * GAME.softcapRound) / GAME.softcapRound; }
+/* fewest points that give reduction f (two decimals), e.g. 0.82 → 175 */
+function pointsFor(f){ var lo = f - 0.5 / GAME.softcapRound; if (lo <= 0) return 0; if (lo >= 1) return Infinity; var p = Math.ceil(GAME.k * lo / (1 - lo) - 1e-9); while (p > 0 && softcap(p - 1) >= f) p--; while (softcap(p) < f) p++; return p; }
 function rarityOf(t){
   t = String(t || '').toLowerCase();
   for (var i = 0; i < RARITY.length; i++){ if (RARITY[i].id === t || RARITY[i].color === t) return RARITY[i]; }
@@ -735,8 +740,9 @@ function evalSel(w,h,gl,ch,pa,bo,am,fd,c,full){
   var perHit = attack * mult * (hitP * ((1 - critP) + critP * (1 + cd / 100)) + (1 - hitP) * GAME.missMult);
 
   var A = p.armor + (ch ? ch.stat : 0) + (pa ? pa.stat : 0), D = p.dodge + (bo ? bo.stat : 0);
-  var effA = A / (A + GAME.k), effD = D / (D + GAME.k);
-  var hpLoss = GAME.hitHp * (1 - effA) * (1 - effD);
+  var effA = softcap(A), effD = softcap(D);
+  /* health per hit after armor is floored to 0.1, then a dodged hit costs nothing */
+  var hpLoss = Math.max(0.1, Math.floor(GAME.hitHp * (1 - effA) * 10 + 1e-9) / 10) * (1 - effD);
   var heal = GAME.food[fd] * p.health;
   var startPool = p.health + p.hunger * heal;
   var regen = 1 + GAME.regenPerHour * c.hours;
@@ -764,7 +770,7 @@ function evalSel(w,h,gl,ch,pa,bo,am,fd,c,full){
   if (!full){ R.dmg = dmg; R.cost = cost; R.hits = hits; R.upfront = upfront; R.upLimit = upLimit; R.wearO = wearO; return R; }
   return { upfront:upfront, upLimit:upLimit, perHit:perHit, hits:hits, startHits:startHits, dmg:dmg, startDmg:startHits*perHit/c.pillMult*c.pillFirst, cost:cost,
            wearW:wearW, wearO:wearO, foodN:foodN, food:fd, ammo:am,
-           cWeapon:cWeapon, cEquip:cEquip, cAmmo:cAmmo, cFood:cFood, cPill:cPill, effA:effA, effD:effD,
+           cWeapon:cWeapon, cEquip:cEquip, cAmmo:cAmmo, cFood:cFood, cPill:cPill, effA:effA, effD:effD, A:A, D:D,
            mult:mult, ammoB:ammoB, sel:{ weapon:w, helmet:h, gloves:gl, chest:ch, pants:pa, boots:bo } };
 }
 
@@ -800,6 +806,26 @@ function optimize(c){
   });
   /* every weapon except the knife fires ammo, so it always gets some. Ammo is expensive: only light ammo is used,
      except for the Max damage objective, which may pick any kind. */
+  /* Armor and dodge come in 1% steps, so only the cheapest gear that reaches each step is worth trying.
+     Chest + pants are paired first (their armor adds up) and every pair that costs more than a cheaper pair with the
+     same or a higher armor step is dropped; boots the same with dodge. Wear and up-front pay both scale with the
+     summed price, so this never drops a build the search would pick. */
+  function stepFrontier(list, effOf, priceOf){
+    var out = [], top = -1;
+    list.slice().sort(function(a,b){ return priceOf(a) - priceOf(b) || effOf(b) - effOf(a); })
+      .forEach(function(x){ var e = effOf(x); if (e > top + 1e-12){ top = e; out.push(x); } });
+    return out;
+  }
+  function slotAll(s){
+    if (!use[s]) return [null];
+    var all = (gear[s] || []).filter(function(it){ var r = rarityOf(it.tier); return !r || c.rar[r.id]; });
+    return all.length ? all : [null];
+  }
+  var pr = function(it){ return it ? it.price : 0; }, st = function(it){ return it ? it.stat : 0; };
+  var pairs = [];
+  slotAll('chest').forEach(function(ch){ slotAll('pants').forEach(function(pa){ pairs.push({ ch:ch, pa:pa }); }); });
+  var AP = stepFrontier(pairs, function(x){ return softcap(c.p.armor + st(x.ch) + st(x.pa)); }, function(x){ return pr(x.ch) + pr(x.pa); });
+  L.boots = stepFrontier(slotAll('boots'), function(b){ return softcap(c.p.dodge + st(b)); }, pr);
   var ammoAll = ['light','ammo','heavy'].filter(function(key){ return Number.isFinite(Number(c.market.ammo[key])) && Number(c.market.ammo[key]) > 0; });
   var ammoKeys = c.objective === 'maxdmg' ? ammoAll : ammoAll.filter(function(key){ return key === 'light'; });
   if (!ammoKeys.length) ammoKeys = ammoAll.length ? ammoAll : [null];
@@ -815,8 +841,8 @@ function optimize(c){
     for (var wi = 0; wi < L.weapon.length; wi++){ var w = L.weapon[wi];
     for (var hi = 0; hi < L.helmet.length; hi++){ var h = L.helmet[hi];
     for (var gi = 0; gi < L.gloves.length; gi++){ var gl = L.gloves[gi];
-    for (var ci = 0; ci < L.chest.length; ci++){ var ch = L.chest[ci];
-    for (var pi = 0; pi < L.pants.length; pi++){ var pa = L.pants[pi];
+    for (var ci = 0; ci < AP.length; ci++){ var ch = AP[ci].ch;
+    for (var pi = 0; pi < 1; pi++){ var pa = AP[ci].pa;
     for (var bi = 0; bi < L.boots.length; bi++){ var bo = L.boots[bi];
       var ams = w && !isKnife(w) ? ammoKeys : [null];
       for (var ai = 0; ai < ams.length; ai++){ var am = ams[ai];
@@ -1238,6 +1264,12 @@ function renderResult(r, c){
   [['Rank', '×' + (1 + c.rank).toFixed(3)], ['Country', '×' + (1 + c.country).toFixed(3)], ['Ammo', '×' + (1 + r.ammoB).toFixed(2)], ['Pill', '×' + c.pillMult.toFixed(2)], ['Total bonus', '×' + (r.mult).toFixed(2)]]
     .forEach(function(a){ var li = h('li'); li.appendChild(h('span',null,a[0])); li.appendChild(h('b',null,a[1])); st.appendChild(li); });
   box.appendChild(st);
+  /* armor / dodge steps: where this build sits, and what the next 1% would take */
+  function stepText(label, pts, eff){
+    var from = pointsFor(eff), next = pointsFor(Math.round(eff * GAME.softcapRound + 1) / GAME.softcapRound);
+    return label + ' ' + int(pts) + ' pts → ' + Math.round(eff * 100) + '% (this % starts at ' + int(from) + (pts > from ? ', so ' + int(pts - from) + ' pts do nothing' : '') + '; ' + (Number.isFinite(next) ? Math.round(eff * 100 + 1) + '% needs ' + int(next) : 'max') + ')';
+  }
+  if (r.A != null) box.appendChild(h('p','note', stepText('Armor', r.A, r.effA) + ' · ' + stepText('Dodge', r.D, r.effD)));
 
   /* gear table */
   var wrap = h('div','tbl'), t = document.createElement('table');
@@ -1288,6 +1320,7 @@ function renderResult(r, c){
   [ 'Profit = war spoils + cases from hits + bounty − the gear, ammo, food and pill you wear out. War spoils: every 200K damage in a round (both sides) adds one item for that round\'s top damage dealers, every 500K in the battle one more for the battle\'s; the rank your damage reaches is estimated from ' + (m.spoils ? m.spoils.samples.length : 0) + ' recently finished battles, and items are valued at the median market price of their rarity.',
     'Cost is the gear you actually wear out (price × durability used). "Buy now" is what you pay up front for whole items.',
     'Each hit costs 1% durability on a weapon and on armor pieces you did not dodge, and uses one ammo.',
+    'Armor and dodge cut damage taken by points ÷ (points + 40), rounded to whole percents, and health lost per hit is rounded down to 0.1. Points inside one percent step do nothing, so the planner only buys the cheapest chest, pants and boots that reach each step.',
     'Health and hunger regenerate 10% per hour, and the build fights for the whole window, eating whenever health runs low.',
     'Only live WarEra profile values and prices returned by connected market sources are used. Any unavailable value is excluded rather than estimated.',
     'Military-rank bonus is read directly from the player attack skill militaryRankPercent field. Market costs and bounty use the same in-game currency unit (CC); the € symbol is the planner display convention, not a real-money cash-out quote.'

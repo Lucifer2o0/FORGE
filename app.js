@@ -630,12 +630,12 @@ function renderCombatDamageSimulator(root,profile){
     const precision=Math.min(100,rawPrecision)/100;
     const crit=Math.min(100,rawCrit)/100;
     const critBonus=(n('critDamage')+Math.max(0,rawCrit-100)*4)/100;
-    const armor=n('armor')/(n('armor')+40);
-    const dodge=n('dodge')/(n('dodge')+40);
+    const armor=softcap40(n('armor'));
+    const dodge=softcap40(n('dodge'));
     const expectedPerAttack=attack*((1-precision)*0.5+precision*(1+crit*critBonus));
     const shots=n('shots');
     const expectedTotal=expectedPerAttack*shots;
-    const expectedHealthLoss=(1-dodge)*10*(1-armor);
+    const expectedHealthLoss=(1-dodge)*Math.max(0.1,Math.floor(10*(1-armor)*10+1e-9)/10);
     const expectedHealth=expectedHealthLoss*shots;
     const survival=expectedHealthLoss>0?Math.floor(n('health')/expectedHealthLoss):Infinity;
     const values=[
@@ -1304,9 +1304,11 @@ function buildDamagePerHit(l){
   const hit=Math.min(100,precision)/100,crit=Math.min(100,buildStat('criticalChance',l.criticalChance??0))/100,critDamage=buildStat('criticalDamages',l.criticalDamages??0)/100;
   return attack*(hit*(1+crit*critDamage)+(1-hit)*0.5);
 }
+// armor / dodge reduction as the game shows it: points/(points+40) rounded to 2 decimals (82%)
+function softcap40(x){x=Math.max(0,Number(x)||0);return Math.round(x/(x+40)*100)/100;}
 function buildHitsPerDay(l){
   const armor=buildStat('armor',l.armor??0),dodge=buildStat('dodge',l.dodge??0),health=buildStat('health',l.health??0),hunger=buildStat('hunger',l.hunger??0);
-  const healthPerDay=2.4*health*(1+0.15*hunger),costPerHit=10*(1-armor/(armor+40))*(1-dodge/(dodge+40));
+  const healthPerDay=2.4*health*(1+0.15*hunger),costPerHit=Math.max(0.1,Math.floor(10*(1-softcap40(armor))*10+1e-9)/10)*(1-softcap40(dodge));
   return healthPerDay/costPerHit;
 }
 function buildDamagePerDay(l){return buildDamagePerHit(l)*buildHitsPerDay(l);}

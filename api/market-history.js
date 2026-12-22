@@ -126,10 +126,11 @@ export default async function handler(req,res){
       res.setHeader("Cache-Control","public, s-maxage=1800, stale-while-revalidate=3600");
       return res.status(200).json({code:itemCode,name:labels[itemCode],days,firstDay:days[0]?.day||null,lastDay:days.at(-1)?.day||null});
     }
+    const capture=req.query?.capture==="1";
+    if(capture&&!isCronRequest(req))return send(res,401,{error:"Unauthorized."});
     const items=await currentPrices();
     const now=Date.now();
-    if(req.query?.capture==="1"){
-      if(!isCronRequest(req))return send(res,401,{error:"Unauthorized."});
+    if(capture){
       const daily=await updateDailyArchive(now).catch(error=>({error:String(error?.message??error)}));
       const history=await readHistory();
       const snapshots=Array.isArray(history.snapshots)?history.snapshots:[];
@@ -145,15 +146,7 @@ export default async function handler(req,res){
     }
     const history=await readHistory();
     const snapshots=Array.isArray(history.snapshots)?history.snapshots:[];
-    const last=snapshots.at(-1);
-    if(!last || now-Number(last.timestamp)>=23*60*60*1000){
-      snapshots.push({timestamp:now,prices:Object.fromEntries(items.map(item=>[item.code,item.price]))});
-      const retained=snapshots.filter(s=>Number(s.timestamp)>=now-8*24*60*60*1000);
-      await put(HISTORY_PATH,JSON.stringify({snapshots:retained}),{
-        access:"private",addRandomSuffix:false,allowOverwrite:true,contentType:"application/json",cacheControlMaxAge:60
-      });
-      history.snapshots=retained;
-    }
+    // Visitors only read: the authorized capture above is the one writer.
     // Compare two actual daily snapshots, not a snapshot against the visitor's
     // page-load time. The latter made the 3-hour tolerance fail for most of
     // the day when the scheduled capture ran around midnight.

@@ -1,5 +1,5 @@
 import { createAPIClient } from "@wareraprojects/api";
-import { refuse } from "./_shared.js";
+import { cached, MINUTE, refuse } from "./_shared.js";
 
 const api = createAPIClient({
   apiKey: process.env.WARERA_API_KEY,
@@ -9,6 +9,32 @@ const api = createAPIClient({
 function send(res, status, body) {
   res.status(status).setHeader("Cache-Control", status === 200 ? "public, s-maxage=30, stale-while-revalidate=60" : "no-store");
   return res.json(body);
+}
+
+async function searchPlayers(query) {
+  const ids = await api.search.searchUsers({ searchText: query });
+  const uniqueIds = [...new Set(Array.isArray(ids) ? ids : [])].slice(0, 20);
+
+  if (!uniqueIds.length) {
+    return [];
+  }
+
+  const profiles = await Promise.all(
+    uniqueIds.map(userId => api.user.getUserLite({ userId }))
+  );
+
+  return profiles
+    .filter(Boolean)
+    .filter(user => (user.username || "").toLocaleLowerCase().startsWith(query.toLocaleLowerCase()))
+    .map(user => ({
+      id: user._id,
+      username: user.username,
+      avatarUrl: user.avatarUrl ?? null,
+      country: user.country ?? null,
+      level: user.leveling?.level ?? null,
+      militaryRank: user.militaryRank ?? null,
+      isActive: user.isActive ?? null
+    }));
 }
 
 export default async function handler(req, res) {
@@ -24,30 +50,7 @@ export default async function handler(req, res) {
   }
 
   try {
-    const ids = await api.search.searchUsers({ searchText: query });
-    const uniqueIds = [...new Set(Array.isArray(ids) ? ids : [])].slice(0, 20);
-
-    if (!uniqueIds.length) {
-      return send(res, 200, { results: [] });
-    }
-
-    const profiles = await Promise.all(
-      uniqueIds.map(userId => api.user.getUserLite({ userId }))
-    );
-
-    const results = profiles
-      .filter(Boolean)
-      .filter(user => (user.username || "").toLocaleLowerCase().startsWith(query.toLocaleLowerCase()))
-      .map(user => ({
-        id: user._id,
-        username: user.username,
-        avatarUrl: user.avatarUrl ?? null,
-        country: user.country ?? null,
-        level: user.leveling?.level ?? null,
-        militaryRank: user.militaryRank ?? null,
-        isActive: user.isActive ?? null
-      }));
-
+    const results = await cached("search:" + query.toLocaleLowerCase(), MINUTE, () => searchPlayers(query));
     return send(res, 200, { results });
   } catch (error) {
     const status = Number(error?.data?.httpStatus ?? error?.cause?.status ?? 502);

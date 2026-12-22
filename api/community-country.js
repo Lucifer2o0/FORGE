@@ -1,5 +1,5 @@
 import { createAPIClient } from "@wareraprojects/api";
-import { getAllCountries } from "./_shared.js";
+import { getAllCountries, refuse } from "./_shared.js";
 
 const api = createAPIClient({ apiKey: process.env.WARERA_API_KEY, timeoutMs: 20000 });
 const finite = value => value!==null && value!==undefined && value!=="" && Number.isFinite(Number(value)) ? Number(value) : null;
@@ -7,7 +7,8 @@ const send = (res,status,body) => { res.setHeader("Cache-Control",status===200?"
 
 export default async function handler(req,res){
   if(req.method!=="GET"){res.setHeader("Allow","GET");return send(res,405,{error:"Method not allowed."});}
-  const countryId=typeof req.query?.id==="string"?req.query.id.trim():"";
+  if (refuse(req, res, { params: ["id"] })) return;
+  const countryId=typeof req.query?.id==="string"?req.query.id.trim().toLowerCase():"";
   if(!/^[a-f0-9]{24}$/i.test(countryId))return send(res,400,{error:"A valid WarEra country ID is required."});
   try{
     const [country,allCountries]=await Promise.all([

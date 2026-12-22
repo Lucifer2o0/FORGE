@@ -1,6 +1,6 @@
 import { createAPIClient } from "@wareraprojects/api";
 import { get, put } from "@vercel/blob";
-import { cached, getGameConfig, isCronRequest, mapLimit, MINUTE, HOUR } from "./_shared.js";
+import { cached, getGameConfig, isCronRequest, mapLimit, MINUTE, HOUR, refuse } from "./_shared.js";
 
 const api = createAPIClient({ apiKey: process.env.WARERA_API_KEY, timeoutMs: 15000 });
 
@@ -191,6 +191,7 @@ export default async function handler(req, res) {
     res.setHeader("Cache-Control", "no-store");
     return res.status(405).json({ error: "Method not allowed." });
   }
+  if (refuse(req, res, { params: ["refresh"] })) return;
   try {
     if (req.query?.refresh === "1") {
       res.setHeader("Cache-Control", "no-store");

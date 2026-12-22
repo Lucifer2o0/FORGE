@@ -1,4 +1,5 @@
 import { createAPIClient } from "@wareraprojects/api";
+import { refuse } from "./_shared.js";
 
 const api = createAPIClient({
   apiKey: process.env.WARERA_API_KEY,
@@ -15,6 +16,7 @@ export default async function handler(req, res) {
     res.setHeader("Allow", "GET");
     return send(res, 405, { error: "Method not allowed." });
   }
+  if (refuse(req, res, { params: ["q"], cost: 2 })) return;
 
   const query = typeof req.query?.q === "string" ? req.query.q.trim() : "";
   if (query.length < 2 || query.length > 40) {

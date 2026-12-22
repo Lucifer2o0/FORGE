@@ -1,5 +1,5 @@
 import { createAPIClient } from "@wareraprojects/api";
-import { cached, getAllCountries, getGameConfig, mapLimit, MINUTE } from "./_shared.js";
+import { cached, getAllCountries, getGameConfig, mapLimit, MINUTE, refuse } from "./_shared.js";
 
 const api = createAPIClient({ apiKey: process.env.WARERA_API_KEY, timeoutMs: 20000 });
 // Short-lived so health/hunger bars stay current; it lets the unit owner and
@@ -25,8 +25,9 @@ function remaining(until){
 }
 export default async function handler(req,res){
   if(req.method!=="GET"){res.setHeader("Allow","GET");return send(res,405,{error:"Method not allowed."});}
+  if (refuse(req, res, { params: ["id", "limit", "cursor", "search"], cost: req.query?.id ? 5 : 1 })) return;
   try{
-    const muId=typeof req.query?.id==="string"?req.query.id.trim():"";
+    const muId=typeof req.query?.id==="string"?req.query.id.trim().toLowerCase():"";
     if(!muId){
       const limit=Math.min(100,Math.max(1,Number(req.query?.limit)||60));
       const cursor=typeof req.query?.cursor==="string"?req.query.cursor:undefined;

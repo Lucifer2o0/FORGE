@@ -67,6 +67,51 @@ export async function mapLimit(items, limit, fn) {
   return out;
 }
 
+// Request guard for the public routes. Unknown query parameters are refused,
+// because each new URL would skip the CDN cache and reach WarEra again. Each
+// visitor also gets a budget per minute; expensive routes cost more of it.
+// The budget lives in one warm instance, so it slows abuse down but does not
+// replace a Vercel Firewall rate limit.
+const BUDGET_PER_MINUTE = 120;
+const MAX_VISITORS = 5000;
+const visitors = new Map();
+
+// Vercel overwrites x-forwarded-for with the real client address.
+function clientIp(req) {
+  const forwarded = req.headers?.["x-forwarded-for"];
+  return (typeof forwarded === "string" ? forwarded.split(",")[0].trim() : "") || "unknown";
+}
+
+// Returns true when the request was refused and the response already sent.
+export function refuse(req, res, { params = [], cost = 1 } = {}) {
+  if (Object.keys(req.query ?? {}).some(key => !params.includes(key))) {
+    res.setHeader("Cache-Control", "no-store");
+    res.status(400).json({ error: "Unknown query parameter." });
+    return true;
+  }
+  if (isCronRequest(req)) return false;
+
+  const now = Date.now();
+  const ip = clientIp(req);
+  let visitor = visitors.get(ip);
+  if (!visitor || visitor.resetAt <= now) {
+    visitors.delete(ip);
+    visitor = { used: 0, resetAt: now + MINUTE };
+    visitors.set(ip, visitor);
+    // Oldest first, so the map cannot grow without limit.
+    for (const key of visitors.keys()) {
+      if (visitors.size <= MAX_VISITORS) break;
+      visitors.delete(key);
+    }
+  }
+  visitor.used += cost;
+  if (visitor.used <= BUDGET_PER_MINUTE) return false;
+  res.setHeader("Cache-Control", "no-store");
+  res.setHeader("Retry-After", String(Math.ceil((visitor.resetAt - now) / 1000)));
+  res.status(429).json({ error: "Too many requests. Please wait a minute and try again." });
+  return true;
+}
+
 // True when the request carries the CRON_SECRET bearer token that Vercel Cron
 // (and the scheduled GitHub workflow) sends.
 export function isCronRequest(req) {

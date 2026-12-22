@@ -1,6 +1,6 @@
 import { createAPIClient } from "@wareraprojects/api";
 import { get, put } from "@vercel/blob";
-import { getGameConfig, mapLimit, isCronRequest } from "./_shared.js";
+import { getGameConfig, mapLimit, isCronRequest, refuse } from "./_shared.js";
 
 const api = createAPIClient({ apiKey: process.env.WARERA_API_KEY, timeoutMs: 15000 });
 const HISTORY_PATH = "market/history-v1.json";
@@ -117,6 +117,7 @@ async function currentPrices(){
 }
 export default async function handler(req,res){
   if(req.method!=="GET"){res.setHeader("Allow","GET");return send(res,405,{error:"Method not allowed."});}
+  if (refuse(req, res, { params: ["item", "capture"] })) return;
   try{
     const itemCode=typeof req.query?.item==="string"?req.query.item:"";
     if(itemCode){

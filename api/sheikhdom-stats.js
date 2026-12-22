@@ -1,4 +1,5 @@
 import { createAPIClient } from "@wareraprojects/api";
+import { refuse } from "./_shared.js";
 
 const api = createAPIClient({ apiKey: process.env.WARERA_API_KEY, timeoutMs: 15000 });
 const UNIT_IDS = ["69ed6134628029d73e5a3cc4", "69960a20e855fe967a7e1a99"];
@@ -12,6 +13,7 @@ function send(res,status,body) {
 }
 export default async function handler(req,res) {
   if(req.method!=="GET"){res.setHeader("Allow","GET");return send(res,405,{error:"Method not allowed."});}
+  if (refuse(req, res, { params: [] })) return;
   try {
     const [results,rankingResult]=await Promise.all([Promise.allSettled(UNIT_IDS.map(async muId=>{
       const [unitResult,membersResult]=await Promise.allSettled([api.mu.getById({muId}),api.muMember.getByMu({muId})]);

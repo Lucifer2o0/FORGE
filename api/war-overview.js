@@ -1,5 +1,5 @@
 import { createAPIClient } from "@wareraprojects/api";
-import { getAllCountries, getFinishedRound, mapLimit } from "./_shared.js";
+import { getAllCountries, getFinishedRound, mapLimit, refuse } from "./_shared.js";
 import { loadBattleSpoils } from "./_battle-spoils.js";
 import { loadBattleBonus, validBonusQuery } from "./_battle-bonus.js";
 
@@ -22,10 +22,11 @@ export default async function handler(req, res) {
     res.setHeader("Allow", "GET");
     return send(res, 405, { error: "Method not allowed." });
   }
+  if (refuse(req, res, { params: ["view", "battle", "user"] })) return;
 
   if (req.query?.view === "bonus") {
-    const battleId = typeof req.query.battle === "string" ? req.query.battle.trim() : "";
-    const userId = typeof req.query.user === "string" ? req.query.user.trim() : "";
+    const battleId = typeof req.query.battle === "string" ? req.query.battle.trim().toLowerCase() : "";
+    const userId = typeof req.query.user === "string" ? req.query.user.trim().toLowerCase() : "";
     if (!validBonusQuery(battleId, userId)) return send(res, 400, { error: "A valid battle ID and player ID are required." });
     try {
       const body = await loadBattleBonus(api, battleId, userId);

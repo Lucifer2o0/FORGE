@@ -1,5 +1,5 @@
 import { createAPIClient } from "@wareraprojects/api";
-import { cached, getAllCountries, getFinishedRound, mapLimit, MINUTE } from "./_shared.js";
+import { cached, getAllCountries, getFinishedRound, mapLimit, MINUTE, refuse } from "./_shared.js";
 
 const api = createAPIClient({
   apiKey: process.env.WARERA_API_KEY,
@@ -67,8 +67,9 @@ export default async function handler(req, res) {
     res.setHeader("Allow", "GET");
     return send(res, 405, { error: "Method not allowed." });
   }
+  if (refuse(req, res, { params: ["id"] })) return;
 
-  const battleId = typeof req.query?.id === "string" ? req.query.id.trim() : "";
+  const battleId = typeof req.query?.id === "string" ? req.query.id.trim().toLowerCase() : "";
   if (!/^[a-f0-9]{24}$/i.test(battleId)) {
     return send(res, 400, { error: "Enter a valid 24-character WarEra battle ID." });
   }

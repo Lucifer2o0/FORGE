@@ -1,5 +1,5 @@
 import { createAPIClient } from "@wareraprojects/api";
-import { getGameConfig } from "./_shared.js";
+import { getGameConfig, refuse } from "./_shared.js";
 
 const api = createAPIClient({
   apiKey: process.env.WARERA_API_KEY,
@@ -29,6 +29,7 @@ export default async function handler(req, res) {
     res.setHeader("Cache-Control", "no-store");
     return res.status(405).json({ error: "Method not allowed." });
   }
+  if (refuse(req, res, { params: [] })) return;
 
   try {
     const config = await getGameConfig(api);

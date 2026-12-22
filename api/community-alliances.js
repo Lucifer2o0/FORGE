@@ -1,5 +1,5 @@
 import { createAPIClient } from "@wareraprojects/api";
-import { getAllCountries } from "./_shared.js";
+import { getAllCountries, refuse } from "./_shared.js";
 
 const api = createAPIClient({ apiKey: process.env.WARERA_API_KEY, timeoutMs: 20000 });
 async function fetchAllianceBonuses(allianceId){
@@ -20,8 +20,9 @@ const finite=value=>value!==null&&value!==undefined&&value!==""&&Number.isFinite
 const list=value=>Array.isArray(value)?value:Array.isArray(value?.items)?value.items:[];
 export default async function handler(req,res){
   if(req.method!=="GET"){res.setHeader("Allow","GET");return send(res,405,{error:"Method not allowed."});}
+  if (refuse(req, res, { params: ["id", "limit", "cursor"] })) return;
   try{
-    const allianceId=typeof req.query?.id==="string"?req.query.id.trim():"";
+    const allianceId=typeof req.query?.id==="string"?req.query.id.trim().toLowerCase():"";
     if(!allianceId){
       const limit=Math.min(100,Math.max(1,Number(req.query?.limit)||60));
       const page=await api.alliance.getManyPaginated({limit,...(typeof req.query?.cursor==="string"?{cursor:req.query.cursor}:{})});

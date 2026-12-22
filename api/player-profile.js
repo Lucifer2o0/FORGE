@@ -1,5 +1,5 @@
 import { createAPIClient } from "@wareraprojects/api";
-import { getGameConfig } from "./_shared.js";
+import { getGameConfig, refuse } from "./_shared.js";
 
 const api = createAPIClient({
   apiKey: process.env.WARERA_API_KEY,
@@ -76,8 +76,9 @@ export default async function handler(req, res) {
     res.setHeader("Allow", "GET");
     return res.status(405).json({ error: "Method not allowed." });
   }
+  if (refuse(req, res, { params: ["id", "companies", "t"], cost: 3 })) return;
 
-  const userId = typeof req.query?.id === "string" ? req.query.id.trim() : "";
+  const userId = typeof req.query?.id === "string" ? req.query.id.trim().toLowerCase() : "";
   if (!/^[a-f0-9]{24}$/i.test(userId)) {
     return res.status(400).json({ error: "A valid WarEra player ID is required." });
   }

@@ -60,7 +60,6 @@ export async function loadBattleContracts(api, battleId) {
         bidAt: bid.bidAt ?? null
       }))
     })),
-    units,
-    fetchedAt: new Date().toISOString()
+    units
   };
 }

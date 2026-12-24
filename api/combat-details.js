@@ -8,7 +8,7 @@ const api = createAPIClient({
 });
 
 function send(res, status, body) {
-  res.setHeader("Cache-Control", status === 200 ? "public, s-maxage=15, stale-while-revalidate=30" : "no-store");
+  res.setHeader("Cache-Control", status === 200 ? "public, s-maxage=5, stale-while-revalidate=30" : "no-store");
   return res.status(status).json(body);
 }
 
@@ -33,6 +33,23 @@ function mapHits(hits) {
       maxState: numberOrNull(hit.weapon.maxState)
     } : null
   }));
+}
+
+function mapLastHits(lastHits) {
+  return lastHits ? { attacker: mapHits(lastHits.attacker), defender: mapHits(lastHits.defender) } : null;
+}
+
+function mapRound(round) {
+  return {
+    id: round.roundId ?? null,
+    isActive: round.isActive === true,
+    nextTickAt: round.nextTickAt ?? null,
+    actualTickPoints: numberOrNull(round.actualTickPoints),
+    attackerDamages: numberOrNull(round.attackerDamages),
+    attackerPoints: numberOrNull(round.attackerPoints),
+    defenderDamages: numberOrNull(round.defenderDamages),
+    defenderPoints: numberOrNull(round.defenderPoints)
+  };
 }
 
 // Player name and avatar for the hit list, so the page never shows raw ids.
@@ -63,6 +80,20 @@ async function getPlayers(lastHits) {
   return players;
 }
 
+// The parts of a battle that change with every hit. The page polls this, so it
+// makes two WarEra calls instead of the eight or so behind the full reply.
+async function loadLiveRound(battleId) {
+  const live = await api.battle.getLiveBattleData({ battleId });
+  const roundId = live?.round?.roundId;
+  const lastHits = roundId ? await api.round.getLastHits({ roundId }).catch(() => null) : null;
+  return {
+    isActive: live?.battle?.isActive === true,
+    round: live?.round ? mapRound(live.round) : null,
+    lastHits: mapLastHits(lastHits),
+    players: await getPlayers(lastHits).catch(() => ({}))
+  };
+}
+
 export default async function handler(req, res) {
   if (req.method !== "GET") {
     res.setHeader("Allow", "GET");
@@ -76,18 +107,24 @@ export default async function handler(req, res) {
   }
 
   if (req.query.view !== undefined) {
-    if (req.query.view !== "contracts") return send(res, 400, { error: "Unknown view." });
-    try {
-      const body = await loadBattleContracts(api, battleId);
-      // Short enough to feel live; everyone watching the same battle shares it.
-      res.setHeader("Cache-Control", "public, s-maxage=2");
-      return res.status(200).json(body);
-    } catch (error) {
-      const status = Number(error?.data?.httpStatus ?? error?.cause?.status ?? 502);
-      if (status === 429) return send(res, 429, { error: "WarEra API rate limit reached. Please wait and try again." });
-      console.error("FORGE battle contracts failed:", error?.message ?? error);
-      return send(res, 502, { error: "Contract data is temporarily unavailable." });
+    if (req.query.view !== "live") return send(res, 400, { error: "Unknown view." });
+    const [live, contracts] = await Promise.allSettled([loadLiveRound(battleId), loadBattleContracts(api, battleId)]);
+    for (const result of [live, contracts]) {
+      if (result.status === "rejected") console.error("FORGE live battle data failed:", result.reason?.message ?? result.reason);
     }
+    // One part may fail while the other still updates. null means "no news".
+    if (live.status === "rejected" && contracts.status === "rejected") {
+      const status = Number(live.reason?.data?.httpStatus ?? live.reason?.cause?.status ?? 502);
+      if (status === 429) return send(res, 429, { error: "WarEra API rate limit reached. Please wait and try again." });
+      return send(res, 502, { error: "Live battle data is temporarily unavailable." });
+    }
+    // Short enough to feel live; everyone watching the same battle shares it.
+    res.setHeader("Cache-Control", "public, s-maxage=2");
+    return res.status(200).json({
+      live: live.value ?? null,
+      contracts: contracts.value ?? null,
+      fetchedAt: new Date().toISOString()
+    });
   }
 
   try {
@@ -177,22 +214,9 @@ export default async function handler(req, res) {
         }
       },
       roundHistory,
-      round: live?.round ? {
-        id: live.round.roundId ?? roundId,
-        number: numberOrNull(roundDetails?.number),
-        isActive: live.round.isActive === true,
-        nextTickAt: live.round.nextTickAt ?? null,
-        actualTickPoints: numberOrNull(live.round.actualTickPoints),
-        attackerDamages: numberOrNull(live.round.attackerDamages),
-        attackerPoints: numberOrNull(live.round.attackerPoints),
-        defenderDamages: numberOrNull(live.round.defenderDamages),
-        defenderPoints: numberOrNull(live.round.defenderPoints)
-      } : null,
+      round: live?.round ? { ...mapRound(live.round), number: numberOrNull(roundDetails?.number) } : null,
       players: await getPlayers(lastHits).catch(() => ({})),
-      lastHits: lastHits ? {
-        attacker: mapHits(lastHits.attacker),
-        defender: mapHits(lastHits.defender)
-      } : null,
+      lastHits: mapLastHits(lastHits),
       fetchedAt: new Date().toISOString()
     });
   } catch (error) {

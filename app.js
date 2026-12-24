@@ -750,9 +750,146 @@ function btSideStats(hits){
   };
 }
 
+// ---- Contracts column: mercenary contracts of the battle and each unit's bids, live ----
+const CT_POLL=3000;
+const CT_ENDED={won:'Taken',expiredNoBids:'No bids',expiredBattle:'Battle ended',expiredRound:'Round ended',cancelled:'Cancelled'};
+let contractsPanel=null;
+function ctMoney(value){return value===null||value===undefined?'—':Number(value).toLocaleString(undefined,{maximumFractionDigits:2});}
+// Fades a new contract or bid in. The class goes away afterwards, so moving the
+// column during the 30s page refresh does not play it again.
+function ctFadeIn(el){el.classList.add('ct-new');el.addEventListener('animationend',event=>{if(event.target===el&&event.animationName==='ctGlow')el.classList.remove('ct-new');});}
+
+function createContractsPanel(battle){
+  const el=btEl('aside','bt-panel ct');el.setAttribute('aria-label','Mercenary contracts');
+  const head=btEl('div','bt-panel-head');
+  const state=btEl('span','bt-status ct-state');
+  head.append(btEl('h4','','Contracts'),state);
+  const list=btEl('div','ct-list');
+  const note=btEl('p','profile-empty','Loading contracts…');
+  const openBox=btEl('div','ct-group'),endedTitle=btEl('span','bt-mini-label ct-ended-title','Finished'),endedBox=btEl('div','ct-group');
+  endedTitle.hidden=true;
+  list.append(note,openBox,endedTitle,endedBox);el.append(head,list);
+
+  const panel={battleId:battle.id,isActive:battle.isActive,el,list};
+  const cards=new Map();
+  let loaded=false;
+
+  function setState(live,text){state.className='bt-status ct-state'+(live?' bt-live':'');state.replaceChildren(btEl('i'),text);}
+  function tick(){
+    cards.forEach(card=>{
+      const left=card.data.status==='active'?btCountdown(card.data.expiresAt):'';
+      if(left)card.status.textContent=left==='now'?'Closing…':left;
+      card.bids.forEach(bid=>{bid.ago.textContent=btAgo(bid.at);});
+    });
+  }
+  function makeBid(bid){
+    const row=document.createElement(bid.unitId?'a':'div');row.className='ct-bid';
+    if(bid.unitId){
+      row.href='/military-units?id='+encodeURIComponent(bid.unitId);
+      row.addEventListener('click',event=>{if(event.metaKey||event.ctrlKey||event.shiftKey||event.button!==0)return;event.preventDefault();cgo(row.getAttribute('href'));window.scrollTo({top:0,behavior:'smooth'});});
+    }
+    const name=btEl('strong','ct-unit'),ago=btEl('small','');
+    const who=btEl('span','ct-who');who.append(name,ago);
+    const price=btEl('span','ct-price');price.append(btEl('b','',ctMoney(bid.payout)),btEl('small','',ctMoney(bid.perK)+' / 1K'));
+    const logo=btEl('span','ct-logo');
+    row.append(logo,who,price);
+    return {el:row,name,logo,ago,at:bid.bidAt,unit:undefined};
+  }
+  function makeCard(data){
+    const card=btEl('article','ct-card ct-'+(data.side==='defender'?'d':'a'));
+    const top=btEl('div','ct-top');
+    const country=btEl('span','ct-country');country.append(btHexFrame(btFlag(data),data.side==='defender'?'d':'a','bt-flag-mini'),btEl('span','',data.countryName||'Unknown'));
+    const status=btEl('span','ct-status');top.append(country,status);
+    const terms=btEl('div','ct-terms');
+    const damage=btEl('span','');damage.append(btEl('b','',formatWarDamage(data.minimumDamage)),' damage');
+    const budget=btEl('span','');budget.append('for ',btEl('b','',ctMoney(data.budget)));
+    terms.append(damage,budget);
+    card.append(top,terms);
+    const tags=[data.payerName?'Paid by '+data.payerName:'',data.professionalsOnly?'Professionals only':''].filter(Boolean);
+    if(tags.length)card.append(btEl('small','ct-tags',tags.join(' · ')));
+    const rows=btEl('div','ct-bids'),empty=btEl('p','ct-none','No bids yet');
+    card.append(rows,empty);
+    return {el:card,status,rows,empty,bids:new Map(),data};
+  }
+  function updateCard(card,data,units,animate){
+    card.data=data;
+    const open=data.status==='active';
+    card.el.classList.toggle('is-open',open);
+    card.el.classList.toggle('is-won',data.status==='won');
+    if(!open)card.status.textContent=CT_ENDED[data.status]||'Closed';
+    card.empty.hidden=!open||data.bids.length>0;
+    // Bids arrive oldest first and every new one is lower, so the newest goes on top.
+    data.bids.forEach((bid,index)=>{
+      const key=bid.unitId+'|'+bid.bidAt;
+      let row=card.bids.get(key);
+      if(!row){
+        row=makeBid(bid);card.bids.set(key,row);card.rows.prepend(row.el);
+        if(animate)ctFadeIn(row.el);
+      }
+      const unit=units[bid.unitId]||null;
+      // A name that failed to load is filled in by a later update.
+      if(row.unit===undefined||(unit&&!row.unit)){
+        row.unit=unit;row.name.textContent=unit?.name||'Military unit';row.logo.replaceChildren(avatarImg(unit?.avatarUrl,''));
+      }
+      row.el.classList.toggle('is-best',index===data.bids.length-1&&(open||data.status==='won'));
+    });
+  }
+  function place(box,items){
+    items.forEach((card,index)=>{if(box.children[index]!==card.el)box.insertBefore(card.el,box.children[index]||null);});
+  }
+  function update(data){
+    const units=data.units||{},contracts=Array.isArray(data.contracts)?data.contracts:[];
+    const ids=new Set(contracts.map(item=>item.id));
+    cards.forEach((card,id)=>{if(!ids.has(id)){card.el.remove();cards.delete(id);}});
+    contracts.forEach(item=>{
+      let card=cards.get(item.id);const isNew=!card;
+      if(isNew){card=makeCard(item);cards.set(item.id,card);}
+      const closed=!isNew&&card.data.status==='active'&&item.status!=='active';
+      updateCard(card,item,units,loaded&&!isNew);
+      if(loaded&&(isNew||closed))ctFadeIn(card.el);
+    });
+    const all=contracts.map(item=>cards.get(item.id)).sort((a,b)=>new Date(b.data.createdAt)-new Date(a.data.createdAt));
+    const open=all.filter(card=>card.data.status==='active'),ended=all.filter(card=>card.data.status!=='active');
+    place(openBox,open);place(endedBox,ended);
+    endedTitle.hidden=!ended.length;
+    note.hidden=open.length>0;
+    note.textContent=ended.length?'No open contracts right now.':'No contracts for this battle yet.';
+    loaded=true;tick();
+  }
+  async function poll(){
+    if(!el.isConnected)return;
+    let wait=CT_POLL;
+    if(!document.hidden){
+      try{
+        const response=await fetch('/api/combat-details?id='+encodeURIComponent(panel.battleId)+'&view=contracts',{headers:{Accept:'application/json'}});
+        const data=await response.json();
+        if(!response.ok)throw new Error(data.error||'Contract data unavailable.');
+        if(!el.isConnected)return;
+        update(data);
+        setState(panel.isActive,panel.isActive?'Live':'Ended');
+        if(!panel.isActive)return;
+      }catch{
+        // What is on screen stays; the label says that it is not live now.
+        if(!loaded)note.textContent='Contracts are unavailable right now.';
+        setState(false,'Retrying');wait=10000;
+      }
+    }
+    setTimeout(poll,wait);
+  }
+  setState(false,'Loading');
+  setTimeout(poll,0);
+  const clock=setInterval(()=>{if(!el.isConnected){clearInterval(clock);return;}tick();},1000);
+  return panel;
+}
+
 function renderCombatDetails(data){
-  moduleContent.replaceChildren();
   const battle=data.battle||{};
+  // The 30s refresh keeps the contracts column, with its scroll position.
+  const keepContracts=contractsPanel?.battleId===battle.id&&contractsPanel.el.isConnected;
+  const contractsScroll=keepContracts?contractsPanel.list.scrollTop:0;
+  if(!keepContracts)contractsPanel=createContractsPanel(battle);
+  contractsPanel.isActive=battle.isActive;
+  moduleContent.replaceChildren();
   const attacker=battle.attacker||{},defender=battle.defender||{};
   const players=data.players&&typeof data.players==='object'?data.players:{};
   const root=btEl('div','bt');
@@ -768,6 +905,8 @@ function renderCombatDetails(data){
   analyze.addEventListener('click',()=>{window.history.pushState({tab:'war'},'','/war?analyze='+encodeURIComponent(battle.id||'')+'#analyzer');selectTab('war',false);});
   const actions=btEl('div','bt-toolbar-actions');actions.append(allWars,back,analyze);
   header.append(status,actions);root.append(header);
+  const main=btEl('div','bt-main'),layout=btEl('div','bt-layout');
+  layout.append(main,contractsPanel.el);root.append(layout);
 
   // Hero: two sides, score diamond, rounds, tug-of-war bar
   const roundA=Number(data.round?.attackerDamages),roundD=Number(data.round?.defenderDamages);
@@ -812,7 +951,7 @@ function renderCombatDetails(data){
   const tugLegend=btEl('div','bt-tug-legend');
   tugLegend.append(btEl('span','bt-a-text',hasRound?formatWarDamage(roundA)+' · '+Math.round(share)+'%':'—'),btEl('span','bt-mini-label','This round’s damage'),btEl('span','bt-d-text',hasRound?Math.round(100-share)+'% · '+formatWarDamage(roundD):'—'));
   tug.append(tugBar,tugLegend);hero.append(tug);
-  root.append(hero);
+  main.append(hero);
 
   // Live round panel: donut + points race + next tick
   if(data.round){
@@ -839,14 +978,14 @@ function renderCombatDetails(data){
       row.append(lab,track,btEl('small','',Number.isFinite(dmg)?formatWarDamage(dmg)+' damage this round':''));
       race.append(row);
     });
-    body.append(donutWrap,race);panel.append(body);root.append(panel);
+    body.append(donutWrap,race);panel.append(body);main.append(panel);
   }
 
   // Latest hits
   const hitsWrap=btEl('section','bt-hits');
   if(!data.lastHits){
     hitsWrap.append(btEl('p','profile-empty','Latest hits are not available for this battle.'));
-    root.append(hitsWrap);moduleContent.append(root);return;
+    main.append(hitsWrap);moduleContent.append(root);contractsPanel.list.scrollTop=contractsScroll;return;
   }
   const allDamage=[...(data.lastHits.attacker||[]),...(data.lastHits.defender||[])].map(h=>Number(h.damages)).filter(Number.isFinite);
   const maxDamage=Math.max(1,...allDamage);
@@ -894,8 +1033,9 @@ function renderCombatDetails(data){
     if(!list.length)rows.append(btEl('p','profile-empty','No recent hits.'));
     panel.append(rows);hitsWrap.append(panel);
   });
-  root.append(hitsWrap);
+  main.append(hitsWrap);
   moduleContent.append(root);
+  contractsPanel.list.scrollTop=contractsScroll;
 }
 
 // The auto refresh. The battle search form is left alone, so a typed ID stays.
@@ -1016,7 +1156,12 @@ function renderWarOverview(items,fetchedAt,selectedBattleId=null){
     const rightLast=history.filter(round=>round.winner==='defender').length;
     const leftWins=attacker.wonRounds!==null&&attacker.wonRounds!==undefined?Number(attacker.wonRounds):leftLast;
     const rightWins=defender.wonRounds!==null&&defender.wonRounds!==undefined?Number(defender.wonRounds):rightLast;
-    const card=document.createElement('article');card.className='war-front-card';
+    // The whole card opens the battle. A real link, so a new tab works too.
+    const card=document.createElement(battle.id?'a':'article');card.className='war-front-card';
+    if(battle.id){
+      card.href='/war?battle='+encodeURIComponent(battle.id);
+      card.addEventListener('click',event=>{if(event.metaKey||event.ctrlKey||event.shiftKey||event.button!==0)return;event.preventDefault();window.history.pushState({tab:'war'},'',card.getAttribute('href'));loadCombatDetails(battle.id);window.scrollTo({top:0,behavior:'smooth'});});
+    }
     const top=document.createElement('div');top.className='war-front-top';
     const type=document.createElement('span');type.className='war-front-type';type.textContent=(battle.type||'BATTLE').replaceAll('_',' ').toUpperCase();
     const live=document.createElement('span');live.className='war-front-live';live.innerHTML='<i></i> LIVE';
@@ -1038,8 +1183,7 @@ function renderWarOverview(items,fetchedAt,selectedBattleId=null){
     
     const round=document.createElement('span');round.textContent=battle.currentRound?'ROUND '+battle.currentRound+(battle.roundsToWin?' / '+battle.roundsToWin:''):'ACTIVE';
     
-    const actions=document.createElement('button');actions.type='button';actions.className='war-front-open';actions.textContent='DETAILS ↗';
-    actions.addEventListener('click',()=>{if(!battle.id)return;window.history.pushState({tab:'war'},'','/war?battle='+encodeURIComponent(battle.id));loadCombatDetails(battle.id);window.scrollTo({top:0,behavior:'smooth'});});
+    const actions=document.createElement('span');actions.className='war-front-open';actions.textContent='DETAILS ↗';
     foot.append(round,actions);card.append(top,matchup,barWrap,legend,foot);list.append(card);
   });
   show(list);

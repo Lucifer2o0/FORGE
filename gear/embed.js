@@ -629,6 +629,11 @@ function readSetup(){
   };
 }
 
+function scrollToResult(){
+  /* the site page does the scrolling: this frame must first grow to fit the result */
+  reportGearHeight();
+  parent.postMessage({ type:'sheikhdom-gear-scroll', top:$('result').offsetTop }, location.origin);
+}
 function build(c){
   var btn = $('build'); btn.disabled = true; btn.textContent = 'Loading market prices…';
   syncToken().then(loadMarket).then(function(m){
@@ -642,9 +647,7 @@ function build(c){
   }).then(function(res){
     try { c.skillPlan = skillPlan(c, res); } catch (e) { c.skillPlan = null; console.warn('skill plan failed', e); }
     renderResult(res, c);
-    /* the site page does the scrolling: this frame must first grow to fit the result */
-    reportGearHeight();
-    parent.postMessage({ type:'sheikhdom-gear-scroll', top:$('result').offsetTop }, location.origin);
+    scrollToResult();
   }).catch(function(error){
     setErr('build-err', (error && error.message) || 'Live market data is unavailable. No sample prices are used.');
   }).then(function(){ btn.disabled = false; btn.textContent = 'Build your gear ↗'; });
@@ -949,40 +952,72 @@ function renderPicks(r, c){
   wrap.appendChild(cmp);
   return wrap;
 }
-/* the damage-vs-cost table, shown after the build details inside a collapsed Advanced view */
+/* the suggested builds, cheapest first, one card each: its gear, what it does and what it costs. Collapsed until asked for;
+   it stays open after a build is picked from it. */
+var OPTIONS_OPEN = false;
+function shortStat(slot, it){ return slot === 'weapon' ? it.attack + '/' + it.crit : it.stat + (slot === 'helmet' || slot === 'gloves' ? '%' : ''); }
 function renderOptions(r, c){
-  var P = r.picks, loot = c.objective === 'loot', mx = P.max, va = P.value;
+  var P = r.picks, m = c.market, loot = c.objective === 'loot';
   var sc = function(x){ return loot ? x.hits : x.dmg; };
-  var unit = loot ? 'hits' : 'damage';
   var perK = function(x){ return sc(x) > 0 ? x.cost / (sc(x) / 1000) : 0; };
-  var wrap = h('details','adv'); wrap.appendChild(h('summary',null,'Other options: damage vs cost'));
+  var sign = function(v){ return (v >= 0 ? '+' : '−') + eur(Math.abs(v)); };
+  var wrap = h('details','adv bo'); wrap.open = OPTIONS_OPEN;
+  wrap.addEventListener('toggle', function(){ OPTIONS_OPEN = wrap.open; });
+  wrap.appendChild(h('summary',null,'Suggested builds (' + P.frontier.length + ')'));
 
-  var t = document.createElement('table'); t.className = 'pick-tbl';
-  t.appendChild(h('caption',null,'Damage vs cost options'));
-  var thead = h('thead'), trh = h('tr');
-  [[loot ? 'Hits' : 'Damage','r'],['Pay','r'],['Cost','r'],['Per 1K','r'],['Extra cost per extra 1K','r'],['Profit','r'],['Value','r'],['','']].forEach(function(x){ var th = h('th',x[1],x[0]); th.scope = 'col'; trh.appendChild(th); });
-  thead.appendChild(trh); t.appendChild(thead);
-  var tb = h('tbody'), prev = null;
-  P.frontier.forEach(function(x){
-    var tr = h('tr', x === r ? 'on' : '');
-    tr.appendChild(h('td','r',int(sc(x))));
-    tr.appendChild(h('td','r',eur(x.upfront)));
-    tr.appendChild(h('td','r',eur(x.cost)));
-    tr.appendChild(h('td','r',eur(perK(x))));
+  /* WarEra picture in its rarity frame; the slot's own icon shows when there is no picture */
+  function pic(code, icon, rarity){
+    var box = h('span','bo-pic' + (rarity ? ' wa-r-' + rarity : '')); box.appendChild(ico(icon));
+    var art = window.WarEraAssets ? WarEraAssets.itemIcon(code, { rarity:rarity, alt:'', title:false }) : null;
+    if (art) box.appendChild(art);
+    return box;
+  }
+  function gearTile(x, s){
+    var it = x.sel[s.id]; if (!it) return null;
+    var rr = rarityOf(it.tier), li = h('li'), n = Math.ceil((s.id === 'weapon' ? x.wearW : x.wearO) - 1e-9);
+    li.title = s.label + (rr ? ' · ' + rr.label : '') + ' · ' + STAT_TEXT[s.id](it) + ' · buy ' + n;
+    li.appendChild(pic(it.id, s.icon, rr && rr.id));
+    li.appendChild(h('b',null,shortStat(s.id, it))); li.appendChild(h('small',null,'×' + int(n)));
+    return li;
+  }
+  function supply(code, icon, name, n){
+    var li = h('li'); li.appendChild(pic(code, icon)); li.appendChild(h('span',null,name)); li.appendChild(h('b',null,'×' + int(n))); return li;
+  }
+
+  var list = h('ul','bo-list'), prev = null;
+  P.frontier.forEach(function(x, i){
+    var tag = x === P.value ? 'Best value' : x === P.max ? (loot ? 'Max loot' : 'Strongest') : x === P.profit ? 'Max profit' : '';
+    var card = h('li','bo-card' + (tag ? ' tagged' : '') + (x === r ? ' on' : ''));
+
+    var top = h('div','bo-top');
+    top.appendChild(h('span','bo-tag', tag || 'Option ' + (i + 1)));
+    var big = h('p','bo-dmg'); big.appendChild(h('b',null,int(sc(x)))); big.appendChild(h('span',null,loot ? 'hits' : 'damage')); top.appendChild(big);
+    card.appendChild(top);
+
+    var gear = h('ul','bo-gear');
+    SLOTS.forEach(function(s){ var li = s.id === 'ammo' ? null : gearTile(x, s); if (li) gear.appendChild(li); });
+    card.appendChild(gear);
+    var sup = h('ul','bo-sup');
+    if (x.ammo) sup.appendChild(supply(x.ammo, 'ammo', AMMO_NAME[x.ammo], Math.ceil(x.hits)));
+    sup.appendChild(supply(x.food, 'food', FOOD_NAME[x.food], Math.ceil(x.foodN - 1e-9)));
+    if (c.pill && Number(m.pill) > 0) sup.appendChild(supply('pill', 'pill', 'Pill', 1));
+    card.appendChild(sup);
+
+    var profit = profitOf(x, c).profit;
     var extra = prev && sc(x) > sc(prev) ? (x.cost - prev.cost) / ((sc(x) - sc(prev)) / 1000) : null;
-    tr.appendChild(h('td','r', extra === null ? '—' : eur(extra)));
-    var xp = profitOf(x, c).profit; tr.appendChild(h('td','r', (xp >= 0 ? '+' : '') + eur(xp)));
-    tr.appendChild(h('td','r', x.valueIndex + '/100'));
-    var td = h('td'), tag = x === va ? 'Best value' : x === mx ? (loot ? 'Max loot' : 'Strongest') : x === P.profit ? 'Max profit' : '';
-    var b = h('button','btn btn-ghost pick-btn', x === r ? 'Shown' : (tag || 'Show')); b.type = 'button'; b.disabled = x === r;
-    if (tag && x !== r) b.classList.add('tagged');
-    b.addEventListener('click', function(){ renderResult(x, c); });
-    td.appendChild(b); tr.appendChild(td); tb.appendChild(tr);
+    var dl = h('dl','bo-nums');
+    [['Profit', sign(profit), profit >= 0 ? 'pos' : 'neg'], ['Pay', eur(x.upfront)], ['Cost', eur(x.cost)],
+     ['Per 1K', eur(perK(x))], ['Per extra 1K', extra === null ? '—' : eur(extra)], ['Value', x.valueIndex + '/100']]
+      .forEach(function(a){ var d = h('div'); d.appendChild(h('dt',null,a[0])); d.appendChild(h('dd',a[2] || '',a[1])); dl.appendChild(d); });
+    card.appendChild(dl);
+
+    var b = h('button','btn btn-ghost', x === r ? 'Shown above' : 'Show this build'); b.type = 'button'; b.disabled = x === r;
+    b.addEventListener('click', function(){ renderResult(x, c); scrollToResult(); });
+    card.appendChild(b); list.appendChild(card);
     prev = x;
   });
-  t.appendChild(tb);
-  var tw = h('div','tbl'); tw.appendChild(t); wrap.appendChild(tw);
-  wrap.appendChild(h('p','hint','Pay = bought up front. Cost = worn out. Click a row to see that build.'));
+  wrap.appendChild(list);
+  wrap.appendChild(h('p','hint','Pay = bought up front. Cost = worn out. Per extra 1K = what each added 1K ' + (loot ? 'hits' : 'damage') + ' costs over the card before.'));
   return wrap;
 }
 
@@ -999,11 +1034,11 @@ function renderResult(r, c){
 
   var P = r.picks, title;
   if (r.overLimit) title = 'Cheapest build';
-  else if (P && c.objective === 'dmgprofit') title = 'Max damage for profit build';
-  else if (P && r === P.profit && c.objective === 'profit') title = 'Max profit build';
+  else if (P && c.objective === 'dmgprofit' && P.frontier.indexOf(r) < 0) title = 'Max damage for profit build';
+  else if (P && r === P.profit) title = 'Max profit build';
   else if (P && r === P.value && (!loot || r !== P.max)) title = 'Best value build';
   else if (P && r === P.max) title = loot ? 'Max loot build' : c.objective === 'maxdmg' ? 'Max damage build' : 'Strongest build';
-  else title = 'Custom build';
+  else title = P ? 'Option ' + (P.frontier.indexOf(r) + 1) : 'Custom build';
   var head = h('div','res-head');
   head.appendChild(h('h2',null, title));
   head.appendChild(h('span','tag' + (m.source === 'live' ? ' live' : ''), m.source === 'live' ? priceLabel(m.updatedAt) : 'Prices unavailable'));

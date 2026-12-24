@@ -13,7 +13,7 @@ https://forge-blue-three.vercel.app
 - **Player** — search public profiles and inspect available skills/equipment.
 - **Build** — inspect a player's WarEra skill sheet and generate a War or Eco skill-point allocation estimate from the current skill levels.
 - **War** — active battles and linked war summaries with official country names where available.
-- **Analyzer** — hit-rate, miss, critical, damage, median/highest hit, and weapon breakdown from the latest returned hit sample.
+- **Analyzer** — hit rate, crit rate, average/median/best hit and weapon breakdown from the hits seen while a battle is open.
 
 **Wallet is intentionally excluded** from the product and navigation.
 

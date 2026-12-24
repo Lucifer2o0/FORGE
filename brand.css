@@ -533,20 +533,12 @@ button:disabled{opacity:.55;cursor:wait;transform:none!important}
 .eco-price-value-wrap{gap:4px}
 .eco-price-change{font-size:11px}
 .war-vs-score{flex-direction:row;gap:6px}
+.war-analyzer-embed h3{font:700 15px 'Cinzel',Georgia,serif;color:var(--accent-light);letter-spacing:.03em;margin:0 0 5px}
+.war-analyzer-embed p{font-size:12px;color:var(--text-muted);margin:0 0 14px}
+.war-analyzer-embed .search-row{max-width:560px}
 .war-analyzer-embed{margin-top:25px;padding:20px;border:1px solid var(--border);border-radius:14px;background:linear-gradient(145deg,#19140f,#100d0a)}
-.war-analyzer-head{margin-bottom:15px}
-.war-analyzer-head h3{font:700 15px 'Cinzel',Georgia,serif;color:var(--accent-light);letter-spacing:.06em;margin:0 0 5px}
-.war-analyzer-head p{font-size:12px;color:var(--text-muted);margin:0}
-.war-analyzer-embed .combat-round-stats{grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
-.war-analyzer-embed .profile-stat{padding:11px}
-.war-analyzer-embed .profile-stat strong{font-size:15px}
-.war-analyzer-embed .profile-stat span{font-size:9px}
-.war-analyzer-embed .analyzer-side h4{font-size:10px}
-.war-analyzer-embed .analyzer-weapon-row{padding:8px 10px}
-.war-analyzer-embed .analyzer-disclaimer{font-size:10px}
 @media(max-width:900px){
  .home-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
- .war-analyzer-embed .combat-round-stats{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 @media(max-width:620px){
  .home-war-matchup{grid-template-columns:minmax(0,1fr) 58px minmax(0,1fr);gap:5px}
@@ -558,7 +550,6 @@ button:disabled{opacity:.55;cursor:wait;transform:none!important}
  .home-family-stats{gap:8px}
  .home-family-stat{padding:15px}
  .war-analyzer-embed{padding:14px}
- .war-analyzer-embed .combat-round-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 
 
@@ -987,8 +978,53 @@ button.eco-price-row:focus-visible{outline:2px solid var(--accent);outline-offse
 .bt-a-text{color:var(--a)}.bt-d-text{color:var(--d)}
 .bt-mini-label{font:600 10px 'IBM Plex Sans Arabic','Segoe UI',sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--text-muted)}
 .bt-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0;flex-wrap:wrap}
-.bt-toolbar-actions{display:flex;gap:8px;flex-wrap:wrap}
-.bt-toolbar-actions .profile-back-button,.bt-toolbar-actions .view-player-button{margin:0}
+.bt-toolbar-actions,.bt-toolbar-side{display:flex;align-items:center;gap:8px}
+.bt-tools{display:flex;flex-direction:column;gap:14px;min-width:0}
+.bt-tool{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;margin:0;padding:0 16px;border:1px solid var(--border);border-radius:10px;background:var(--bg);color:var(--accent-light);font:600 13px 'IBM Plex Sans Arabic','Segoe UI',sans-serif;text-decoration:none;white-space:nowrap;cursor:pointer;transition:border-color .2s,background .2s,color .2s}
+.bt-tool:hover{border-color:var(--accent);background:var(--surface)}
+.bt-tool[aria-expanded=true]{border-color:#E3672E;background:rgba(227,103,46,.14);color:#F2E8D5}
+.bt-tool:focus-visible,.bt-tool-close:focus-visible,.bt-picker-row:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.bt-icon{display:grid;place-items:center}
+.bt-icon svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.bt-tool .bt-icon{color:var(--accent)}
+.bt-tool[aria-expanded=true] .bt-icon{color:#E3672E}
+.bt-tool-panel[hidden]{display:none}
+.bt-tool-close{display:grid;place-items:center;width:36px;height:36px;margin:-6px -6px -6px 0;padding:0;border:0;border-radius:8px;background:none;color:var(--text-muted);cursor:pointer}
+.bt-tool-close:hover{background:var(--surface);color:var(--accent-light)}
+
+/* Change battle */
+.bt-picker-search{display:flex;gap:10px;max-width:560px}
+.bt-picker-search input{flex:1;min-width:0;height:44px;padding:0 14px;border:1px solid var(--border);border-radius:10px;background:var(--bg);color:var(--text);font:500 14px 'IBM Plex Sans Arabic','Segoe UI',sans-serif}
+.bt-picker-search button{min-height:44px;padding:0 24px;font:700 13px 'IBM Plex Sans Arabic','Segoe UI',sans-serif;cursor:pointer}
+.bt-picker-note{margin:12px 0 0;font-size:12px;color:var(--text-muted)}
+.bt-picker-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:8px;max-height:336px;margin-top:12px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--accent-dark) transparent}
+.bt-picker-list:empty{display:none}
+.bt-picker-row{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:10px;min-height:52px;padding:6px 12px;border:1px solid var(--border);border-radius:10px;background:var(--bg);color:var(--text);text-decoration:none;transition:border-color .2s,background .2s}
+.bt-picker-row:focus-visible{outline-offset:-2px}
+.bt-picker-row:hover{border-color:var(--accent);background:var(--surface)}
+.bt-picker-row.is-current{border-color:var(--accent-dark);background:rgba(200,165,122,.08);cursor:default}
+.bt-picker-side{display:flex;align-items:center;gap:8px;min-width:0;font-size:13px;font-weight:600}
+.bt-picker-side>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bt-picker-d{flex-direction:row-reverse;text-align:right}
+.bt-picker-mid{display:flex;flex-direction:column;align-items:center;gap:1px}
+.bt-picker-mid b{font:700 14px 'Cinzel',Georgia,serif;color:var(--accent-light)}
+.bt-picker-mid small{font-size:10px;color:var(--text-muted);white-space:nowrap}
+
+/* Hit analysis */
+.bt-analysis-sides{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+.bt-analysis-side h5{display:flex;align-items:center;gap:10px;margin:0 0 12px;font:700 14px 'Cinzel','Reem Kufi',Georgia,serif;color:var(--accent-light)}
+.bt-analysis-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:16px}
+.bt-weapons{display:flex;flex-direction:column;gap:12px;margin-top:10px}
+.bt-weapons .bt-picker-note{margin:0}
+.bt-weapon{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:7px 10px;font-size:13px}
+.bt-weapon-name{display:inline-flex;align-items:center;gap:6px;color:var(--accent-light);font-weight:600}
+.bt-weapon-name img{width:20px;height:20px;object-fit:contain}
+.bt-weapon small{font-size:11px;color:var(--text-muted)}
+.bt-weapon b{font-weight:600;color:var(--text)}
+.bt-weapon-track{grid-column:1/-1;height:5px;border-radius:10px;background:#34291e;overflow:hidden}
+.bt-weapon-track i{display:block;height:100%;border-radius:10px;background:var(--a);transition:width .5s ease}
+.bt-analysis-d .bt-weapon-track i{background:var(--d)}
+.bt .profile-empty{color:var(--text-muted)}
 .bt-status{display:inline-flex;align-items:center;gap:8px;font:600 11px 'IBM Plex Sans Arabic','Segoe UI',sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--text-muted);padding:6px 12px;border:1px solid var(--border);border-radius:999px;background:var(--bg)}
 .bt-status i{width:7px;height:7px;border-radius:50%;background:var(--text-muted)}
 .bt-status.bt-live{color:#b5c27f}
@@ -1182,7 +1218,7 @@ a.ct-bid:hover{opacity:1;border-color:var(--accent-dark)}
   .bt-country{font-size:19px}
 }
 @media(max-width:760px){
-  .bt-hits{grid-template-columns:1fr}
+  .bt-hits,.bt-analysis-sides{grid-template-columns:1fr}
   .bt-key span:nth-child(n+3){display:none}
 }
 @media(max-width:560px){
@@ -1211,8 +1247,11 @@ a.ct-bid:hover{opacity:1;border-color:var(--accent-dark)}
   .bt-hit{--av:32px;gap:10px;padding:10px 2px 14px}
   .bt-avatar{--s:32px}
   .bt-hit-dmg{font-size:15px}
-  .bt-toolbar-actions{width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-  .bt-toolbar-actions>*{min-height:40px;padding:0 6px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .bt-toolbar-side{width:100%;justify-content:space-between}
+  .bt-toolbar-actions{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .bt-tool{padding:0 12px}
+  .bt-picker-search button{padding:0 18px}
+  .bt-picker-list{grid-template-columns:1fr}
 }
 
 /* War list: battle cards readable on phones, site fonts instead of the old mono labels */

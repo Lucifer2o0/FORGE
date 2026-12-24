@@ -127,7 +127,10 @@ if(key==='gear'){document.querySelector('#module-content').innerHTML='<iframe cl
 if(key==='gear'){const frame=document.querySelector('#module-content .gear-embedded-frame');window.addEventListener('message',function gearBridge(event){if(event.origin!==window.location.origin||!frame||frame.contentWindow!==event.source)return;if(event.data?.type==='sheikhdom-gear-height'){frame.style.height=Math.max(260,Number(event.data.height)||260)+'px';}else if(event.data?.type==='sheikhdom-gear-scroll'){const bar=document.querySelector('.topbar'),cover=bar&&getComputedStyle(bar).position==='sticky'?bar.offsetHeight:0;window.scrollTo({top:frame.getBoundingClientRect().top+window.scrollY+(Number(event.data.top)||0)-cover-12});}else if(event.data?.type==='sheikhdom-gear-navigate'&&typeof event.data.path==='string'){cgo(event.data.path);}});}
 if(key==='market')loadEcoPrices();
 if(key==='build')renderBuildStart();
-if(key==='war'){loadWarOverview(new URLSearchParams(window.location.search).get('battle'));warRefreshTimer=setInterval(()=>{if(window.location.pathname==='/war')refreshWarPage();},30000);}
+if(key==='war'){
+// Links to the old analyzer open the battle with its analysis.
+const analyzeId=findBattleId(new URLSearchParams(window.location.search).get('analyze')||'');if(analyzeId)window.history.replaceState({tab:'war'},'','/war?battle='+analyzeId+'#analysis');
+loadWarOverview(new URLSearchParams(window.location.search).get('battle'));warRefreshTimer=setInterval(()=>{if(window.location.pathname==='/war')refreshWarPage();},30000);}
 
 if(key==='player'){const playerId=new URLSearchParams(window.location.search).get('id');if(playerId)loadPlayerProfile(playerId);else renderPlayerPage();}
 if(key==='military-units')renderMilitaryUnitsPage(new URLSearchParams(window.location.search).get('id'));
@@ -247,189 +250,14 @@ function renderPlayerPage(){
   moduleContent.append(intro,form);
 }
 
-function renderAnalyzerForm(target=moduleContent){
-  const host=target;host.replaceChildren();
-  const intro=document.createElement('p');
-  intro.className='combat-intro';
-  intro.textContent='';intro.hidden=true;
-  const form=document.createElement('form');
-  form.className='combat-search-form';
-  const label=document.createElement('label');
-  label.htmlFor='analyzer-battle-id';
-  label.textContent='WARERA BATTLE ID';
-  const row=document.createElement('div');
-  row.className='search-row';
-  const input=document.createElement('input');
-  input.id='analyzer-battle-id';
-  input.name='battleId';
-  input.placeholder='24-character battle ID';
-  input.autocomplete='off';
-  input.required=true;
-  const button=document.createElement('button');
-  button.type='submit';
-  button.textContent='ANALYZE SAMPLE ↗';
-  row.append(input,button);
-  form.append(label,row);
-  form.addEventListener('submit',event=>{
-    event.preventDefault();
-    const id=input.value.trim();
-    if(id)loadAnalyzer(id,host);
-  });
-  host.append(intro,form);
-}
-
-async function loadAnalyzer(battleId,target=moduleContent){
-  const host=target;host.innerHTML='<div class="empty-state"><strong>Analyzing latest hits…</strong><span>Calculating metrics from the records returned by WarEra.</span></div>';
-  try{
-    const response=await fetch('/api/combat-details?id='+encodeURIComponent(battleId),{headers:{Accept:'application/json'}});
-    const data=await response.json();
-    if(!response.ok)throw new Error(data.error || 'Could not load battle data.');
-    renderAnalyzerSummary(data,host);
-  }catch(error){
-    showToast(error.message || 'Could not analyze battle.');
-    renderAnalyzerForm(host);
-  }
-}
-
-function renderAnalyzerSummary(data,target=moduleContent){
-  const host=target;host.replaceChildren();
-  const battle=data.battle || {};
-  const header=document.createElement('div');
-  header.className='combat-detail-header';
-  const title=document.createElement('strong');
-  title.textContent='BATTLE SAMPLE ANALYSIS';
-  const back=document.createElement('button');
-  back.type='button';
-  back.className='profile-back-button';
-  back.textContent='← CHANGE BATTLE';
-  back.addEventListener('click',()=>renderAnalyzerForm(host));
-  header.append(title,back);
-  host.append(header);
-  const id=document.createElement('p');
-  id.className='combat-next-tick';
-  id.textContent=(battle.attacker?.countryName||'Attacker')+' vs '+(battle.defender?.countryName||'Defender');
-  host.append(id);
-
-  if(!data.lastHits){
-    const empty=document.createElement('p');
-    empty.className='profile-empty';
-    empty.textContent='WarEra did not return recent hit records for this battle.';
-    host.append(empty);
-    return;
-  }
-
-  const format=value=>Number(value).toLocaleString(undefined,{maximumFractionDigits:2});
-  const sides=[['ATTACKER',data.lastHits.attacker],['DEFENDER',data.lastHits.defender]];
-  sides.forEach(([label,hits])=>{
-    const sample=Array.isArray(hits)?hits:[];
-    const landed=sample.filter(hit=>!hit.isMissed);
-    const misses=sample.filter(hit=>hit.isMissed).length;
-    const criticals=landed.filter(hit=>hit.isCriticalHit).length;
-    const knownDamageHits=landed.filter(hit=>hit.damages!==null && hit.damages!==undefined && Number.isFinite(Number(hit.damages)));
-    const damage=knownDamageHits.reduce((sum,hit)=>sum+Number(hit.damages),0);
-    const accuracy=sample.length?landed.length/sample.length*100:null;
-    const critRate=landed.length?criticals/landed.length*100:null;
-    const damages=knownDamageHits.map(hit=>Number(hit.damages));
-    const sortedDamages=[...damages].sort((x,y)=>x-y);
-    const median=sortedDamages.length?(sortedDamages.length%2?sortedDamages[(sortedDamages.length-1)/2]:(sortedDamages[sortedDamages.length/2-1]+sortedDamages[sortedDamages.length/2])/2):null;
-    const highest=sortedDamages.length?sortedDamages[sortedDamages.length-1]:null;
-    const weaponStats=new Map();
-    sample.forEach(hit=>{
-      const weapon=hit.weapon?.code || hit.ammo || 'UNKNOWN';
-      const stat=weaponStats.get(weapon) || {count:0,landed:0,misses:0,damage:0,criticals:0};
-      stat.count++;
-      if(hit.isMissed)stat.misses++;
-      else {stat.landed++;if(hit.damages!==null && hit.damages!==undefined && Number.isFinite(Number(hit.damages)))stat.damage+=Number(hit.damages);if(hit.isCriticalHit)stat.criticals++;}
-      weaponStats.set(weapon,stat);
-    });
-    const section=document.createElement('section');
-    section.className='analyzer-side';
-    const heading=document.createElement('h4');
-    heading.textContent=label+' · '+sample.length+' RECORDED HITS';
-    const grid=document.createElement('div');
-    grid.className='combat-round-stats';
-    const metrics=[
-      ['LANDED HITS',format(landed.length)],
-      ['MISSES',format(misses)],
-      ['SAMPLE DAMAGE',format(damage)],
-      ['DAMAGE RECORDS',format(knownDamageHits.length)],
-      ['AVG. LANDED HIT',knownDamageHits.length?format(damage/knownDamageHits.length):'—'],
-      ['HIT RATE',accuracy===null?'—':format(accuracy)+'%'],
-      ['CRITICAL HITS',format(criticals)],
-      ['CRIT RATE',critRate===null?'—':format(critRate)+'%'],
-      ['MEDIAN HIT',median===null?'—':format(median)],
-      ['HIGHEST HIT',highest===null?'—':format(highest)]
-    ];
-    metrics.forEach(([captionText,valueText])=>{
-      const tile=document.createElement('div');
-      tile.className='profile-stat';
-      const value=document.createElement('strong');
-      value.textContent=valueText;
-      const caption=document.createElement('span');
-      caption.textContent=captionText;
-      tile.append(value,caption);
-      grid.append(tile);
-    });
-    section.append(heading,grid);
-    const weaponTitle=document.createElement('h5');
-    weaponTitle.className='profile-section-title';
-    weaponTitle.textContent='WEAPON BREAKDOWN';
-    section.append(weaponTitle);
-    const weaponList=document.createElement('div');
-    weaponList.className='analyzer-weapon-list';
-    [...weaponStats.entries()].sort((x,y)=>y[1].count-x[1].count).forEach(([weapon,stat])=>{
-      const row=document.createElement('div');
-      row.className='analyzer-weapon-row';
-      const name=document.createElement('strong');
-      name.textContent=weapon.toUpperCase();
-      const details=document.createElement('span');
-      details.textContent=stat.count+' HITS · '+stat.landed+' LANDED · '+stat.misses+' MISSES · '+format(stat.damage)+' DAMAGE · '+stat.criticals+' CRITS';
-      row.append(name,details);
-      weaponList.append(row);
-    });
-    section.append(weaponList);
-    host.append(section);
-  });
-  const note=document.createElement('p');
-  note.className='analyzer-disclaimer';
-  note.textContent='Sample-based metrics only. WarEra returned up to 30 recent hit records per side; these figures are not lifetime or full-round totals.';
-  host.append(note);
-}
-
+// Shown when a battle did not load.
 function renderCombatSearchForm(){
   viewId++;
-  moduleContent.replaceChildren();
-  const intro=document.createElement('p');
-  intro.className='combat-intro';
-  intro.textContent='Inspect a battle or plan your equipment using your public WarEra profile and observed market trades.';
-  const form=document.createElement('form');
-  form.className='combat-search-form';
-  form.id='combat-battle-form';
-  const label=document.createElement('label');
-  label.htmlFor='combat-battle-id';
-  label.textContent='WARERA BATTLE ID';
-  const row=document.createElement('div');
-  row.className='search-row';
-  const input=document.createElement('input');
-  input.id='combat-battle-id';
-  input.name='battleId';
-  input.placeholder='24-character battle ID';
-  input.autocomplete='off';
-  input.required=true;
-  const button=document.createElement('button');
-  button.type='submit';
-  button.textContent='LOAD BATTLE ↗';
-  row.append(input,button);
-  form.append(label,row);
-  form.addEventListener('submit',event=>{
-    event.preventDefault();
-    const id=input.value.trim();
-    if(!id)return;
-    // Keep the address on the chosen battle, so the auto refresh loads the same one.
-    window.history.pushState({tab:'war'},'','/war?battle='+encodeURIComponent(id));
-    loadCombatDetails(id);
-  });
-  moduleContent.append(intro,form);
+  const root=btEl('div','bt'),panel=btEl('section','bt-panel'),head=btEl('div','bt-panel-head'),all=btEl('button','bt-tool'),picker=createBattlePicker();
+  panel.id='battle-search';
+  all.type='button';all.append(btIcon('back'),'All wars');all.addEventListener('click',openAllWars);
+  head.append(btEl('h4','','Choose a battle'),all);panel.append(head,picker.el);root.append(panel);
+  moduleContent.replaceChildren(root);picker.load();
 }
 
 async function loadCombatGear(username,root){
@@ -903,6 +731,164 @@ function createContractsPanel(battle){
   return panel;
 }
 
+// ---- Battle tools: the buttons above a battle and the panel that each one opens ----
+const BT_ICONS={
+  back:'<path d="M19 12H5M11 6l-6 6 6 6"/>',
+  swap:'<path d="M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4"/>',
+  chart:'<path d="M5 20v-7M12 20V4M19 20v-11"/>',
+  close:'<path d="M6 6l12 12M18 6L6 18"/>'
+};
+function btIcon(name){const icon=btEl('span','bt-icon');icon.setAttribute('aria-hidden','true');icon.innerHTML='<svg viewBox="0 0 24 24">'+BT_ICONS[name]+'</svg>';return icon;}
+function isPlainClick(event){return event.button===0&&!event.metaKey&&!event.ctrlKey&&!event.shiftKey&&!event.altKey;}
+// An ID on its own or inside a pasted WarEra link.
+function findBattleId(text){return String(text).toLowerCase().match(/(?:^|[^0-9a-f])([0-9a-f]{24})(?![0-9a-f])/)?.[1]??null;}
+function openBattle(id,hash=''){
+  window.history.pushState({tab:'war'},'','/war?battle='+encodeURIComponent(id)+hash);
+  loadCombatDetails(id);window.scrollTo({top:0,behavior:'smooth'});
+}
+function openAllWars(){window.history.pushState({tab:'war'},'','/war');selectTab('war',false);window.scrollTo({top:0,behavior:'smooth'});}
+
+let battleListCache=null;
+function getBattleList(){
+  if(battleListCache&&Date.now()-battleListCache.at<30000)return battleListCache.promise;
+  const promise=fetch('/api/war-overview',{headers:{Accept:'application/json'}}).then(async response=>{
+    const data=await response.json();
+    if(!response.ok)throw new Error(data.error||'Could not load the battles.');
+    return Array.isArray(data.items)?data.items:[];
+  });
+  battleListCache={at:Date.now(),promise};
+  promise.catch(()=>{battleListCache=null;});
+  return promise;
+}
+// One field for both ways to find a battle: a country name, or an ID / link.
+function createBattlePicker(currentId=null){
+  const form=btEl('form','bt-picker');form.noValidate=true;
+  const row=btEl('div','bt-picker-search'),input=document.createElement('input'),open=btEl('button','','Open');
+  input.type='search';input.placeholder='Country, battle ID or link';input.autocomplete='off';input.setAttribute('aria-label','Country, battle ID or link');
+  open.type='submit';row.append(input,open);
+  const note=btEl('p','bt-picker-note','Loading live battles…'),list=btEl('div','bt-picker-list');note.setAttribute('role','status');
+  form.append(row,note,list);
+  let items=null;
+  const matches=()=>{
+    const text=input.value.trim().toLowerCase();
+    return (items||[]).filter(battle=>!text||[battle.attacker,battle.defender].some(side=>String(side?.countryName||'').toLowerCase().includes(text)));
+  };
+  const makeRow=battle=>{
+    const attacker=battle.attacker||{},defender=battle.defender||{},current=battle.id===currentId;
+    const link=btEl('a','bt-picker-row'+(current?' is-current':''));link.href='/war?battle='+encodeURIComponent(battle.id);
+    if(current)link.setAttribute('aria-current','true');
+    const side=(data,name)=>{const box=btEl('span','bt-picker-side bt-picker-'+name);box.append(btHexFrame(btFlag(data),name,'bt-flag-mini'),btEl('span','',data.countryName||'Unknown'));return box;};
+    const damage=Number(battle.roundDamage?.attacker)+Number(battle.roundDamage?.defender);
+    const middle=btEl('span','bt-picker-mid');
+    middle.append(btEl('b','',(attacker.wonRounds??0)+' : '+(defender.wonRounds??0)),btEl('small','',current?'Open now':formatWarDamage(damage)));
+    link.append(side(attacker,'a'),middle,side(defender,'d'));
+    link.addEventListener('click',event=>{if(!isPlainClick(event))return;event.preventDefault();if(!current)openBattle(battle.id);});
+    return link;
+  };
+  const show=()=>{
+    if(!items)return;
+    const id=findBattleId(input.value),found=id?items.filter(battle=>battle.id===id):matches();
+    list.replaceChildren(...found.map(makeRow));
+    note.textContent=id&&!found.length?'Press Open to load this battle.':found.length?found.length+(found.length===1?' live battle':' live battles'):items.length?'No live battle matches. You can still paste a battle ID.':'No live battles right now. You can still paste a battle ID.';
+  };
+  input.addEventListener('input',show);
+  form.addEventListener('submit',event=>{
+    event.preventDefault();
+    const id=findBattleId(input.value),found=input.value.trim()?matches():[];
+    const target=id||(found.length===1?found[0].id:null);
+    if(target===currentId&&target)note.textContent='This battle is already open.';
+    else if(target)openBattle(target);
+    else if(found.length>1)note.textContent='Pick one of these battles.';
+    else if(!input.value.trim())note.textContent='Type a country or paste a battle ID.';
+  });
+  const load=()=>getBattleList().then(value=>{items=value.filter(battle=>battle.id);show();}).catch(()=>{if(!items)note.textContent='The live battles did not load. You can still paste a battle ID.';});
+  return {el:form,input,load};
+}
+
+// Collects every hit that WarEra shows while the battle is open. It returns only
+// the last few hits per side, so this grows with time but is never the full list.
+const HITS_KEPT=2000;
+function createHitAnalysis(battle){
+  const el=btEl('div','bt-analysis'),note=btEl('p','bt-picker-note'),columns=btEl('div','bt-analysis-sides');
+  const names=['Hits','Hit rate','Crit rate','Average hit','Median hit','Best hit'];
+  const sides=[['a','Attacker',battle.attacker||{}],['d','Defender',battle.defender||{}]].map(([side,label,data])=>{
+    const box=btEl('section','bt-analysis-side bt-analysis-'+side),title=btEl('h5','');
+    title.append(btHexFrame(btFlag(data),side,'bt-flag-mini'),data.countryName||label);
+    const stats=btEl('div','bt-analysis-stats');
+    const values=names.map(name=>{const cell=btEl('div','bt-hit-stat'),value=btEl('strong','','—');cell.append(value,btEl('span','',name));stats.append(cell);return value;});
+    const weapons=btEl('div','bt-weapons');box.append(title,stats,btEl('span','bt-mini-label','Damage by weapon'),weapons);columns.append(box);
+    return {side,values,weapons,hits:new Map()};
+  });
+  el.append(columns,note);
+  const drawSide=view=>{
+    const hits=[...view.hits.values()],stats=btSideStats(hits);
+    const landed=hits.filter(hit=>!hit.isMissed&&hit.damages!==null).map(hit=>Number(hit.damages)).filter(Number.isFinite).sort((x,y)=>x-y);
+    const half=landed.length>>1,median=landed.length?(landed.length%2?landed[half]:(landed[half-1]+landed[half])/2):null;
+    const average=landed.length?landed.reduce((sum,value)=>sum+value,0)/landed.length:null;
+    const percent=value=>value===null?'—':value+'%',damage=value=>value===null?'—':formatWarDamage(value);
+    [String(hits.length),percent(stats.accuracy),percent(stats.crit),damage(average),damage(median),damage(landed.at(-1)??null)].forEach((text,index)=>{view.values[index].textContent=text;});
+    const groups=new Map();
+    hits.forEach(hit=>{
+      const weapon=btWeapon(hit),group=groups.get(weapon.label)||{weapon,count:0,damage:0};
+      group.count++;group.damage+=Number(hit.damages)||0;groups.set(weapon.label,group);
+    });
+    const total=[...groups.values()].reduce((sum,group)=>sum+group.damage,0);
+    view.weapons.replaceChildren(...[...groups.values()].sort((x,y)=>y.damage-x.damage).map(({weapon,count,damage:sum})=>{
+      const row=btEl('div','bt-weapon'),share=total?sum/total*100:0,name=btEl('span','bt-weapon-name'),src=weapon.base&&window.WarEraAssets?.itemSrc(weapon.base);
+      if(src){const img=document.createElement('img');img.src=src;img.alt='';img.referrerPolicy='no-referrer';img.onerror=()=>img.remove();name.append(img);}
+      name.append(weapon.label);
+      const track=btEl('span','bt-weapon-track'),fill=btEl('i');fill.style.width=share.toFixed(1)+'%';track.append(fill);
+      row.append(name,btEl('small','',count+(count===1?' hit':' hits')),btEl('b','',formatWarDamage(sum)+' · '+Math.round(share)+'%'),track);return row;
+    }));
+    if(!hits.length)view.weapons.append(btEl('p','bt-picker-note','No recent hits.'));
+  };
+  function add(lastHits,isActive){
+    if(lastHits)[lastHits.attacker,lastHits.defender].forEach((hits,index)=>{
+      const view=sides[index],before=view.hits.size;
+      (Array.isArray(hits)?hits:[]).slice().reverse().forEach(hit=>view.hits.set(hit.id||[hit.userId,hit.hitAt,hit.damages].join('|'),hit));
+      if(view.hits.size!==before||!before)drawSide(view);
+      while(view.hits.size>HITS_KEPT)view.hits.delete(view.hits.keys().next().value);
+    });
+    note.textContent=isActive?'Counts the hits seen since you opened this battle. WarEra shares only the last 5 per side, so fast hits can be missed.':'The battle ended. WarEra keeps only the last few hits per side.';
+  }
+  return {el,add};
+}
+
+let battleTools=null;
+function createBattleTools(battle){
+  const el=btEl('div','bt-tools'),panels={};
+  const all=btEl('a','bt-tool');all.href='/war';all.append(btIcon('back'),'All wars');
+  all.addEventListener('click',event=>{if(!isPlainClick(event))return;event.preventDefault();openAllWars();});
+  const status=btEl('span','bt-status'),left=btEl('div','bt-toolbar-side');left.append(all,status);
+  const actions=btEl('div','bt-toolbar-actions'),bar=btEl('div','bt-toolbar');bar.append(left,actions);el.append(bar);
+  const picker=createBattlePicker(battle.id),analysis=createHitAnalysis(battle);
+  let opened=null;
+  const open=(key,focus=true)=>{
+    opened=key;
+    Object.entries(panels).forEach(([name,panel])=>{panel.box.hidden=name!==key;panel.button.setAttribute('aria-expanded',String(name===key));});
+    // Only on opening, so a new round does not play it again.
+    if(key&&!matchMedia('(prefers-reduced-motion: reduce)').matches)panels[key].box.animate([{opacity:0,transform:'translateY(-6px)'},{opacity:1,transform:'none'}],{duration:250,easing:'ease-out'});
+    // The address keeps the analysis, so a refresh or a shared link opens it again.
+    const hash=key==='analysis'?'#analysis':'';
+    if(window.location.hash!==hash)window.history.replaceState(window.history.state,'',window.location.pathname+window.location.search+hash);
+    if(key==='picker'){picker.load();if(focus&&matchMedia('(hover: hover)').matches)picker.input.focus();}
+  };
+  const addPanel=(key,icon,label,title,content)=>{
+    const button=btEl('button','bt-tool');button.type='button';button.append(btIcon(icon),label);
+    const box=btEl('section','bt-panel bt-tool-panel');box.id='bt-tool-'+key;box.hidden=true;box.setAttribute('aria-label',title);
+    button.setAttribute('aria-expanded','false');button.setAttribute('aria-controls',box.id);
+    const close=btEl('button','bt-tool-close');close.type='button';close.setAttribute('aria-label','Close');close.append(btIcon('close'));
+    const head=btEl('div','bt-panel-head');head.append(btEl('h4','',title),close);box.append(head,content);
+    const shut=()=>{open(null);button.focus();};
+    button.addEventListener('click',()=>open(opened===key?null:key));close.addEventListener('click',shut);
+    box.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();shut();}});
+    actions.append(button);el.append(box);panels[key]={button,box};
+  };
+  addPanel('picker','swap','Change battle','Change battle',picker.el);
+  addPanel('analysis','chart','Analyze hits','Hit analysis',analysis.el);
+  return {battleId:battle.id,el,open,addHits:analysis.add,setActive(active){status.className='bt-status'+(active?' bt-live':'');status.replaceChildren(btEl('i'),active?'Live battle':'Battle ended');}};
+}
+
 function renderCombatDetails(data){
   const battle=data.battle||{};
   // A redraw of the same battle keeps the contracts column, with its scroll position.
@@ -910,21 +896,15 @@ function renderCombatDetails(data){
   const contractsScroll=keepContracts?contractsPanel.list.scrollTop:0;
   if(!keepContracts)contractsPanel=createContractsPanel(battle);
   contractsPanel.isActive=battle.isActive===true;contractsPanel.roundId=data.round?.id??null;
+  // The same goes for the buttons, with the panel that is open and what was typed in it.
+  const keepTools=battleTools?.battleId===battle.id&&battleTools.el.isConnected;
+  if(!keepTools)battleTools=createBattleTools(battle);
+  battleTools.setActive(battle.isActive===true);
   moduleContent.replaceChildren();
   const attacker=battle.attacker||{},defender=battle.defender||{};
   const root=btEl('div','bt');
 
-  // Toolbar
-  const header=btEl('div','combat-detail-header bt-toolbar');
-  const status=btEl('span',battle.isActive?'bt-status bt-live':'bt-status','');
-  status.innerHTML='<i></i>';status.append(battle.isActive?'Live battle':'Battle ended');
-  const allWars=btEl('button','profile-back-button','← All wars');allWars.type='button';
-  allWars.addEventListener('click',()=>{window.history.pushState({tab:'war'},'','/war');selectTab('war',false);});
-  const back=btEl('button','profile-back-button','Change battle');back.type='button';back.addEventListener('click',renderCombatSearchForm);
-  const analyze=btEl('button','view-player-button','Analyze sample');analyze.type='button';
-  analyze.addEventListener('click',()=>{window.history.pushState({tab:'war'},'','/war?analyze='+encodeURIComponent(battle.id||'')+'#analyzer');selectTab('war',false);});
-  const actions=btEl('div','bt-toolbar-actions');actions.append(allWars,back,analyze);
-  header.append(status,actions);root.append(header);
+  root.append(battleTools.el);
   const main=btEl('div','bt-main'),layout=btEl('div','bt-layout');
   layout.append(main,contractsPanel.el);root.append(layout);
 
@@ -959,7 +939,7 @@ function renderCombatDetails(data){
   };
   const tickTimer=setInterval(()=>{if(!tick.isConnected){clearInterval(tickTimer);return;}showTick();},1000);
   paints.push(({round})=>{
-    nextTickAt=round?.nextTickAt??null;showTick();
+    nextTickAt=battle.isActive?round?.nextTickAt??null:null;showTick();
     [round?.attackerPoints,round?.defenderPoints].forEach((value,index)=>{points[index].box.hidden=!round;btNumber(points[index].value,Number(value)||0,n=>Math.round(n).toLocaleString());});
   });
   // Each flag also washes in from its own edge of the card.
@@ -985,7 +965,7 @@ function renderCombatDetails(data){
   const tugA=btEl('span','bt-a-text'),tugD=btEl('span','bt-d-text');
   const [tugDmgA,tugPctA,tugPctD,tugDmgD]=[0,1,2,3].map(()=>btEl('span'));
   tugA.append(tugDmgA,' · ',tugPctA);tugD.append(tugPctD,' · ',tugDmgD);
-  tugLegend.append(tugA,btEl('span','bt-mini-label','This round’s damage'),tugD);
+  tugLegend.append(tugA,btEl('span','bt-mini-label',battle.isActive?'This round’s damage':'Last round’s damage'),tugD);
   const percent=value=>Math.round(value)+'%',dash=()=>'—';
   // Two decimals like the game, so the number keeps moving.
   const roundDamage=value=>value>=1e6&&value<1e9?(value/1e6).toFixed(2)+'M':formatWarDamage(value);
@@ -1095,6 +1075,8 @@ function renderCombatDetails(data){
     sides.forEach(view=>view.rows.forEach(row=>{row.ago.textContent=btAgo(row.hit.hitAt);}));
   },1000);
 
+  paints.push(({lastHits})=>battleTools.addHits(lastHits,battle.isActive===true));
+
   const paint=({round,lastHits,players,fetchedAt})=>{
     const roundA=Number(round?.attackerDamages??NaN),roundD=Number(round?.defenderDamages??NaN);
     const hasRound=Number.isFinite(roundA)&&Number.isFinite(roundD)&&roundA+roundD>0;
@@ -1106,6 +1088,7 @@ function renderCombatDetails(data){
   contractsPanel.list.scrollTop=contractsScroll;
   paint(data);
   contractsPanel.paint=paint;
+  if(!keepTools&&window.location.hash==='#analysis')battleTools.open('analysis',false);
 }
 
 // ---- Flag race: damage per second of both sides, each flag rides at the head of its line ----
@@ -1248,7 +1231,7 @@ function btHitRow(hit,player,side){
 
 // The auto refresh. The battle search form is left alone, so a typed ID stays.
 function refreshWarPage(){
-  if(moduleContent.querySelector('#combat-battle-form'))return;
+  if(moduleContent.querySelector('#battle-search'))return;
   const battleId=new URLSearchParams(window.location.search).get('battle');
   // An open battle updates itself, piece by piece.
   if(battleId&&contractsPanel?.battleId===battleId&&contractsPanel.el.isConnected)return;
@@ -1322,14 +1305,17 @@ function renderWarOverview(items,fetchedAt,selectedBattleId=null){
   const show=(...nodes)=>openAnalyzer?openAnalyzer.before(...nodes):moduleContent.append(...nodes);
   const selected=selectedBattleId?items.filter(item=>item.id===selectedBattleId):items;
   const analyzer=openAnalyzer||document.createElement('section');analyzer.className='war-analyzer-embed';analyzer.id='analyzer';
-  let analyzerBody=null;
   if(!openAnalyzer){
-    const analyzerHead=document.createElement('div');analyzerHead.className='war-analyzer-head';
-    const analyzerTitle=document.createElement('h3');analyzerTitle.textContent='BATTLE ANALYZER';
-    const analyzerSub=document.createElement('p');analyzerSub.textContent='Paste a battle ID to break down its latest hits.';
-    analyzerHead.append(analyzerTitle,analyzerSub);analyzer.append(analyzerHead);
-    analyzerBody=document.createElement('div');analyzerBody.className='war-analyzer-body';analyzer.append(analyzerBody);
-    renderAnalyzerForm(analyzerBody);
+    const form=btEl('form','search-row'),input=document.createElement('input'),button=btEl('button','','Analyze hits');
+    form.noValidate=true;button.type='submit';
+    input.placeholder='Battle ID or link';input.autocomplete='off';input.setAttribute('aria-label','Battle ID or link');
+    const hint=btEl('p','','Hit rate, crits and weapons of any battle.');hint.setAttribute('role','status');
+    form.append(input,button);analyzer.append(btEl('h3','','Battle analyzer'),hint,form);
+    form.addEventListener('submit',event=>{
+      event.preventDefault();
+      const id=findBattleId(input.value);
+      if(id)openBattle(id,'#analysis');else hint.textContent='Paste a 24-character battle ID or a battle link.';
+    });
   }
   const toolbar=document.createElement('div');
   toolbar.className='war-toolbar';
@@ -1399,8 +1385,6 @@ function renderWarOverview(items,fetchedAt,selectedBattleId=null){
   show(list);
   if(openAnalyzer)return;
   moduleContent.append(analyzer);
-  const analyzeId=new URLSearchParams(window.location.search).get('analyze');
-  if(analyzeId)loadAnalyzer(analyzeId,analyzerBody);
   if(window.location.hash==='#analyzer')analyzer.scrollIntoView({behavior:'smooth',block:'start'});
 }
 async function loadEcoPrices(){

@@ -141,12 +141,26 @@ function coSaveEntry(entry){try{sessionStorage.setItem(CO_ENTRY_KEY,JSON.stringi
 const CO_ICONS={
   eyeOpen:'<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
   eyeClosed:'<path d="M2.5 9.5c2 3.200 5.4 5.5 9.5 5.5s7.5-2.3 9.5-5.5"/><path d="m4.8 12.6-2 2.6M9.3 14.7l-.8 3.2M14.7 14.7l.8 3.2M19.2 12.6l2 2.6"/>',
+  engine:'<circle cx="12" cy="12" r="3.2"/><path d="M12 3v3.5M12 17.5V21M3 12h3.5M17.5 12H21M5.6 5.6l2.5 2.5M15.9 15.9l2.5 2.5M18.4 5.6l-2.5 2.5M8.1 15.9l-2.5 2.5"/>',
+  worker:'<circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c.6-4.200 3.5-6.5 7.5-6.5s6.9 2.300 7.5 6.5"/>',
+  manager:'<rect x="3.5" y="8" width="17" height="11.5" rx="1.5"/><path d="M9 8V5h6v3M3.5 13h17"/>',
+  key:'<circle cx="8" cy="15.5" r="4.5"/><path d="M11.5 12.5 20 4M16 8l3 3"/>',
+  info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.5v.01"/>',
   check:'<path d="m5 12.5 4.5 4.5L19 7.5"/>',
   move:'<path d="M4 12h15M13 6l6 6-6 6"/>',
   swap:'<path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4"/>',
   change:'<path d="M19.5 9A8 8 0 0 0 5 7.5L3.5 10M4.5 15A8 8 0 0 0 19 16.5l1.5-2.5M3.5 5v5h5M20.5 19v-5h-5"/>'
 };
 function coIcon(name){const icon=ce('span','co-icon');icon.setAttribute('aria-hidden','true');icon.innerHTML='<svg viewBox="0 0 24 24">'+CO_ICONS[name]+'</svg>';return icon;}
+function coArt(name){const img=ce('img','co-art');img.src='/img/company/'+name+'.svg';img.alt='';return img;}
+function coTitle(text,art){const title=ce('h3','co-title');title.append(coArt(art),text);return title;}
+function coNote(...content){const note=ce('p','co-note'),text=ce('span');text.append(...content);note.append(coIcon('info'),text);return note;}
+// A lit card with a spark that runs around its edge. `start` keeps the sparks of nearby cards apart.
+function coCard(node,start=0){
+  const ring=ce('span','co-ring'),glow=ce('span','co-glow');
+  [ring,glow].forEach(part=>{part.setAttribute('aria-hidden','true');part.style.setProperty('--start',start);});
+  ring.append(ce('i'));node.classList.add('co-card');node.prepend(ring,glow);return node;
+}
 const CO_TRAITS={
   craftsman:['Craftsman','Better at products, worse at raw goods'],laborer:['Laborer','Better at raw goods, worse at products'],
   specialist:['Specialist','Better at one product'],loner:['Loner','Doubles output when working alone'],
@@ -164,13 +178,13 @@ function renderCompanyStart(openToken=false){
   const gate=ce('section','build-lookup-gate co-gate'),copy=ce('div','build-gate-copy'),scene=ce('img','co-scene');
   scene.src='/img/company-scene.svg';scene.alt='';scene.width=520;scene.height=260;
   copy.append(scene,ce('h2','','Your factories, one page'),ce('p','','See what every factory and worker earns, and what to change to earn more.'));
-  const form=ce('form','build-lookup-form'),label=ce('label','','WARERA USERNAME');label.htmlFor='co-username';
+  const form=ce('form','build-lookup-form'),label=ce('label');label.append(coIcon('worker'),'WARERA USERNAME');label.htmlFor='co-username';
   const row=ce('div','build-lookup-row'),input=ce('input');
   input.id='co-username';input.placeholder='Enter your in-game username';input.required=true;input.minLength=2;input.value=saved.username||'';
   row.append(input);
   const more=ce('details','co-token');more.open=openToken||Boolean(saved.token);
   const summary=ce('summary');summary.append(ce('span','','Add your API token to see workers'),ce('i','co-chevron'));
-  const tokenLabel=ce('label','','WARERA API TOKEN');tokenLabel.htmlFor='co-token';
+  const tokenLabel=ce('label');tokenLabel.append(coIcon('key'),'WARERA API TOKEN');tokenLabel.htmlFor='co-token';
   const tokenRow=ce('div','co-token-row'),field=ce('div','co-token-field'),tokenInput=ce('input');
   tokenInput.id='co-token';tokenInput.type='password';tokenInput.autocomplete='off';tokenInput.spellcheck=false;tokenInput.placeholder='wae_…';tokenInput.value=saved.token||'';
   const eye=coButton('co-eye','',()=>{tokenInput.type=tokenInput.type==='password'?'text':'password';paintEye();});
@@ -230,7 +244,7 @@ function renderCompanyStart(openToken=false){
     }catch(error){if(view===viewId)showToast(error.message||'Player search failed.');}
     finally{button.disabled=false;}
   });
-  gate.append(copy,form);moduleContent.append(gate);
+  gate.append(copy,form);moduleContent.append(coCard(gate));
 }
 
 async function loadCompanies(id,typedToken=''){
@@ -258,41 +272,43 @@ function renderCompanies(data){
   who.append(ce('strong','',player.username),ce('span','',active.length+' of '+data.factories.length+' factories running'));
   identity.append(avatarImg(player.avatarUrl,'build-avatar'),who);
   head.append(identity,coButton('build-change-player','CHANGE PLAYER',()=>renderCompanyStart()));
-  moduleContent.append(head);
-  if(!factories.length){moduleContent.append(ce('div','empty-state',data.factories.length?'There are no prices for these factories right now. Try again later.':'This player has no factories.'));return;}
+  const top=coCard(ce('section','co-panel co-top'));top.append(head);moduleContent.append(top);
+  if(!factories.length){top.append(ce('div','empty-state',data.factories.length?'There are no prices for these factories right now. Try again later.':'This player has no factories.'));return;}
 
   const hero=ce('section','co-hero'),left=ce('div','co-hero-total'),days=factories.map(f=>coLastDays(f,today.get(f.id),products));
   const totals=products[factories[0].itemCode].days.map((_,i)=>days.reduce((total,list)=>total+list[i],0)),move=totals.at(-1)-totals.at(-2);
   const big=ce('strong','co-count'+(sum('profit')<0?' is-loss':''),coNumber(sum('profit')));
-  left.append(ce('span','co-hero-label',hasWorkers?'Profit per day':'Engine profit per day'),big);
+  const label=coTitle(hasWorkers?'Profit per day':'Engine profit per day','profit');
+  left.append(label,big);
   const chip=ce('span','co-move '+(move<0?'is-down':'is-up'),(move<0?'▼ ':'▲ ')+coNumber(Math.abs(move))+' vs the day before');
   chip.title='From market prices only';
   left.append(chip,coTrend(totals,'All factories'),ce('p','co-chart-note','Last 7 days, at each day’s prices with today’s workers.'));
   hero.append(left,coProfitChart(factories,today));
-  moduleContent.append(hero);
+  top.append(coCard(hero,.35));
 
   const strip=ce('div','co-totals');
-  const tile=(label,value,cls)=>{const n=ce('div','co-total '+(cls||'')),strong=ce('strong','co-count',value);n.append(ce('span','',label),strong);strip.append(n);return strong;};
-  const after=tile('With the suggestions','','is-after');
-  tile('Value made per day',coNumber(sum('earns')));
-  tile('Wages per day',hasWorkers?coNumber(sum('wages')):'—');
-  moduleContent.append(strip);
+  const tile=(art,label,value,cls)=>{const n=ce('div','co-total '+(cls||'')),text=ce('div'),strong=ce('strong','co-count',value);text.append(ce('span','',label),strong);n.append(coArt(art),text);strip.append(coCard(n,strip.children.length*.3+.1));return strong;};
+  const after=tile('coins','With the suggestions','','is-after');
+  tile('gem','Value made per day',coNumber(sum('earns')));
+  tile('gear','Wages per day',hasWorkers?coNumber(sum('wages')):'—');
+  top.append(strip);
 
-  const work=ce('div','co-work'),main=ce('div','co-main'),aside=ce('aside','co-plan');
+  const work=ce('div','co-work'),main=coCard(ce('section','co-panel co-main'),.5),aside=coCard(ce('aside','co-panel co-plan'),.2),plans=ce('div','co-plan-body');
+  aside.append(plans);
   work.append(main,aside);moduleContent.append(work);
   const grid=ce('div','co-factories');
-  main.append(ce('h3','co-title','Factories'),grid);
+  main.append(coTitle('Factories','factory'),grid);
 
   function draw(){
     const plan=coOptimize(factories,products,options);
     after.textContent=coNumber(sum('profit')+plan.gain);
-    grid.replaceChildren(...[...factories].sort((a,b)=>a.paused-b.paused).map(f=>coFactoryCard(f,today.get(f.id),products,hasWorkers,plan.steps)));
-    coDrawPlan(aside,plan,products,options,data,draw);
+    grid.replaceChildren(...[...factories].sort((a,b)=>a.paused-b.paused).map((f,i)=>{const card=coFactoryCard(f,today.get(f.id),products,hasWorkers,plan.steps);return f.paused?card:coCard(card,i*.27);}));
+    coDrawPlan(plans,plan,products,options,data,draw);
   }
   draw();
-  main.append(coProductTable(products,factories));
-  main.append(ce('p','co-note','Profit uses the average price of the last 7 days, after ingredients, wages and managers. Your own work is not counted. Workers only move between factories in the same region.'));
-  if(unpriced.length)main.append(ce('p','co-note','Not counted, because their product has no price history: '+unpriced.map(f=>f.name||'Factory').join(', ')+'.'));
+  const best=coProductTable(products,factories);moduleContent.append(coCard(best,.7));
+  best.append(coNote('Profit uses the average price of the last 7 days, after ingredients, wages and managers. Your own work is not counted. Workers only move between factories in the same region.'));
+  if(unpriced.length)best.append(coNote('Not counted, because their product has no price history: '+unpriced.map(f=>f.name||'Factory').join(', ')+'.'));
 }
 
 function coDayName(index,count){
@@ -329,7 +345,7 @@ function coProfitChart(factories,today){
   const profit=f=>today.get(f.id).profit,running=factories.filter(f=>!f.paused).sort((a,b)=>profit(b)-profit(a)),paused=factories.filter(f=>f.paused);
   const high=Math.max(0,...running.map(profit)),low=Math.min(0,...running.map(profit)),span=high-low||1;
   legend.append(ce('span','is-up','Making money'),ce('span','is-down','Losing money'));
-  head.append(ce('h3','co-title','Profit by factory'),legend);
+  head.append(coTitle('Profit by factory','factory'),legend);
   plot.style.setProperty('--zero',high/span*100+'%');
   [...running,...paused].forEach((f,i)=>{
     const value=profit(f),t=today.get(f.id),loss=value<0,column=coButton('co-column'+(f.paused?' is-paused':loss?' is-down':' is-up'),'',()=>{
@@ -365,19 +381,19 @@ function coFactoryCard(factory,today,products,hasWorkers,steps){
   const table=ce('table'),body=ce('tbody'),headRow=ce('tr'),thead=ce('thead');
   ['Source','Points','Earns','Wage','Profit'].forEach(text=>{const th=ce('th','',text);th.scope='col';headRow.append(th);});
   thead.append(headRow);table.append(thead,body);
-  const addRow=(first,cells,cls)=>{const tr=ce('tr',cls||''),th=ce('th');th.scope='row';th.append(...first);tr.append(th);cells.forEach(([text,c])=>tr.append(ce('td',c||'',text)));body.append(tr);return tr;};
+  const addRow=(icon,first,cells)=>{const tr=ce('tr'),th=ce('th'),row=ce('div','co-source'),text=ce('div');th.scope='row';text.append(...first);row.append(coIcon(icon),text);th.append(row);tr.append(th);cells.forEach(([text,c])=>tr.append(ce('td',c||'',text)));body.append(tr);return tr;};
   // A small bar under each profit, on one scale for the whole card.
   const most=Math.max(...[today.engine.earns,today.manager,...today.workers.map(w=>Math.abs(w.profit))],.01);
   const addBar=(tr,value)=>{const bar=ce('i','co-bar '+(value<0?'is-down':'is-up'));bar.style.setProperty('--w',Math.abs(value)/most);tr.lastElementChild.append(bar);};
-  addBar(addRow([ce('b','','Engine')],[[coNumber(today.engine.points,0)],[coNumber(today.engine.earns)],['—'],[coSigned(today.engine.earns)]]),today.engine.earns);
+  addBar(addRow('engine',[ce('b','','Engine')],[[coNumber(today.engine.points,0)],[coNumber(today.engine.earns)],['—'],[coSigned(today.engine.earns)]]),today.engine.earns);
   today.workers.forEach(({worker,points,earns,wage,profit:gain})=>{
     const first=[ce('b','',worker.name)];
     if(worker.traits.length){const traits=ce('small','',worker.traits.map(t=>coTraitName(t.code)).join(' · '));traits.title=worker.traits.map(t=>CO_TRAITS[t.code]?coTraitName(t.code)+': '+CO_TRAITS[t.code][1]:'').filter(Boolean).join('\n');first.push(traits);}
     const step=steps.find(s=>s.worker?.id===worker.id||s.other?.id===worker.id);
     if(step)first.push(ce('small','co-goes','→ '+(step.worker.id===worker.id?step.to:step.from).name));
-    addBar(addRow(first,[[coNumber(points,0)],[coNumber(earns)],[coNumber(wage)],[coSigned(gain),gain<0?'is-loss':'']]),gain);
+    addBar(addRow('worker',first,[[coNumber(points,0)],[coNumber(earns)],[coNumber(wage)],[coSigned(gain),gain<0?'is-loss':'']]),gain);
   });
-  if(today.manager)addBar(addRow([ce('b','','Manager')],[['—'],['—'],[coNumber(today.manager)],[coSigned(-today.manager),'is-loss']]),-today.manager);
+  if(today.manager)addBar(addRow('manager',[ce('b','','Manager')],[['—'],['—'],[coNumber(today.manager)],[coSigned(-today.manager),'is-loss']]),-today.manager);
   card.append(table);
   const free=factory.slots-factory.workers.length;
   if(!hasWorkers)card.append(ce('p','co-factory-note','Workers are hidden without your API token.'));
@@ -414,7 +430,7 @@ function coReasons(step,products){
 
 function coDrawPlan(aside,plan,products,options,data,redraw){
   const focused=document.activeElement?.id;
-  aside.replaceChildren(ce('h3','co-title','Suggestions'));
+  aside.replaceChildren(coTitle('Suggestions','bulb'));
   const total=ce('p','co-plan-total');total.append(ce('b','',coSigned(plan.gain)),' per day if you do all of them');
   if(plan.steps.length)aside.append(total);
   const toggles=ce('div','co-toggles');
@@ -435,11 +451,11 @@ function coDrawPlan(aside,plan,products,options,data,redraw){
     if(step.cost)li.append(ce('p','co-cost','Costs about '+coNumber(step.cost)+' once, already taken off.'));
     list.append(li);
   });
-  if(plan.steps.length)aside.append(list,ce('p','co-note','Do them in this order. Each gain is the average of the next 30 days.'));
+  if(plan.steps.length)aside.append(list,coNote('Do them in this order. Each gain is the average of the next 30 days.'));
   else aside.append(ce('p','co-empty',!options.moves&&!options.changes?'Turn on at least one kind of suggestion.':data.workers!=='ok'?'No product change pays off for the engines alone.':'No change would earn at least '+CO_MIN_GAIN+' more in the next '+CO_DAYS+' days.'));
   if(options.moves&&data.workers==='ok'){
     const fixed=new Set(data.factories.filter(f=>!f.paused).flatMap(f=>f.workers.flatMap(w=>w.traits.filter(t=>CO_TEAM_TRAITS.has(t.code)).map(t=>coTraitName(t.code)))));
-    if(fixed.size)aside.append(ce('p','co-note','Teams with '+[...fixed].join(', ')+' stay together: what a move does to that trait is not known.'));
+    if(fixed.size)aside.append(coNote('Teams with '+[...fixed].join(', ')+' stay together: what a move does to that trait is not known.'));
   }
   if(data.workers!=='ok'){
     const messages={rejected:'The game refused this token. Check it and try again.','other-player':'This token belongs to another player.',unavailable:'The game did not answer with your token. Try again in a moment.'};
@@ -451,7 +467,7 @@ function coDrawPlan(aside,plan,products,options,data,redraw){
 }
 
 function coProductTable(products,factories){
-  const section=ce('section','co-products'),used=new Map();
+  const section=ce('section','co-panel co-products'),used=new Map();
   factories.filter(f=>!f.paused).forEach(f=>used.set(f.itemCode,(used.get(f.itemCode)||0)+1));
   const rows=Object.entries(products).sort((a,b)=>b[1].avg-a[1].avg);
   const table=ce('table'),thead=ce('thead'),headRow=ce('tr'),body=ce('tbody');
@@ -467,9 +483,9 @@ function coProductTable(products,factories){
       const rise=(p.days.at(-1)/p.days[0]-1)*100,last=ce('td','co-week '+(rise<0?'is-down':'is-up'));
       last.append((rise<0?'▼ ':'▲ ')+coNumber(Math.abs(rise))+'%');tr.append(last);return tr;
     }));
-    more.textContent=open?'SHOW FEWER':'SHOW ALL '+rows.length+' PRODUCTS';
+    more.textContent=open?'SHOW FEWER':'SHOW ALL '+rows.length+' PRODUCTS →';
   };
   const more=coButton('build-secondary-button','',()=>{open=!open;draw();});draw();
-  section.append(ce('h3','co-title','Best products this week'),ce('p','co-note','Profit for each production point, after ingredients. A high worst day means the profit held all week.'),table,more);
+  section.append(coTitle('Best products this week','trophy'),ce('p','co-note','Profit for each production point, after ingredients. A high worst day means the profit held all week.'),table,more);
   return section;
 }

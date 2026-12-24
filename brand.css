@@ -1062,7 +1062,7 @@ button.eco-price-row:focus-visible{outline:2px solid var(--accent);outline-offse
 .bt-region .bt-icon{color:#E3672E}
 .bt-region .bt-icon svg{width:15px;height:15px}
 .bt-score-row{display:flex;align-items:center;gap:14px}
-.bt-role-icon svg{width:30px;height:30px;stroke-width:1.5;fill:color-mix(in srgb,currentColor 16%,transparent)}
+.bt-role-icon svg{width:34px;height:34px;fill:currentColor;stroke:none}
 .bt-center{display:flex;flex-direction:column;align-items:center;gap:6px}
 .bt-diamond{display:grid;place-items:center;min-width:76px;height:52px;padding:0 12px;border:1px solid var(--border);border-radius:12px;background:var(--bg)}
 .bt-score{display:flex;align-items:baseline;gap:8px;font:700 26px 'Cinzel',Georgia,serif;line-height:1}

@@ -23,38 +23,7 @@ async function loadHomeDashboard(){
     if(gameTag)gameTag.textContent='Live · '+new Date(d.fetchedAt||Date.now()).toLocaleTimeString();
     if(warsBox){
       warsBox.replaceChildren();
-      items.slice(0,5).forEach(b=>{
-        const card=document.createElement('a');card.className='home-war-card';card.href=b.id?'/war?battle='+encodeURIComponent(b.id):'/war';
-        const top=document.createElement('div');top.className='home-war-top';
-        const type=document.createElement('span');type.textContent=(b.type||'WAR').replaceAll('_',' ').toUpperCase();
-        const live=document.createElement('span');live.className='home-war-live';live.textContent='● LIVE';
-        top.append(type,live);
-        const attacker=b.attacker||{},defender=b.defender||{};
-        const history=Array.isArray(b.roundHistory)?b.roundHistory:[];
-        const leftLast=history.filter(r=>r.winner==='attacker').length;
-        const rightLast=history.filter(r=>r.winner==='defender').length;
-        const leftScore=attacker.wonRounds!==null&&attacker.wonRounds!==undefined?Number(attacker.wonRounds):leftLast;
-        const rightScore=defender.wonRounds!==null&&defender.wonRounds!==undefined?Number(defender.wonRounds):rightLast;
-        const matchup=document.createElement('div');matchup.className='home-war-matchup';
-        const versus=document.createElement('span');versus.className='home-war-scoreline';
-        versus.innerHTML='<b></b><span>VS</span><b></b>';
-        versus.children[0].textContent=String(leftScore);
-        versus.children[2].textContent=String(rightScore);
-        matchup.append(makeWarCountry(attacker,b.roundDamage?.attacker,'Current round',leftLast+'–'+rightLast),versus,makeWarCountry(defender,b.roundDamage?.defender,'Current round',rightLast+'–'+leftLast));
-        const total=Number(b.roundDamage?.attacker||0)+Number(b.roundDamage?.defender||0);
-        const pct=total>0?Number(b.roundDamage.attacker)/total*100:0;
-        const bar=document.createElement('div');bar.className='home-war-bar';
-        const fill=document.createElement('i');fill.style.width=pct+'%';bar.append(fill);
-        const percentages=document.createElement('div');percentages.className='home-war-percentages';
-        const lp=document.createElement('span');lp.textContent=total>0?Math.round(pct)+'%':'—';
-        const rp=document.createElement('span');rp.textContent=total>0?Math.round(100-pct)+'%':'—';
-        percentages.append(lp,rp);
-        const foot=document.createElement('div');foot.className='home-war-foot';
-        foot.innerHTML='<span></span>';
-        foot.children[0].textContent=b.currentRound?'ROUND '+b.currentRound+(b.roundsToWin?' / '+b.roundsToWin:''):'LIVE';
-        const open=document.createElement('span');open.className='home-war-open';open.textContent='DETAILS ↗';
-        foot.append(open);card.append(top,matchup,bar,percentages,foot);warsBox.append(card);
-      });
+      items.slice(0,3).forEach(b=>warsBox.append(makeBattleCard(b)));
       if(!items.length)warsBox.innerHTML='<p class="home-muted">No active battles were returned by WarEra.</p>';
     }
   }else{
@@ -592,6 +561,90 @@ function btNumber(el,value,format,steady=false){
 // Puts the elements in this order and only touches the ones that are out of place.
 function btPlace(box,els){els.forEach((el,index)=>{if(box.children[index]!==el)box.insertBefore(el,box.children[index]||null);});}
 
+// ---- Score card pieces, shared by the battle page and the small battle cards ----
+function btSide(sideData,side,label){
+  const wrap=btEl('div','bt-side bt-side-'+side);
+  wrap.append(btHexFrame(btFlag(sideData),side,'bt-flag-hex'));
+  const txt=btEl('div','bt-side-text');
+  txt.append(btEl('span','bt-role',label),btEl('strong','bt-country',sideData.countryName||'Unknown'));
+  if(Number.isFinite(Number(sideData.damages))&&sideData.damages!==null)txt.append(btEl('span','bt-total',formatWarDamage(sideData.damages)+' total dmg'));
+  wrap.append(txt);return wrap;
+}
+// Rounds won, with a sword on the side that attacks and a shield on the side that defends.
+function btScoreRow(winsA,winsD){
+  const role=(icon,side,label)=>{const mark=btIcon(icon);mark.classList.add('bt-role-icon','bt-'+side+'-text');mark.title=label;return mark;};
+  const row=btEl('div','bt-score-row'),box=btEl('div','bt-diamond'),score=btEl('div','bt-score');
+  score.append(btEl('b','bt-a-text',String(winsA)),btEl('span','bt-colon',':'),btEl('b','bt-d-text',String(winsD)));
+  box.append(score);row.append(role('sword','a','Attacker'),box,role('shield','d','Defender'));return row;
+}
+function btPoints(side){const box=btEl('div','bt-points bt-points-'+side),value=btEl('b');box.append(value,btEl('span','','pts'));return {box,value};}
+// Countdown to the next tick. With repeat it goes on to the following tick by itself.
+function btTick(repeat=false){
+  const el=btEl('div','bt-next'),text=btEl('b'),fill=btEl('i');let at=null;
+  el.append(btEl('span','','Next tick'),text,fill);
+  const show=()=>{
+    el.hidden=!at;if(!at)return;
+    let left=new Date(at)-Date.now();
+    if(repeat&&left<=0)left=left%TICK_LENGTH+TICK_LENGTH;
+    text.textContent=btCountdown(Date.now()+left);
+    el.style.setProperty('--left',Math.max(0,Math.min(100,left/TICK_LENGTH*100))+'%');
+  };
+  const timer=setInterval(()=>{if(!el.isConnected){clearInterval(timer);return;}show();},1000);
+  return {el,set(value){at=value;show();}};
+}
+// Each flag also washes in from its own edge of the card.
+function btWashes(attacker,defender){
+  return [[attacker,'a'],[defender,'d']].map(([sideData,side])=>{const wash=btEl('span','bt-wash bt-wash-'+side);wash.setAttribute('aria-hidden','true');wash.append(btFlag(sideData));return wash;});
+}
+// The region under attack, or the tournament and its round.
+function btPlaceName(battle){
+  const cup=battle.tournament;
+  return battle.region?.name||(cup?.name?cup.name+(cup.round?' · Round '+cup.round+(cup.rounds?' of '+cup.rounds:''):''):null);
+}
+function btPlaceParts(battle,place){
+  const flag=countryFlagCode(battle.region?.countryCode)?[btHexFrame(btFlag({countryCode:battle.region.countryCode}),'a','bt-flag-mini')]:[];
+  return [...flag,btEl('span','',place)];
+}
+function btPips(battle,history,roundNumber,attacker,defender){
+  const pips=btEl('div','bt-pips');
+  history.forEach((r,i)=>{
+    const pip=btEl('span','bt-pip '+(r.winner==='attacker'?'bt-pip-a':r.winner==='defender'?'bt-pip-d':'bt-pip-n'));
+    pip.append(btEl('small','', 'R'+(r.number??i+1)));
+    pip.title='Round '+(r.number??i+1)+(r.winner?' · won by '+(r.winner==='attacker'?attacker.countryName||'attacker':defender.countryName||'defender'):'');
+    pips.append(pip);
+  });
+  if(battle.isActive){const now=btEl('span','bt-pip bt-pip-now');now.append(btEl('small','',roundNumber?'R'+roundNumber:'Now'));now.title='Current round';pips.append(now);}
+  if(!pips.childElementCount)return null;
+  const wrap=btEl('div','bt-pips-wrap');wrap.append(btEl('span','bt-mini-label','Recent rounds'),pips);return wrap;
+}
+// Two decimals like the game, so the number keeps moving.
+function roundDamage(value){return value>=1e6&&value<1e9?(value/1e6).toFixed(2)+'M':formatWarDamage(value);}
+// The small score card on the home page and in the War list. The whole card opens the battle.
+function makeBattleCard(battle){
+  const attacker=battle.attacker||{},defender=battle.defender||{},history=Array.isArray(battle.roundHistory)?battle.roundHistory:[];
+  const wins=(sideData,side)=>sideData.wonRounds??history.filter(r=>r.winner===side).length;
+  const card=btEl(battle.id?'a':'article','bt-hero war-card');
+  if(battle.id)card.href='/war?battle='+encodeURIComponent(battle.id);
+  card.append(...btWashes(attacker,defender));
+  const kind=['war','tournament'].includes(battle.type)?null:String(battle.type||'').replaceAll('_',' ').replace(/^./,c=>c.toUpperCase());
+  const place=[btPlaceName(battle),kind].filter(Boolean).join(' · ');
+  if(place){const pill=btEl('div','bt-region');pill.append(...btPlaceParts(battle,place));card.append(pill);}
+  const center=btEl('div','bt-center'),tick=btTick(true);tick.set(battle.nextTickAt??null);
+  center.append(btScoreRow(wins(attacker,'attacker'),wins(defender,'defender')),btEl('span','bt-center-cap',battle.roundsToWin?'First to '+battle.roundsToWin:'Rounds won'),tick.el);
+  const points=['a','d'].map(btPoints);
+  [battle.roundPoints?.attacker,battle.roundPoints?.defender].forEach((value,index)=>{points[index].box.hidden=!Number.isFinite(value);points[index].value.textContent=String(value??'');});
+  const top=btEl('div','bt-hero-top');top.append(btSide(attacker,'a','Attacker'),points[0].box,center,points[1].box,btSide(defender,'d','Defender'));card.append(top);
+  const pips=btPips(battle,history,battle.currentRound,attacker,defender);if(pips)card.append(pips);
+  const {attacker:damageA,defender:damageD}=battle.roundDamage||{},known=Number.isFinite(damageA)&&Number.isFinite(damageD),total=known?damageA+damageD:0;
+  const share=total>0?damageA/total*100:50,percent=value=>total>0?Math.round(value)+'%':'—',amount=value=>known?roundDamage(value):'—';
+  const tug=btEl('div','bt-tug'+(total>0?'':' bt-tug-empty')),bar=btEl('div','bt-tug-bar'),legend=btEl('div','bt-tug-legend');
+  tug.style.setProperty('--share',share+'%');
+  bar.append(btEl('span','bt-tug-a'),btEl('span','bt-tug-d'),btEl('span','bt-tug-mark'));
+  legend.append(btEl('span','bt-a-text',amount(damageA)+' · '+percent(share)),btEl('span','bt-mini-label','This round’s damage'),btEl('span','bt-d-text',percent(100-share)+' · '+amount(damageD)));
+  tug.append(bar,legend);card.append(tug);
+  return card;
+}
+
 // ---- Contracts column: mercenary contracts of the battle and each unit's bids, live ----
 const LIVE_POLL=3000,HITS_SHOWN=5,RATE_WINDOW=9000,TICK_LENGTH=120000;
 const CT_ENDED={won:'Taken',expiredNoBids:'No bids',expiredBattle:'Battle ended',expiredRound:'Round ended',cancelled:'Cancelled'};
@@ -921,58 +974,28 @@ function renderCombatDetails(data){
   const winsD=defender.wonRounds??history.filter(r=>r.winner==='defender').length;
 
   const hero=btEl('section','bt-hero');
-  const makeSide=(sideData,side,label)=>{
-    const wrap=btEl('div','bt-side bt-side-'+side);
-    wrap.append(btHexFrame(btFlag(sideData),side,'bt-flag-hex'));
-    const txt=btEl('div','bt-side-text');
-    txt.append(btEl('span','bt-role',label),btEl('strong','bt-country',sideData.countryName||'Unknown'));
-    if(Number.isFinite(Number(sideData.damages))&&sideData.damages!==null)txt.append(btEl('span','bt-total',formatWarDamage(sideData.damages)+' total dmg'));
-    wrap.append(txt);return wrap;
-  };
   const center=btEl('div','bt-center');
-  const diamond=btEl('div','bt-diamond');
-  const score=btEl('div','bt-score');score.append(btEl('b','bt-a-text',String(winsA)),btEl('span','bt-colon',':'),btEl('b','bt-d-text',String(winsD)));
-  diamond.append(score);
-  // A sword on the side that attacks and a shield on the side that defends.
-  const makeRole=(icon,side,label)=>{const mark=btIcon(icon);mark.classList.add('bt-role-icon','bt-'+side+'-text');mark.title=label;return mark;};
-  const scoreRow=btEl('div','bt-score-row');scoreRow.append(makeRole('sword','a','Attacker'),diamond,makeRole('shield','d','Defender'));center.append(scoreRow);
-  center.append(btEl('span','bt-center-cap',battle.roundsToWin?'First to '+battle.roundsToWin:'Rounds won'));
+  center.append(btScoreRow(winsA,winsD),btEl('span','bt-center-cap',battle.roundsToWin?'First to '+battle.roundsToWin:'Rounds won'));
   // Points of this round stand beside the score, the next tick under it.
-  const points=['a','d'].map(side=>{const box=btEl('div','bt-points bt-points-'+side),value=btEl('b');box.append(value,btEl('span','','pts'));return {box,value};});
-  const tick=btEl('div','bt-next'),tickText=btEl('b'),tickFill=btEl('i');
-  tick.append(btEl('span','','Next tick'),tickText,tickFill);center.append(tick);
-  let nextTickAt=null;
-  const showTick=()=>{
-    tick.hidden=!nextTickAt;tickText.textContent=btCountdown(nextTickAt);
-    tick.style.setProperty('--left',Math.max(0,Math.min(100,(new Date(nextTickAt)-Date.now())/TICK_LENGTH*100))+'%');
-  };
-  const tickTimer=setInterval(()=>{if(!tick.isConnected){clearInterval(tickTimer);return;}showTick();},1000);
+  const points=['a','d'].map(btPoints);
+  const tick=btTick();center.append(tick.el);
   paints.push(({round})=>{
-    nextTickAt=battle.isActive?round?.nextTickAt??null:null;showTick();
+    tick.set(battle.isActive?round?.nextTickAt??null:null);
     [round?.attackerPoints,round?.defenderPoints].forEach((value,index)=>{points[index].box.hidden=!round;btNumber(points[index].value,Number(value)||0,n=>Math.round(n).toLocaleString());});
   });
-  // Each flag also washes in from its own edge of the card.
-  [[attacker,'a'],[defender,'d']].forEach(([sideData,side])=>{const wash=btEl('span','bt-wash bt-wash-'+side);wash.setAttribute('aria-hidden','true');wash.append(btFlag(sideData));hero.append(wash);});
+  hero.append(...btWashes(attacker,defender));
   // The region under attack, or the tournament. A link to the battle inside the game.
-  const cup=battle.tournament,place=battle.region?.name||(cup?.name?cup.name+(cup.round?' · Round '+cup.round+(cup.rounds?' of '+cup.rounds:''):''):null);
+  const place=btPlaceName(battle);
   if(place){
     const region=btEl('a','bt-region');region.href='https://app.warera.io/battle/'+encodeURIComponent(battle.id);region.target='_blank';region.rel='noopener noreferrer';region.title='Open this battle in WarEra';
-    if(countryFlagCode(battle.region?.countryCode))region.append(btHexFrame(btFlag({countryCode:battle.region.countryCode}),'a','bt-flag-mini'));
-    region.append(btEl('span','',place),btIcon('out'));hero.append(region);
+    region.append(...btPlaceParts(battle,place),btIcon('out'));hero.append(region);
   }
-  const top=btEl('div','bt-hero-top');top.append(makeSide(attacker,'a','Attacker'),points[0].box,center,points[1].box,makeSide(defender,'d','Defender'));
+  const top=btEl('div','bt-hero-top');top.append(btSide(attacker,'a','Attacker'),points[0].box,center,points[1].box,btSide(defender,'d','Defender'));
   hero.append(top);
 
   // Round pips
-  const pips=btEl('div','bt-pips');
-  history.forEach((r,i)=>{
-    const pip=btEl('span','bt-pip '+(r.winner==='attacker'?'bt-pip-a':r.winner==='defender'?'bt-pip-d':'bt-pip-n'));
-    pip.append(btEl('small','', 'R'+(r.number??i+1)));
-    pip.title='Round '+(r.number??i+1)+(r.winner?' · won by '+(r.winner==='attacker'?attacker.countryName||'attacker':defender.countryName||'defender'):'');
-    pips.append(pip);
-  });
-  if(battle.isActive){const now=btEl('span','bt-pip bt-pip-now');now.append(btEl('small','',data.round?.number?'R'+data.round.number:'Now'));now.title='Current round';pips.append(now);}
-  if(pips.childElementCount){const pipWrap=btEl('div','bt-pips-wrap');pipWrap.append(btEl('span','bt-mini-label','Recent rounds'),pips);hero.append(pipWrap);}
+  const pips=btPips(battle,history,data.round?.number,attacker,defender);
+  if(pips)hero.append(pips);
 
   // Tug-of-war bar
   const tug=btEl('div','bt-tug');
@@ -983,8 +1006,6 @@ function renderCombatDetails(data){
   tugA.append(tugDmgA,' · ',tugPctA);tugD.append(tugPctD,' · ',tugDmgD);
   tugLegend.append(tugA,btEl('span','bt-mini-label',battle.isActive?'This round’s damage':'Last round’s damage'),tugD);
   const percent=value=>Math.round(value)+'%',dash=()=>'—';
-  // Two decimals like the game, so the number keeps moving.
-  const roundDamage=value=>value>=1e6&&value<1e9?(value/1e6).toFixed(2)+'M':formatWarDamage(value);
   const formatRate=value=>Number.isFinite(value)?formatWarDamage(value):'—';
   paints.push(({roundA,roundD,hasRound,share})=>{
     hero.style.setProperty('--share',share.toFixed(2)+'%');
@@ -1287,32 +1308,6 @@ function countryFlagCode(code){
   if(!/^[a-z]{2}$/.test(value))return null;
   return value==='uk'?'gb':value;
 }
-function makeFlagFallback(code){
-  const fallback=document.createElement('span');
-  fallback.className='war-flag-fallback';
-  fallback.textContent=String(code||'--').toUpperCase().slice(0,2);
-  return fallback;
-}
-function makeWarCountry(side,damage,label,record){
-  const country=document.createElement('div');
-  country.className='war-country';
-  const code=countryFlagCode(side?.countryCode),logo=/^https:\/\//i.test(side?.avatarUrl||'')?side.avatarUrl:null;
-  let flag;
-  if(code||logo){
-    flag=document.createElement('img');
-    flag.className='war-country-flag'+(code?'':' bt-logo');
-    flag.src=code?'https://flagcdn.com/w80/'+code+'.png':logo;
-    flag.alt=(side.countryName||'Country')+(code?' flag':' logo');flag.referrerPolicy='no-referrer';
-    flag.loading='lazy';flag.width=40;flag.height=30;
-    flag.onerror=()=>flag.replaceWith(makeFlagFallback(side.countryCode||side.countryName));
-  }else flag=makeFlagFallback(side?.countryCode||side?.countryName);
-  const name=document.createElement('strong');name.textContent=side?.countryName||'Unknown';
-  const amount=document.createElement('span');amount.className='war-country-damage';amount.textContent=formatWarDamage(damage);amount.title=label+' damage';
-  const textWrap=document.createElement('div');textWrap.className='war-country-text';textWrap.append(name,amount);
-  
-  country.append(flag,textWrap);
-  return country;
-}
 function renderWarOverview(items,fetchedAt,selectedBattleId=null){
   // On a refresh the analyzer stays in the page, with its typed ID or its result.
   const openAnalyzer=moduleContent.querySelector('.war-analyzer-embed');
@@ -1356,47 +1351,12 @@ function renderWarOverview(items,fetchedAt,selectedBattleId=null){
   }
   const list=document.createElement('div');list.className='war-front-list';
   selected.forEach(battle=>{
-    const attacker=battle.attacker||{},defender=battle.defender||{};
-    const leftDamage=Number(battle.roundDamage?.attacker);
-    const rightDamage=Number(battle.roundDamage?.defender);
-    const hasRoundDamage=battle.roundDamage?.attacker!==null&&battle.roundDamage?.attacker!==undefined&&battle.roundDamage?.defender!==null&&battle.roundDamage?.defender!==undefined&&Number.isFinite(leftDamage)&&Number.isFinite(rightDamage);
-    const total=hasRoundDamage?leftDamage+rightDamage:0;
-    const leftShare=total>0?Math.max(0,Math.min(100,leftDamage/total*100)):50;
-    const rightShare=100-leftShare;
-    const history=Array.isArray(battle.roundHistory)?battle.roundHistory:[];
-    const leftLast=history.filter(round=>round.winner==='attacker').length;
-    const rightLast=history.filter(round=>round.winner==='defender').length;
-    const leftWins=attacker.wonRounds!==null&&attacker.wonRounds!==undefined?Number(attacker.wonRounds):leftLast;
-    const rightWins=defender.wonRounds!==null&&defender.wonRounds!==undefined?Number(defender.wonRounds):rightLast;
-    // The whole card opens the battle. A real link, so a new tab works too.
-    const card=document.createElement(battle.id?'a':'article');card.className='war-front-card';
+    // A real link, so a new tab works too.
+    const card=makeBattleCard(battle);
     if(battle.id){
-      card.href='/war?battle='+encodeURIComponent(battle.id);
       card.addEventListener('click',event=>{if(event.metaKey||event.ctrlKey||event.shiftKey||event.button!==0)return;event.preventDefault();window.history.pushState({tab:'war'},'',card.getAttribute('href'));loadCombatDetails(battle.id);window.scrollTo({top:0,behavior:'smooth'});});
     }
-    const top=document.createElement('div');top.className='war-front-top';
-    const type=document.createElement('span');type.className='war-front-type';type.textContent=(battle.type||'BATTLE').replaceAll('_',' ').toUpperCase();
-    const live=document.createElement('span');live.className='war-front-live';live.innerHTML='<i></i> LIVE';
-    top.append(type,live);
-    const matchup=document.createElement('div');matchup.className='war-matchup war-matchup-score';
-    const vs=document.createElement('span');vs.className='war-vs war-vs-score';vs.innerHTML='<b></b><span>VS</span><b></b>';vs.children[0].textContent=String(leftWins);vs.children[2].textContent=String(rightWins);
-    matchup.append(makeWarCountry(attacker,leftDamage,'Current round',leftLast+'–'+rightLast),vs,makeWarCountry(defender,rightDamage,'Current round',rightLast+'–'+leftLast));
-    const barWrap=document.createElement('div');barWrap.className='war-damage-wrap';
-    const bar=document.createElement('div');bar.className='war-damage-bar';
-    const left=document.createElement('span');left.className='war-damage-left';left.style.width=leftShare+'%';
-    const right=document.createElement('span');right.className='war-damage-right';right.style.width=rightShare+'%';
-    if(!hasRoundDamage){left.style.opacity='.25';right.style.opacity='.25';}
-    bar.append(left,right);barWrap.append(bar);
-    const legend=document.createElement('div');legend.className='war-damage-legend';
-    const lp=document.createElement('span');lp.textContent=hasRoundDamage?Math.round(leftShare)+'%':'—';
-    const rp=document.createElement('span');rp.textContent=hasRoundDamage?Math.round(rightShare)+'%':'—';
-    legend.append(lp,rp);
-    const foot=document.createElement('div');foot.className='war-front-foot';
-    
-    const round=document.createElement('span');round.textContent=battle.currentRound?'ROUND '+battle.currentRound+(battle.roundsToWin?' / '+battle.roundsToWin:''):'ACTIVE';
-    
-    const actions=document.createElement('span');actions.className='war-front-open';actions.textContent='DETAILS ↗';
-    foot.append(round,actions);card.append(top,matchup,barWrap,legend,foot);list.append(card);
+    list.append(card);
   });
   show(list);
   if(openAnalyzer)return;

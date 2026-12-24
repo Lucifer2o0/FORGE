@@ -118,3 +118,12 @@ export function isCronRequest(req) {
   const secret = process.env.CRON_SECRET;
   return Boolean(secret) && (req.headers?.authorization || "") === "Bearer " + secret;
 }
+
+// The region that the battle is fought over. It belongs to the defender's side,
+// and its flag is the one of the country it comes from, as in the game.
+export async function getRegion(api, battle) {
+  const regionId = battle.defender?.region ?? battle.attacker?.region;
+  if (typeof regionId !== "string") return null;
+  const region = await cached("region:" + regionId, 6 * HOUR, () => api.region.getById({ regionId }));
+  return region?.name ? { name: region.name, countryCode: region.countryCode ?? null } : null;
+}

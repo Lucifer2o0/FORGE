@@ -1,5 +1,5 @@
 import { createAPIClient } from "@wareraprojects/api";
-import { cached, getAllCountries, getFinishedRound, HOUR, mapLimit, MINUTE, refuse } from "./_shared.js";
+import { cached, getAllCountries, getFinishedRound, getRegion, mapLimit, MINUTE, refuse } from "./_shared.js";
 import { loadBattleContracts } from "./_battle-contracts.js";
 import { getTeamFields, getTournament } from "./_tournament-team.js";
 
@@ -67,15 +67,6 @@ function getPlayer(userId) {
       militaryRank: numberOrNull(user.militaryRank)
     };
   });
-}
-
-// The region that the battle is fought over. It belongs to the defender's side,
-// and its flag is the one of the country it comes from, as in the game.
-async function getRegion(battle) {
-  const regionId = battle.defender?.region ?? battle.attacker?.region;
-  if (typeof regionId !== "string") return null;
-  const region = await cached("region:" + regionId, 6 * HOUR, () => api.region.getById({ regionId }));
-  return region?.name ? { name: region.name, countryCode: region.countryCode ?? null } : null;
 }
 
 async function getPlayers(lastHits) {
@@ -153,7 +144,7 @@ export default async function handler(req, res) {
     const battle = battleResult.value;
     // Only labels: the page works without them.
     const labelsPromise = Promise.all([
-      getRegion(battle).catch(() => null),
+      getRegion(api, battle).catch(() => null),
       getTournament(api, battle).catch(() => null),
       getTeamFields(api, battle.attacker),
       getTeamFields(api, battle.defender)

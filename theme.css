@@ -164,10 +164,6 @@
 }
 .home-stat span,.home-family-stat span{text-transform:uppercase;letter-spacing:.12em;font-size:12px!important}
 .home-panel{background:var(--steel)!important;border:1px solid #3E3226!important;border-radius:4px!important}
-.home-war-card{border-radius:3px!important;background:linear-gradient(160deg,#1E1610,#120D0A)!important}
-.home-war-card:hover{border-color:rgba(227,103,46,.6)!important}
-.home-war-bar i,.war-damage-left{background:linear-gradient(90deg,#8C6A3F,#E8B271,#FFD49A)!important}
-.war-damage-right{background:linear-gradient(90deg,#E3672E,#9E3418)!important}
 .home-live-tag{border-color:rgba(227,103,46,.45)!important;color:#F3DDB0!important;background:rgba(110,31,20,.25)}
 .home-live-tag::before{background:#FF6A2B!important}
 
@@ -211,11 +207,8 @@
   clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px);
 }
 .search-row button,.build-analyze-button{background:var(--fire)!important;color:#170D06!important;border:0!important}
-.war-front-card,.community-card,.eco-price-row,.build-skill-card{border-radius:4px!important}
-.war-front-card:hover,.community-card:hover,.eco-price-row:hover{border-color:rgba(227,103,46,.6)!important}
-.war-front-live,.war-front-live i{color:#FF9C52!important}
-.war-front-live i{background:#FF6A2B!important}
-.war-vs-score span,.home-war-scoreline span{border-color:rgba(227,103,46,.5)!important;color:#FF9C52!important}
+.community-card,.eco-price-row,.build-skill-card{border-radius:4px!important}
+.community-card:hover,.eco-price-row:hover{border-color:rgba(227,103,46,.6)!important}
 
 /* ---------- Footer ---------- */
 footer{position:relative;border-top:0!important}
@@ -299,15 +292,15 @@ body::after{transform-origin:50% 100%}
 footer::before{opacity:.5}
 
 /* Cards: smoked glass over the background instead of solid boxes. */
-.home-tool-card,.home-stat,.home-family-stat,.home-panel,.home-war-card,
-.content-card,.main-card,.war-toolbar,.war-front-card,.war-analyzer-embed,.eco-price-row,.community-card,.community-stat,
+.home-tool-card,.home-stat,.home-family-stat,.home-panel,
+.content-card,.main-card,.war-toolbar,.war-analyzer-embed,.eco-price-row,.community-card,.community-stat,
 .community-detail-head,.community-bonus,.community-country,.community-table-wrap,.build-gate,.build-lookup-gate,
 .build-skill-card,.build-stat-tile,.build-plan-panel,.build-mode-option,.empty-state{
   background:linear-gradient(160deg,rgba(32,24,17,.55),rgba(14,11,8,.38))!important;
   border-color:rgba(200,165,122,.14)!important;
 }
 .main-card{border-image:none!important;border:1px solid rgba(200,165,122,.10)!important;border-top:1px solid rgba(227,103,46,.35)!important;background:linear-gradient(180deg,rgba(24,18,13,.42),rgba(12,9,7,.2))!important}
-.home-tool-card:hover,.war-front-card:hover,.community-card:hover,.eco-price-row:hover{
+.home-tool-card:hover,.community-card:hover,.eco-price-row:hover{
   background:linear-gradient(160deg,rgba(60,34,20,.6),rgba(20,13,9,.45))!important;
 }
 .empty-state{border:0!important;background:transparent!important}

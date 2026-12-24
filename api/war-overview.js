@@ -1,8 +1,8 @@
 import { createAPIClient } from "@wareraprojects/api";
-import { getAllCountries, getFinishedRound, mapLimit, refuse } from "./_shared.js";
+import { cached, getAllCountries, getFinishedRound, getRegion, mapLimit, MINUTE, refuse } from "./_shared.js";
 import { loadBattleSpoils } from "./_battle-spoils.js";
 import { loadBattleBonus, validBonusQuery } from "./_battle-bonus.js";
-import { getTeamFields } from "./_tournament-team.js";
+import { getTeamFields, getTournament } from "./_tournament-team.js";
 
 const api = createAPIClient({
   apiKey: process.env.WARERA_API_KEY,
@@ -16,6 +16,28 @@ function send(res, status, body) {
 
 function finite(value) {
   return value !== null && value !== undefined && value !== "" && Number.isFinite(Number(value)) ? Number(value) : null;
+}
+
+// Ticks of a round come every two minutes, and the page counts on from one to the
+// next, so a known tick time stays useful for a while.
+function getNextTick(battleId, roundId) {
+  return cached("nextTick:" + roundId, 10 * MINUTE, async () => {
+    const live = await api.battle.getLiveBattleData({ battleId });
+    if (!live?.round?.nextTickAt) throw new Error("No tick time yet.");
+    return live.round.nextTickAt;
+  });
+}
+
+// Names, pictures and the tick time of one battle. The list works without them.
+function getLabels(battle) {
+  const roundId = typeof battle?.currentRound === "string" ? battle.currentRound : battle?.currentRound?._id;
+  return Promise.all([
+    getTeamFields(api, battle?.attacker),
+    getTeamFields(api, battle?.defender),
+    battle ? getRegion(api, battle).catch(() => null) : null,
+    getTournament(api, battle).catch(() => null),
+    roundId ? getNextTick(battle._id, roundId).catch(() => null) : null
+  ]);
 }
 
 // Every active battle: WarEra returns them in pages of up to 100.
@@ -66,9 +88,12 @@ export default async function handler(req, res) {
   try {
     const battles = await getActiveBattles();
     const warIds = [...new Set(battles.map(battle => battle?.war).filter(id => typeof id === "string"))];
+    // Asked for all battles at once, so the client can put them in few requests.
+    const labels = new Map();
     const [warResults, countriesResult] = await Promise.all([
       Promise.allSettled(warIds.map(warId => api.war.getById({ warId }))),
-      getAllCountries(api).then(value => ({ status: "fulfilled", value })).catch(reason => ({ status: "rejected", reason }))
+      getAllCountries(api).then(value => ({ status: "fulfilled", value })).catch(reason => ({ status: "rejected", reason })),
+      Promise.all(battles.map(async battle => labels.set(battle, await getLabels(battle))))
     ]);
     const wars = new Map();
     const countries = new Map();
@@ -94,7 +119,7 @@ export default async function handler(req, res) {
       const historyIds = Array.isArray(battle?.rounds)
         ? battle.rounds.filter(id => typeof id === "string" && id !== activeRoundId).slice(-3)
         : [];
-      const [attackerTeam, defenderTeam] = await Promise.all([getTeamFields(api, battle?.attacker), getTeamFields(api, battle?.defender)]);
+      const [attackerTeam, defenderTeam, region, tournament, nextTickAt] = labels.get(battle);
       const historyResults = await Promise.allSettled(historyIds.map(roundId => getFinishedRound(api, roundId)));
       const currentRound = battle?.currentRound && typeof battle.currentRound === "object" ? battle.currentRound : null;
       const roundHistory = historyResults
@@ -119,6 +144,13 @@ export default async function handler(req, res) {
           attacker: finite(currentRound?.attacker?.damages),
           defender: finite(currentRound?.defender?.damages)
         },
+        roundPoints: {
+          attacker: finite(currentRound?.attacker?.points),
+          defender: finite(currentRound?.defender?.points)
+        },
+        nextTickAt,
+        region,
+        tournament,
         roundHistory,
         roundsToWin: finite(battle?.roundsToWin),
         attacker: {

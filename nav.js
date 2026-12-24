@@ -54,13 +54,43 @@
     timer = setTimeout(action, delay);
   }
 
+  function pageLink(item, className) {
+    const link = el('a', className);
+    link.href = '/' + item.tab;
+    link.addEventListener('click', event => {
+      // Inside the main site, reuse the menu's own link so the page does not reload.
+      const own = nav.querySelector('.nav-subitem[data-tab="' + item.tab + '"]');
+      if (own && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+        event.preventDefault();
+        own.click();
+      }
+      close();
+    });
+    return link;
+  }
+
   function buildCard(key, info, trigger) {
     const card = el('div', 'nav-card');
     const inner = el('div', 'nav-card-in');
     const text = el('div', 'nav-card-text');
-    const picture = el('img');
-    picture.src = '/img/nav/' + key + '-card.svg';
-    picture.alt = '';
+    let picture;
+    if (info.links) {
+      // The drawing is a map: one branch for each page, and each branch opens it.
+      // Keyboards and screen readers use the named links below instead.
+      picture = el('div', 'nav-card-map');
+      picture.setAttribute('aria-hidden', 'true');
+      info.links.forEach(item => {
+        const branch = pageLink(item, 'nav-card-branch');
+        branch.tabIndex = -1;
+        branch.title = item.name;
+        branch.append(el('span', 'ni ni-' + item.key));
+        picture.append(branch);
+      });
+    } else {
+      picture = el('img');
+      picture.src = '/img/nav/' + key + '-card.svg';
+      picture.alt = '';
+    }
     const line = el('p', '', info.line);
     line.id = 'nav-card-' + key;
     trigger.setAttribute('aria-describedby', line.id);
@@ -72,22 +102,12 @@
       card.addEventListener('click', () => trigger.click());
     }
     (info.links || []).forEach(item => {
-      const link = el('a', 'nav-card-link');
-      link.href = '/' + item.tab;
+      const link = pageLink(item, 'nav-card-link');
       const icon = el('span', 'ni ni-' + item.key);
       icon.setAttribute('aria-hidden', 'true');
       const words = el('span');
       words.append(el('b', '', item.name), el('small', '', item.line));
       link.append(icon, words);
-      link.addEventListener('click', event => {
-        // Inside the main site, reuse the menu's own link so the page does not reload.
-        const own = nav.querySelector('.nav-subitem[data-tab="' + item.tab + '"]');
-        if (own && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
-          event.preventDefault();
-          own.click();
-        }
-        close();
-      });
       text.append(link);
     });
     inner.append(picture, text);

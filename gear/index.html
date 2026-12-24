@@ -308,9 +308,15 @@ details.adv[open]{padding-bottom:12px}
   <symbol id="i-boots" viewBox="0 0 24 24"><path d="M6 3h7v8l6 3v5H4V6z"/><path d="M4 16h15"/></symbol>
   <symbol id="i-food" viewBox="0 0 24 24"><path d="M4 11a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v2a3 3 0 0 1-3 3v3H7v-3a3 3 0 0 1-3-3z"/></symbol>
   <symbol id="i-pill" viewBox="0 0 24 24"><g transform="rotate(-40 12 12)"><rect x="3" y="8" width="18" height="8" rx="4"/><path d="M12 8v8"/></g></symbol>
-   <symbol id="i-gem" viewBox="0 0 24 24"><path d="M6 4h12l4 5-10 12L2 9z"/><path d="M2 9h20"/></symbol>
-  <symbol id="i-damage" viewBox="0 0 24 24"><path d="M12 2l2 6 6-2-3.5 5.2L22 14l-6.3 1 .3 6.4-4-4.6-4 4.6.3-6.4L2 14l5.5-2.8L4 6l6 2z"/></symbol>
-  <symbol id="i-loot" viewBox="0 0 24 24"><path d="M6 4h12l4 5-10 12L2 9z"/><path d="M2 9h20M9 4l-2 5 5 12 5-12-2-5"/></symbol>
+  <symbol id="i-r-common" viewBox="0 0 24 24"><path d="M5 15l7-6 7 6"/></symbol>
+  <symbol id="i-r-uncommon" viewBox="0 0 24 24"><path d="M5 12l7-6 7 6M5 18l7-6 7 6"/></symbol>
+  <symbol id="i-r-rare" viewBox="0 0 24 24"><path d="M5 9.5l7-6 7 6M5 15l7-6 7 6M5 20.5l7-6 7 6"/></symbol>
+  <symbol id="i-r-epic" viewBox="0 0 24 24"><path d="M12 3l2.7 5.7 6.2.8-4.5 4.3 1.1 6.2-5.5-3-5.5 3 1.1-6.2L3.1 9.5l6.2-.8z"/></symbol>
+  <symbol id="i-r-legendary" viewBox="0 0 24 24"><path d="M4 16.5L3 7l5 4 4-7 4 7 5-4-1 9.5z"/><path d="M4.5 20h15"/></symbol>
+  <symbol id="i-r-mythic" viewBox="0 0 24 24"><path d="M12 2.5c.8 3.7 6 6 6 11.5a6 6 0 0 1-12 0c0-2.3 1-4 2.4-5.3.3 1.7 1 2.6 2 3C10.2 8.5 10.5 5.2 12 2.5z"/><path d="M12 20c-1.6 0-2.5-1.1-2.5-2.5S11 15.2 12 14c1 1.2 2.5 2 2.5 3.5S13.6 20 12 20z"/></symbol>
+  <symbol id="i-balance" viewBox="0 0 24 24"><path d="M12 4v16M8 20h8M5 7h14"/><path d="M5 7l-2.8 6.5h5.6zM19 7l-2.8 6.5h5.6z"/><path d="M2.2 13.5a2.8 2.8 0 0 0 5.6 0M16.2 13.5a2.8 2.8 0 0 0 5.6 0"/></symbol>
+  <symbol id="i-strike" viewBox="0 0 24 24"><path d="M9 13.5L19 3.5h1.5V5l-10 10z"/><path d="M6 11.5l6.5 6.5M8.5 15.5L4 20"/><path d="M4 4l2.5 2.5M10 2.5V5M2.5 9H5"/></symbol>
+  <symbol id="i-coins" viewBox="0 0 24 24"><ellipse cx="9" cy="12" rx="6" ry="2.5"/><path d="M3 12v3.5C3 16.9 5.7 18 9 18s6-1.1 6-2.5V12M3 15.5V19c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5v-3.5"/><path d="M19 13V3.5M16 6.5l3-3 3 3"/></symbol>
 </defs></svg>
 
 <header class="top">
@@ -414,9 +420,9 @@ details.adv[open]{padding-bottom:12px}
           <div class="field">
             <span class="lbl" id="obj-l">Build objective</span>
             <div class="seg" role="radiogroup" aria-labelledby="obj-l">
-              <label><input type="radio" name="obj" value="dmgprofit" checked><span><i class="ico"><svg class="ic" aria-hidden="true"><use href="#i-damage"/></svg></i><i style="font-style:normal"><b>MAX DAMAGE FOR PROFIT</b><small>Balance damage and daily net with the scale below</small></i></span></label>
-              <label><input type="radio" name="obj" value="maxdmg"><span><i class="ico"><svg class="ic" aria-hidden="true"><use href="#i-damage"/></svg></i><i style="font-style:normal"><b>MAX DAMAGE</b><small>The most damage your money limit allows, whatever it costs</small></i></span></label>
-              <label><input type="radio" name="obj" value="profit"><span><i class="ico"><svg class="ic" aria-hidden="true"><use href="#i-loot"/></svg></i><i style="font-style:normal"><b>MAX PROFIT</b><small>Earns the most: war spoils + cases + bounty − cost</small></i></span></label>
+              <label><input type="radio" name="obj" value="dmgprofit" checked><span><i class="ico"><svg class="ic" aria-hidden="true"><use href="#i-balance"/></svg></i><i style="font-style:normal"><b>MAX DAMAGE FOR PROFIT</b><small>Balance damage and daily net with the scale below</small></i></span></label>
+              <label><input type="radio" name="obj" value="maxdmg"><span><i class="ico"><svg class="ic" aria-hidden="true"><use href="#i-strike"/></svg></i><i style="font-style:normal"><b>MAX DAMAGE</b><small>The most damage your money limit allows, whatever it costs</small></i></span></label>
+              <label><input type="radio" name="obj" value="profit"><span><i class="ico"><svg class="ic" aria-hidden="true"><use href="#i-coins"/></svg></i><i style="font-style:normal"><b>MAX PROFIT</b><small>Earns the most: war spoils + cases + bounty − cost</small></i></span></label>
             </div>
           </div>
 

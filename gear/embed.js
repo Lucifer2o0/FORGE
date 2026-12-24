@@ -565,7 +565,7 @@ function buildGearList(){
     var cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = true; cb.dataset.key = key; cb.id = 'use-' + key;
     lab.appendChild(gi); lab.appendChild(gt); lab.appendChild(cb); box.appendChild(lab);
   }
-  RARITY.forEach(function(r){ row(r.color, r.label, r.desc + ' gear', r.id, false, 'gem'); });
+  RARITY.forEach(function(r){ row(r.color, r.label, r.desc + ' gear', r.id, false, 'r-' + r.id); });
 }
 
 function showPlayer(p){

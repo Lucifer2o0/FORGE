@@ -735,8 +735,11 @@ function createContractsPanel(battle){
 const BT_ICONS={
   back:'<path d="M19 12H5M11 6l-6 6 6 6"/>',
   swap:'<path d="M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4"/>',
+  out:'<path d="M8 16L17 7M9.5 7H17v7.5"/>',
   chart:'<path d="M5 20v-7M12 20V4M19 20v-11"/>',
-  close:'<path d="M6 6l12 12M18 6L6 18"/>'
+  close:'<path d="M6 6l12 12M18 6L6 18"/>',
+  sword:'<path d="M20.5 3.5l-1 5L10 18l-4-4 9.5-9.5z"/><path d="M4.5 12.5l7 7M7.5 16.5L3.5 20.5"/>',
+  shield:'<path d="M12 3l7.5 2.8v5.7c0 4.6-3 7.9-7.5 9.5-4.5-1.6-7.5-4.9-7.5-9.5V5.8z"/><path d="M12 6.5v11"/>'
 };
 function btIcon(name){const icon=btEl('span','bt-icon');icon.setAttribute('aria-hidden','true');icon.innerHTML='<svg viewBox="0 0 24 24">'+BT_ICONS[name]+'</svg>';return icon;}
 function isPlainClick(event){return event.button===0&&!event.metaKey&&!event.ctrlKey&&!event.shiftKey&&!event.altKey;}
@@ -926,7 +929,10 @@ function renderCombatDetails(data){
   const center=btEl('div','bt-center');
   const diamond=btEl('div','bt-diamond');
   const score=btEl('div','bt-score');score.append(btEl('b','bt-a-text',String(winsA)),btEl('span','bt-colon',':'),btEl('b','bt-d-text',String(winsD)));
-  diamond.append(score);center.append(diamond);
+  diamond.append(score);
+  // A sword on the side that attacks and a shield on the side that defends.
+  const makeRole=(icon,side,label)=>{const mark=btIcon(icon);mark.classList.add('bt-role-icon','bt-'+side+'-text');mark.title=label;return mark;};
+  const scoreRow=btEl('div','bt-score-row');scoreRow.append(makeRole('sword','a','Attacker'),diamond,makeRole('shield','d','Defender'));center.append(scoreRow);
   center.append(btEl('span','bt-center-cap',battle.roundsToWin?'First to '+battle.roundsToWin:'Rounds won'));
   // Points of this round stand beside the score, the next tick under it.
   const points=['a','d'].map(side=>{const box=btEl('div','bt-points bt-points-'+side),value=btEl('b');box.append(value,btEl('span','','pts'));return {box,value};});
@@ -944,6 +950,12 @@ function renderCombatDetails(data){
   });
   // Each flag also washes in from its own edge of the card.
   [[attacker,'a'],[defender,'d']].forEach(([sideData,side])=>{const wash=btEl('span','bt-wash bt-wash-'+side);wash.setAttribute('aria-hidden','true');wash.append(btFlag(sideData));hero.append(wash);});
+  // The region under attack, a link to the battle inside the game.
+  if(battle.region?.name){
+    const region=btEl('a','bt-region');region.href='https://app.warera.io/battle/'+encodeURIComponent(battle.id);region.target='_blank';region.rel='noopener noreferrer';region.title='Open this battle in WarEra';
+    if(countryFlagCode(battle.region.countryCode))region.append(btHexFrame(btFlag({countryCode:battle.region.countryCode}),'a','bt-flag-mini'));
+    region.append(btEl('span','',battle.region.name),btIcon('out'));hero.append(region);
+  }
   const top=btEl('div','bt-hero-top');top.append(makeSide(attacker,'a','Attacker'),points[0].box,center,points[1].box,makeSide(defender,'d','Defender'));
   hero.append(top);
 

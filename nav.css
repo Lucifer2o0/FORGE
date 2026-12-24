@@ -1,0 +1,55 @@
+/* Main navigation icons, and the card that explains each section.
+   Shared by index.html, gear/index.html and gear.html. Loaded last. */
+
+/* ---------- Icons: drawn from /img/nav, coloured by the text ---------- */
+.ni{
+  flex:none;width:22px!important;height:22px;background:currentColor;
+  -webkit-mask:var(--ni) center/contain no-repeat;mask:var(--ni) center/contain no-repeat;
+}
+.ni-gear{--ni:url(/img/nav/gear.svg)}
+.ni-market{--ni:url(/img/nav/market.svg)}
+.ni-build{--ni:url(/img/nav/build.svg)}
+.ni-community{--ni:url(/img/nav/community.svg)}
+.ni-war{--ni:url(/img/nav/war.svg)}
+.ni-units{--ni:url(/img/nav/units.svg)}
+.ni-alliances{--ni:url(/img/nav/alliances.svg)}
+nav.main .ni{width:20px!important;height:20px}
+
+/* ---------- Phone: names only, with the icon above each name ---------- */
+@media(max-width:560px){
+  .top-nav .nav-icon.ni,nav.main .ni{display:block;width:20px!important;height:20px}
+  .top-nav>.nav-item,.top-nav .nav-item.community-toggle{position:relative;flex-direction:column;justify-content:center;gap:4px;min-height:54px}
+  nav.main a{flex-direction:column;justify-content:center;gap:4px;min-height:54px}
+  .top-nav #community-menu .community-toggle .nav-caret{position:absolute;right:-5px;bottom:18px;margin:0}
+}
+
+/* ---------- Section cards: only where there is a mouse ---------- */
+.nav-card{display:none}
+@media(min-width:761px) and (hover:hover){
+  .top-nav,nav.main{position:relative}
+  .top-nav .nav-dropdown{position:static}
+  .top-nav #community-menu .nav-dropdown-menu{display:none!important}
+  .nav-card.is-open{
+    display:block;position:absolute;z-index:60;top:calc(100% + 8px);left:0;width:330px;padding:1px;cursor:pointer;
+    background:linear-gradient(120deg,#C8A57A,#5A3A22 35%,#E3672E);
+    clip-path:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px);
+    font-family:'IBM Plex Sans Arabic','Segoe UI',Tahoma,sans-serif;letter-spacing:0;text-align:left;
+    animation:navCard .18s ease-out;
+  }
+  .nav-card-in{background:#17110C;clip-path:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px)}
+  .nav-card img{display:block;box-sizing:border-box;width:100%;height:128px;padding:14px 12px 10px;background:#0F0B08}
+  .nav-card-text{display:grid;gap:4px;padding:18px 20px 22px}
+  .nav-card strong{font:700 21px/1.3 'Cinzel',Georgia,serif;color:#F3DDB0}
+  .nav-card p{margin:0;font-size:16px;line-height:1.4;color:#F2E8D5}
+  .nav-card ul{display:grid;gap:7px;margin:8px 0 0;padding:0;list-style:none}
+  .nav-card li{position:relative;padding-left:18px;font-size:14px;line-height:1.4;color:#CDBFA8}
+  .nav-card li::before{content:"";position:absolute;left:1px;top:7px;width:6px;height:6px;background:#E3672E;transform:rotate(45deg)}
+  .nav-card-link{display:flex;align-items:center;gap:14px;min-height:60px;margin-top:6px;padding:8px 12px;box-sizing:border-box;background:#221910;color:#E8B271;text-decoration:none}
+  .nav-card-link:hover{background:#33200F}
+  .nav-card-link:focus-visible{outline:2px solid #FF9C52;outline-offset:-2px}
+  .nav-card .nav-card-link .ni{width:26px!important;height:26px}
+  .nav-card-link b{display:block;font-size:16px;font-weight:600;color:#F2E8D5}
+  .nav-card-link small{display:block;font-size:14px;line-height:1.35;color:#CDBFA8}
+}
+@keyframes navCard{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.nav-card.is-open{animation:none}}

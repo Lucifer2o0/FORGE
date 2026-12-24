@@ -19,6 +19,7 @@
 <link rel="stylesheet" href="warera-assets.css">
 <link rel="stylesheet" href="motion.css">
 <link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="nav.css">
 </head>
 <body>
 <div class="app-shell">
@@ -26,11 +27,11 @@
 <header class="topbar">
 <a class="logo" href="/" aria-label="Sheikhdom home"><img class="logo-mark" src="/img/logo-160.webp" alt="Sheikhdom wolf emblem" width="44" height="44"><span class="brand-lockup"><strong>Sheikhdom</strong><small>شيخدوم</small></span></a>
 <nav class="top-nav" aria-label="Main navigation">
-<a class="nav-item active" data-tab="gear" href="/gear/"><span class="nav-icon">⬡</span>Gear</a>
-<a class="nav-item" data-tab="market" href="/market"><span class="nav-icon">◈</span>Market</a>
-<a class="nav-item" data-tab="build" href="/build"><span class="nav-icon">⌘</span>Build</a>
-<div class="nav-dropdown" id="community-menu"><button class="nav-item community-toggle" type="button" aria-haspopup="true" aria-expanded="false"><span class="nav-icon">◎</span>Community <span class="nav-caret">⌄</span></button><div class="nav-dropdown-menu"><a class="nav-item nav-subitem" data-tab="military-units" href="/military-units">Military Units</a><a class="nav-item nav-subitem" data-tab="alliances" href="/alliances">Alliances</a></div></div>
-<a class="nav-item" data-tab="war" href="/war"><span class="nav-icon">✳</span>War</a>
+<a class="nav-item active" data-tab="gear" href="/gear/"><span class="nav-icon ni ni-gear" aria-hidden="true"></span>Gear</a>
+<a class="nav-item" data-tab="market" href="/market"><span class="nav-icon ni ni-market" aria-hidden="true"></span>Market</a>
+<a class="nav-item" data-tab="build" href="/build"><span class="nav-icon ni ni-build" aria-hidden="true"></span>Build</a>
+<div class="nav-dropdown" id="community-menu"><button class="nav-item community-toggle" type="button" aria-haspopup="true" aria-expanded="false"><span class="nav-icon ni ni-community" aria-hidden="true"></span>Community <span class="nav-caret">⌄</span></button><div class="nav-dropdown-menu"><a class="nav-item nav-subitem" data-tab="military-units" href="/military-units">Military Units</a><a class="nav-item nav-subitem" data-tab="alliances" href="/alliances">Alliances</a></div></div>
+<a class="nav-item" data-tab="war" href="/war"><span class="nav-icon ni ni-war" aria-hidden="true"></span>War</a>
 </nav>
 <span id="section-name" hidden aria-live="polite">COMBAT</span>
 <a class="game-link" href="https://www.warera.io/" target="_blank" rel="noreferrer">OPEN WARERA ↗</a>
@@ -90,5 +91,5 @@
 <section class="content-grid"><article class="content-card main-card"><div class="card-head"><div><div class="panel-kicker" id="module-kicker">COMBAT WORKSPACE</div><h2 id="module-title">Battle explorer</h2></div><span class="card-symbol" id="module-symbol">⚔</span></div><div id="module-content" class="module-content"><div class="empty-state"><div class="empty-icon">⌕</div><strong>Choose a player to begin</strong><span>Player data and relevant tools will appear here.</span></div></div></article>
 <article class="content-card assets-card"><div class="card-head"><div><div class="panel-kicker">GAME ASSETS</div><h2>Equipment preview</h2></div><span class="asset-count">WARERA</span></div><div class="asset-grid"></div><p class="asset-note">Official item artwork is loaded from the WarEra media CDN when the image is verified.</p></article></section>
 <footer><div class="footer-brand"><img src="/img/logo-160.webp" alt="Sheikhdom wolf emblem" width="40" height="40" loading="lazy"><span>© Sheikhdom — شيخدوم</span></div><nav class="footer-links" aria-label="Footer navigation"><a href="/gear/">Gear</a><a href="/market">Market</a><a href="/build">Build</a><a href="/military-units">Military Units</a><a href="/alliances">Alliances</a><a href="/war">War</a><a href="/war#analyzer">War analysis</a></nav><p class="footer-note">Independent fan project · not affiliated with WarEra</p></footer>
-</main></div><div id="toast" role="status" aria-live="polite"></div><script src="warera-assets.js"></script><script src="app.js"></script><script src="motion.js" defer></script>
+</main></div><div id="toast" role="status" aria-live="polite"></div><script src="warera-assets.js"></script><script src="app.js"></script><script src="motion.js" defer></script><script src="nav.js" defer></script>
 </body></html>

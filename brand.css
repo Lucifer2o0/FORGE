@@ -1038,6 +1038,9 @@ button.eco-price-row:focus-visible{outline:2px solid var(--accent);outline-offse
 .bt-hex.bt-d{border-color:color-mix(in srgb,var(--d) 55%,var(--border))}
 .bt-hex-inner{display:grid;place-items:center;width:100%;height:100%;overflow:hidden}
 .bt-flag{width:100%;height:100%;object-fit:cover;display:block}
+.bt-hex:has(.bt-logo){height:var(--s)}
+.bt-hero .bt-flag-hex:has(.bt-logo){--s:64px;height:64px}
+.war-country .war-country-flag.bt-logo{width:36px;height:36px;flex:0 0 36px}
 .bt-flag-text{font:700 14px 'Cinzel',Georgia,serif;color:var(--accent-light)}
 .bt-avatar{--s:36px;height:var(--s);border-radius:50%;box-shadow:none}
 .bt-avatar-img{width:100%;height:100%;object-fit:cover}

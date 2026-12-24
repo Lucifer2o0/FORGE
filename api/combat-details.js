@@ -1,6 +1,7 @@
 import { createAPIClient } from "@wareraprojects/api";
 import { cached, getAllCountries, getFinishedRound, HOUR, mapLimit, MINUTE, refuse } from "./_shared.js";
 import { loadBattleContracts } from "./_battle-contracts.js";
+import { getTeamFields, getTournament } from "./_tournament-team.js";
 
 const api = createAPIClient({
   apiKey: process.env.WARERA_API_KEY,
@@ -150,8 +151,13 @@ export default async function handler(req, res) {
     }
 
     const battle = battleResult.value;
-    // Only a label: the page works without it.
-    const regionPromise = getRegion(battle).catch(() => null);
+    // Only labels: the page works without them.
+    const labelsPromise = Promise.all([
+      getRegion(battle).catch(() => null),
+      getTournament(api, battle).catch(() => null),
+      getTeamFields(api, battle.attacker),
+      getTeamFields(api, battle.defender)
+    ]);
     const countryIds = [...new Set([battle.attacker?.country, battle.defender?.country].filter(id => typeof id === "string"))];
     // Country names come from the cached country list; only a country missing
     // from that list is looked up individually.
@@ -198,6 +204,7 @@ export default async function handler(req, res) {
       else console.warn("FORGE combat last-hit lookup failed:", hitsResult.reason?.message ?? hitsResult.reason);
     }
 
+    const [region, tournament, attackerTeam, defenderTeam] = await labelsPromise;
     return send(res, 200, {
       battle: {
         id: battle._id,
@@ -207,14 +214,16 @@ export default async function handler(req, res) {
         createdAt: battle.createdAt ?? null,
         endedAt: battle.endedAt ?? null,
         roundsToWin: numberOrNull(battle.roundsToWin),
-        region: await regionPromise,
+        region,
+        tournament,
         attacker: {
           countryId: battle.attacker?.country ?? null,
           countryName: countries.get(battle.attacker?.country)?.name ?? null,
           countryCode: countries.get(battle.attacker?.country)?.code ?? null,
           damages: numberOrNull(battle.attacker?.damages),
           hitCount: numberOrNull(battle.attacker?.hitCount),
-          wonRounds: numberOrNull(battle.attacker?.wonRoundsCount)
+          wonRounds: numberOrNull(battle.attacker?.wonRoundsCount),
+          ...attackerTeam
         },
         defender: {
           countryId: battle.defender?.country ?? null,
@@ -222,7 +231,8 @@ export default async function handler(req, res) {
           countryCode: countries.get(battle.defender?.country)?.code ?? null,
           damages: numberOrNull(battle.defender?.damages),
           hitCount: numberOrNull(battle.defender?.hitCount),
-          wonRounds: numberOrNull(battle.defender?.wonRoundsCount)
+          wonRounds: numberOrNull(battle.defender?.wonRoundsCount),
+          ...defenderTeam
         }
       },
       roundHistory,

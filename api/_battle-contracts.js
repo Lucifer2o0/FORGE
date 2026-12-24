@@ -1,6 +1,7 @@
 // Mercenary contracts of one battle, with every bid the military units placed.
 // Open contracts are read on each call, so a new bid shows up within seconds.
 import { cached, getAllCountries, mapLimit, MINUTE } from "./_shared.js";
+import { getUnit } from "./_tournament-team.js";
 
 const LIMIT = 50;
 const list = value => (Array.isArray(value?.items) ? value.items : []);
@@ -8,14 +9,6 @@ const finite = value => (value !== null && value !== undefined && value !== "" &
 
 function getAuctions(api, battleId, status) {
   return api.mercenaryContractAuction.getPaginatedAuctions({ battleId, status, limit: LIMIT }).then(list);
-}
-
-// Name and logo only. They rarely change, so each unit is cached for 30 minutes.
-function getUnit(api, muId) {
-  return cached("muLite:" + muId, 30 * MINUTE, async () => {
-    const unit = await api.mu.getById({ muId });
-    return unit ? { name: unit.name ?? null, avatarUrl: unit.avatarUrl ?? null } : null;
-  });
 }
 
 export async function loadBattleContracts(api, battleId) {

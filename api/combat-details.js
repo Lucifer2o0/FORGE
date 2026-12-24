@@ -1,5 +1,5 @@
 import { createAPIClient } from "@wareraprojects/api";
-import { cached, getAllCountries, getFinishedRound, mapLimit, MINUTE, refuse } from "./_shared.js";
+import { cached, getAllCountries, getFinishedRound, HOUR, mapLimit, MINUTE, refuse } from "./_shared.js";
 import { loadBattleContracts } from "./_battle-contracts.js";
 
 const api = createAPIClient({
@@ -66,6 +66,15 @@ function getPlayer(userId) {
       militaryRank: numberOrNull(user.militaryRank)
     };
   });
+}
+
+// The region that the battle is fought over. It belongs to the defender's side,
+// and its flag is the one of the country it comes from, as in the game.
+async function getRegion(battle) {
+  const regionId = battle.defender?.region ?? battle.attacker?.region;
+  if (typeof regionId !== "string") return null;
+  const region = await cached("region:" + regionId, 6 * HOUR, () => api.region.getById({ regionId }));
+  return region?.name ? { name: region.name, countryCode: region.countryCode ?? null } : null;
 }
 
 async function getPlayers(lastHits) {
@@ -141,6 +150,8 @@ export default async function handler(req, res) {
     }
 
     const battle = battleResult.value;
+    // Only a label: the page works without it.
+    const regionPromise = getRegion(battle).catch(() => null);
     const countryIds = [...new Set([battle.attacker?.country, battle.defender?.country].filter(id => typeof id === "string"))];
     // Country names come from the cached country list; only a country missing
     // from that list is looked up individually.
@@ -196,6 +207,7 @@ export default async function handler(req, res) {
         createdAt: battle.createdAt ?? null,
         endedAt: battle.endedAt ?? null,
         roundsToWin: numberOrNull(battle.roundsToWin),
+        region: await regionPromise,
         attacker: {
           countryId: battle.attacker?.country ?? null,
           countryName: countries.get(battle.attacker?.country)?.name ?? null,

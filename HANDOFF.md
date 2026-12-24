@@ -1,6 +1,6 @@
 # تسليم مشروع FORGE / Sheikhdom
 
-آخر تحديث: 24 ديسمبر 2026، بعد إضافة صفحة Company Optimizer.
+آخر تحديث: 24 ديسمبر 2026، بعد تجديد تصميم صفحة Company Optimizer.
 **أي تعديل في الموقع لازم يتحدّث معاه الملف ده في نفس الـ commit أو الـ PR.**
 
 الملف ده مكتوب لنموذج Claude هيكمل الشغل ومعندوش المحادثات القديمة. لو فيه اختلاف بينه وبين الكود، الكود هو الصح.
@@ -45,7 +45,7 @@
 | `gear/embed.html` + `gear/embed.js` | نفس الـ planner جوه iframe لما تتفتح Gear من جوه الموقع |
 | `styles.css` ← `brand.css` ← `warera-assets.css` ← `motion.css` ← `theme.css` | ترتيب التحميل، والأخير بيكسب |
 | `gear/motion.css` و`gear/motion.js` | الحركة وشكل النار في صفحات Gear |
-| `autocomplete.js` و`autocomplete.css` | الاقتراحات تحت خانات البحث (لاعب، وحدة، تحالف). خانات المعارك من غير اقتراحات بطلب tony. مشتركين بين `index.html` وصفحات الـ Gear الـ 3. أي خانة جديدة: `attachAutocomplete(input,{source,pick})` |
+| `autocomplete.js` و`autocomplete.css` | الاقتراحات تحت خانات البحث (لاعب، وحدة، تحالف). خانات المعارك من غير اقتراحات بطلب tony. مشتركين بين `index.html` وصفحات الـ Gear الـ 3. أي خانة جديدة: `attachAutocomplete(input,{source,pick})`. اختياري: `empty` بيظهر Searching… على طول ورسالة لو مفيش نتيجة |
 | `nav.css` و`nav.js` | أيقونات القايمة وكروت الشرح. مشتركين بين `index.html` وصفحتي الـ Gear، و`nav.css` بيتحمل في الآخر |
 | `company.js` و`company.css` | صفحة Company Optimizer: الحسبة فوق والواجهة تحت. بيتحمل قبل `app.js` وبيستخدم دواله |
 | `warera-assets.js` | صور الـ items والرتب |
@@ -64,7 +64,7 @@
 | Route | الـ parameters | بيرجع |
 |---|---|---|
 | `player-search` | `q` | لحد 20 لاعب اسمهم بيبدأ بالكلمة. اللاعب اللي بياناته ماتجيش بيتساب، والبحث بيفشل بس لو الكل فشل |
-| `player-profile` | `id`, `companies=1`, `view=factories`, `t=1` | السكيلز بتفاصيلها، العدة، الدامج، `skillConfig`، والشركات لو طلبتها. `view=factories` بيرجع بيانات Company Optimizer بس (`api/_factories.js`) |
+| `player-profile` | `id`, `companies=1`, `view=factories`, `view=token`, `t=1` | السكيلز بتفاصيلها، العدة، الدامج، `skillConfig`، والشركات لو طلبتها. `view=factories` بيرجع بيانات Company Optimizer بس (`api/_factories.js`)، و`view=token` بيشوف الـ token شغال وبتاع مين |
 | `gear-market` | `refresh=1` (للـ cron بس) | سعر وستاتس كل قطعة جير |
 | `market-history` | `item`, `capture=1` (للـ cron بس) | الأسعار، تاريخ كل item، ومكسب المصانع |
 | `war-overview` | `view=spoils` أو `view=bonus&battle=&user=` | كل المعارك الشغالة (صفحات من 100، لحد 5 صفحات)، سلم الدامج، أو بونص معركة |
@@ -271,7 +271,10 @@ Net        = Fight + engines + شغلك + العمال
 - تاريخ الأسعار في اللعبة ساعات بيسيب يوم ناقص **[مؤكد]**، فبناخد سعر اليوم اللي قبله، لحد يومين.
 - **الاقتراحات** (`coOptimize`): بياخد أحسن خطوة (نقل، تبديل، تغيير منتج)، يطبقها، ويدور تاني. كل خطوة على 30 يوم بعد خصم التكلفة والخبرة اللي بتضيع، وأقل مكسب 10 في الـ 30 يوم. المنتج الجديد لازم يكسب الحالي في 5 من 7 أيام.
 - المصنع اللي عليه `disabledAt` واقف لأن المصانع أكتر من سكيل Companies. **[مؤكد على لاعب واحد]**
-- **[من قياسات لاعبين، مش من اللعبة]** تأثير الصفات: craftsman وlaborer وspecialist وloner وsociable (https://github.com/nielskrijger/wareradata/pull/107). لو في المصنعين عامل بصفة مش في القايمة، مابيتقترحش نقل بينهم. والنقل في نفس المنطقة بس، لأن بونص المنطقة مش محسوب.
+- **الرسومات**: `coProfitChart` عمود لكل مصنع (أخضر فوق الخط مكسب، أحمر تحته خسارة)، و`coTrend` خط 7 أيام أخضر في الطلوع وأحمر في النزول. الخط محسوب بأسعار كل يوم مع عمال النهاردة، مش مكسب مسجل من اللعبة. اللونين `--co-up` و`--co-down` متجربين على عمى الألوان.
+- **زرار CHECK** (`checkToken`): اللعبة مفيهاش نداء "أنا مين"، فصاحب الـ token بيتعرف من عماله، ولو معندوش عمال بيطلع Profile Linked من غير اسم. الاسم والـ token محفوظين في `sessionStorage` (`sheikhdom.company`) لحد ما التاب يتقفل.
+- البحث في اللعبة (`searchUsers`) بيرجع 5 أسامي بس لكل كلمة. **[مؤكد]**
+- **[من قياسات لاعبين، مش من اللعبة]** تأثير الصفات: craftsman وlaborer وspecialist وloner وsociable وcomic وbully وbandOfBrothers وgirlPower (https://github.com/nielskrijger/wareradata/pull/107). الصفات اللي في `CO_TEAM_TRAITS` بتعتمد على الفريق وتأثيرها مش محسوب، فمابيتقترحش نقل من أو لمصنع فيه عامل منها. باقي الصفات مابتتغيرش مع النقل. والنقل في نفس المنطقة بس، لأن بونص المنطقة مش محسوب.
 - **[افتراض]** تغيير المنتج بـ 5 concrete: ‏`gameConfig.company.changeItemCost` = 5 من غير عملة.
 - **[افتراض]** أسماء مصادر البونص (`specialization`، `manager`) اتكتبت من غير رد حقيقي بـ token. لازم تتجرب بـ token حقيقي.
 - مشكلة قديمة لسه: `loadCompanies` (بتاعة الـ Gear planner) بتقرا `disabled` مش `disabledAt`، فممكن تحسب engines المصانع الواقفة.

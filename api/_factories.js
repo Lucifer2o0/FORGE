@@ -70,8 +70,22 @@ export function readWorker(employee, itemCode) {
     id: employee._id, name: String(employee.name ?? "Worker").slice(0, 60), stat, bonus,
     wage: num(employee?.estimate?.wage) || num(employee?.wage) || 0,
     traits: (employee.traits ?? []).filter(t => typeof t?.code === "string").map(t => ({ code: t.code, arg: t.arg ?? null })),
-    experience, managerBonus: share(/manager/i)
+    experience, managerBonus: share(/manager/i), male: employee.gender === "male"
   };
+}
+
+// "Check" button: does the game accept this token, and whose is it? The owner is
+// only known through the token's workers, so it stays null for a player with none.
+export async function checkToken(api, token) {
+  if (!token) return { state: "rejected", owner: null };
+  try {
+    const reply = await createAPIClient({ apiKey: token, timeoutMs: 15000 }).employee.getMyEmployees();
+    const ownerId = idOf((Array.isArray(reply) ? reply : reply?.items ?? [])[0]?.owner);
+    const user = ownerId ? await api.user.getUserLite({ userId: ownerId }).catch(() => null) : null;
+    return { state: "ok", owner: user ? { id: ownerId, username: user.username } : null };
+  } catch (error) {
+    return { state: Number(error?.data?.httpStatus ?? error?.cause?.status) === 401 ? "rejected" : "unavailable", owner: null };
+  }
 }
 
 export async function loadFactories(api, userId, token) {

@@ -1,6 +1,6 @@
 import { createAPIClient } from "@wareraprojects/api";
 import { cached, getGameConfig, MINUTE, refuse } from "./_shared.js";
-import { loadFactories } from "./_factories.js";
+import { checkToken, loadFactories } from "./_factories.js";
 
 const api = createAPIClient({
   apiKey: process.env.WARERA_API_KEY,
@@ -195,12 +195,22 @@ async function loadProfile(userId, withCompanies, token) {
   };
 }
 
+function readToken(req) {
+  const raw = req.headers?.["x-warera-token"];
+  return typeof raw === "string" && /^[\w.\-]{10,400}$/.test(raw.trim()) ? raw.trim() : null;
+}
+
 export default async function handler(req, res) {
   if (req.method !== "GET") {
     res.setHeader("Allow", "GET");
     return res.status(405).json({ error: "Method not allowed." });
   }
   if (refuse(req, res, { params: ["id", "companies", "view", "t"], cost: 3 })) return;
+
+  if (req.query?.view === "token") {
+    res.setHeader("Cache-Control", "private, no-store");
+    return res.status(200).json(await checkToken(api, readToken(req)));
+  }
 
   const userId = typeof req.query?.id === "string" ? req.query.id.trim().toLowerCase() : "";
   if (!/^[a-f0-9]{24}$/i.test(userId)) {
@@ -211,7 +221,7 @@ export default async function handler(req, res) {
   // reply to a URL marked t=1 (the page adds it when it sends a token): never
   // cache those. Vary on every reply keeps the two kinds apart in the CDN.
   const rawToken = req.headers?.["x-warera-token"];
-  const token = typeof rawToken === "string" && /^[\w.\-]{10,400}$/.test(rawToken.trim()) ? rawToken.trim() : null;
+  const token = readToken(req);
   const withCompanies = req.query?.companies === "1";
   const factories = req.query?.view === "factories";
   const isPrivate = Boolean(rawToken) || req.query?.t !== undefined;

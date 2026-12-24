@@ -1,6 +1,7 @@
 // Suggestions under a search field. Shared by index.html and the Gear pages.
 // source(query) returns the suggestions, or a promise of them:
 //   {label, meta, icons:[node], ...anything that pick(item) needs}
+// With `empty`, the list opens at once with "Searching…" and shows `empty` when nothing matches.
 
 const suggestionCache=new Map();
 // The same address asked again within a minute reuses the first reply.
@@ -39,7 +40,7 @@ function matchByName(items,query,name=item=>item.label){
 }
 
 let autocompleteCount=0;
-function attachAutocomplete(input,{source,pick,minLength=2,delay=220}){
+function attachAutocomplete(input,{source,pick,minLength=2,delay=220,empty=''}){
   const wrap=document.createElement('div'),menu=document.createElement('div');
   wrap.className='ac';input.before(wrap);wrap.append(input,menu);
   menu.className='ac-menu';menu.id='ac-menu-'+(++autocompleteCount);menu.hidden=true;menu.setAttribute('role','listbox');menu.setAttribute('aria-label','Suggestions');
@@ -67,9 +68,13 @@ function attachAutocomplete(input,{source,pick,minLength=2,delay=220}){
     name.append(label.slice(0,at),hit,label.slice(at+query.length));
     return name;
   }
+  function say(text){
+    const note=document.createElement('div');note.className='ac-note';note.textContent=text;
+    items=[];active=-1;menu.replaceChildren(note);menu.hidden=false;input.setAttribute('aria-expanded','true');
+  }
   function show(found,query){
     items=found.slice(0,8);
-    if(!items.length){close();return;}
+    if(!items.length){if(empty)say(empty);else close();return;}
     menu.replaceChildren(...items.map((item,index)=>{
       const option=document.createElement('div'),icons=document.createElement('span'),meta=document.createElement('small');
       option.className='ac-option';option.id=menu.id+'-'+index;option.setAttribute('role','option');option.setAttribute('aria-selected','false');
@@ -87,6 +92,7 @@ function attachAutocomplete(input,{source,pick,minLength=2,delay=220}){
     clearTimeout(timer);
     const query=input.value.trim(),current=++run;
     if(query.length<minLength){close();return;}
+    if(empty&&!items.length)say('Searching…');
     timer=setTimeout(async()=>{
       try{
         const found=await source(query);
@@ -97,7 +103,7 @@ function attachAutocomplete(input,{source,pick,minLength=2,delay=220}){
   input.addEventListener('input',()=>update(delay));
   input.addEventListener('keydown',event=>{
     if(event.key==='ArrowDown'&&menu.hidden){event.preventDefault();update(0);return;}
-    if(menu.hidden)return;
+    if(menu.hidden||!items.length)return;
     if(event.key==='ArrowDown'){event.preventDefault();mark((active+1)%items.length);}
     else if(event.key==='ArrowUp'){event.preventDefault();mark(active<=0?items.length-1:active-1);}
     // Escape closes only the list, not the panel that holds the field.

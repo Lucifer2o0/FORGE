@@ -25,7 +25,7 @@
   }
 
   /* Count-up: "37", "1.66B", "12,480", "+15%" count from zero the first time they appear. */
-  const NUM='.home-stat b,.home-family-stat b,.community-bonus strong';
+  const NUM='.home-stat b,.home-family-stat b,.community-bonus strong,.co-count';
   const PARSE=/^([^\d\-]*)(-?[\d,]*\.?\d+)([^\d]*)$/;
   const done=new WeakMap(),running=new WeakMap();
   function animateNumber(el){

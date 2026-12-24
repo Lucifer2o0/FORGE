@@ -14,3 +14,5 @@
 /* An open list covers what follows the card, such as the footer, and the Gear frame must not cut it. */
 .content-grid:has(.ac-menu:not([hidden])){position:relative;z-index:5}
 body:has(#gear-embed .ac-menu:not([hidden])){overflow:visible!important}
+.ac-menu:has(.ac-note){pointer-events:none}
+.ac-note{padding:12px;color:var(--text-muted);font-size:14px}

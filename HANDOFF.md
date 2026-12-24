@@ -1,184 +1,303 @@
-# Sheikhdom — Project Handoff
+# تسليم مشروع FORGE / Sheikhdom
 
-Last reviewed: 2026-12-09
+آخر تحديث: 24 ديسمبر 2026، على `main` عند commit `21744a1` (بعد PR 23).
+**أي تعديل في الموقع لازم يتحدّث معاه الملف ده في نفس الـ commit أو الـ PR.**
 
-## Current brand
+الملف ده مكتوب لنموذج Claude هيكمل الشغل ومعندوش المحادثات القديمة. لو فيه اختلاف بينه وبين الكود، الكود هو الصح.
 
-- Public site name: **Sheikhdom**.
-- Header logo text, browser title, footer copyright, and package name use Sheikhdom.
-- Mauritania flag remains the logo mark and favicon.
-- GitHub repository slug and Vercel project/hostname remain `FORGE` / `forge` for infrastructure continuity; this does not affect the public-facing brand.  
-Repository: https://github.com/Lucifer2o0/FORGE  
-Branch: `main`
+معاني العلامات:
+- **[مؤكد]**: اتراجع على الكود أو على `gameConfig` الحي بتاع اللعبة يوم 23 أو 24 ديسمبر.
+- **[من قبل]**: اتأكد في جلسة أقدم وماتعادش اختباره.
+- **[افتراض]**: محدش أثبته.
 
-## Product scope
+## 1. المشروع في سطور
 
-The six sections are **Combat, Market, Build, Player, War, Analyzer**. The `eco` API route remains the data source for Market. Wallet was explicitly removed at the user's request and must not be reintroduced unless requested.
+- موقع أدوات للعبة WarEra، اسمه للناس **Sheikhdom (شيخدوم)**، والريبو اسمه FORGE.
+- الموقع: https://forge-blue-three.vercel.app
+- الريبو: https://github.com/Lucifer2o0/FORGE (public). صاحبه Lucifer2o0، والشغل بيتعمل مع tony ‏(`Tonyy107`).
+- HTML وCSS وJavaScript عادي من غير framework ولا build step، ومعاه Vercel serverless functions في `api/`. التخزين Vercel Blob بس.
+- مفيش تسجيل دخول ولا أدمن ولا database.
+- الحالة: كل الشغل اللي اتطلب منشور على `main`، وآخره PR 23 يوم 24 ديسمبر (قسم 7).
 
-Design: responsive dark navy / neon blue toolkit, concise information, no fake game imagery.
+## 2. قواعد الشغل مع tony
 
-## Repository structure
+دي القواعد اللي اتسجلت من جلسات tony. لو صاحب المشروع قال حاجة تانية، كلامه هو اللي يمشي.
 
-- `index.html` — page structure and five-section navigation.
-- `styles.css` — responsive dark interface and module styling.
-- `app.js` — navigation, search, War/Combat/Analyzer rendering, and game-asset catalog.
-- `api/player-search.js` — public player search.
-- `api/player-profile.js` — public player profile, skills, and current equipment.
-- `api/eco-prices.js` — market prices from `itemTrading.getPrices`.
-- `api/war-overview.js` — active battles and linked war summaries.
-- `api/combat-details.js` — battle, current round, and recent hit records.
-- `api/game-assets.js` — verified official WarEra item artwork URLs.
-- `package.json` — dependencies, local dev, and syntax-check script.
-- `vercel.json` — security headers; Vercel selects its default Node runtime.
-- `.github/workflows/ci.yml` — dependency installation and JavaScript syntax checks.
-- `README.md` — setup and product overview.
+1. الرد عليه بالعامية المصرية.
+2. الرفع على `main` على طول من غير PR.
+3. قبل كل تعديل، انقل `backup/latest` على `main` الحالي:
+   `git fetch origin main && git push -f origin origin/main:refs/heads/backup/latest`
+   (فرع اسمه `backup` بس مش هينفع، لأن فيه فروع قديمة اسمها `backup/...`.)
+4. أي push على `main` بينشر الموقع. يوم 22 ديسمبر طلب يتسأل قبل أي نشر، ومش واضح إذا كان ده دايم، فاسأله قبل الـ push لحد ما يوضح.
+5. بعد الرفع، اتأكد إن CI وVercel ناجحين.
+6. الموقع نفسه بالإنجليزي. النصوص قليلة: عنوان وسطر قصير لكل صفحة، ومفيش حاجة مكررة ولا IDs ظاهرة للمستخدم.
+7. مفيش أرقام وهمية: لو السعر مش موجود، قول إنه مش موجود.
+8. صفحة Wallet اتشالت بطلب قديم، ماترجعهاش من غير طلب.
+9. حدّث `HANDOFF.md` مع كل تعديل في الموقع (طلب صاحب المشروع، 24 ديسمبر).
 
-## Implemented functionality
+## 3. خريطة الكود
 
-### Player
-- `GET /api/player-search?q=<username>` uses `search.searchUsers({ searchText })` then `user.getUserLite({ userId })`.
-- Returns up to five public matches.
-- `GET /api/player-profile?id=<userId>` uses `user.getUserById`, `inventory.fetchCurrentEquipment`, and `gameConfig.getGameConfig`.
-- Equipment normalization accepts slot-keyed objects or arrays.
-- Some profiles may return an empty equipment list; do not fabricate gear.
+| الملف | بيعمل إيه |
+|---|---|
+| `index.html` + `app.js` | الرئيسية وMarket وBuild وPlayer وMilitary Units وAlliances وCountry وWar والـ Analyzer |
+| `gear/index.html` و`gear.html` | صفحة الـ Gear planner، نسختين متطابقتين |
+| `gear/planner.js` | محرك الحسابات والواجهة للصفحتين دول |
+| `gear/embed.html` + `gear/embed.js` | نفس الـ planner جوه iframe لما تتفتح Gear من جوه الموقع |
+| `styles.css` ← `brand.css` ← `warera-assets.css` ← `motion.css` ← `theme.css` | ترتيب التحميل، والأخير بيكسب |
+| `gear/motion.css` و`gear/motion.js` | الحركة وشكل النار في صفحات Gear |
+| `warera-assets.js` | صور الـ items والرتب |
+| `api/_*.js` | ملفات مساعدة، مش routes |
 
-### Eco
-- `GET /api/eco-prices` calls `itemTrading.getPrices({})`.
-- Only documented item keys are returned, with numeric prices and a fetched timestamp.
-- Live-tested successfully.
+**أهم فخ:** محرك الـ Gear متكرر في `planner.js` و`embed.js`. أي تعديل في الحسبة لازم يتعمل في الاتنين، وأي تعديل في الفورم لازم يتعمل في الـ 3 ملفات HTML. الفروق بين الملفين قليلة، وتشوفها بـ `diff`.
 
-### War
-- `GET /api/war-overview` calls `battle.getBattles({ isActive: true, limit: 25 })` and `war.getById({ warId })`.
-- Returns active battle IDs, war IDs, current round, attacker/defender country IDs and official names/codes (from `country.getAllCountries`), damage, hit counts, rounds won, and available war-level totals.
-- Frontend supports refresh and opens a selected battle in Combat.
-- Country lookup uses documented `country.getAllCountries()` and is cached by the route's response cache. If the country lookup is temporarily unavailable, the UI safely falls back to the country ID.
+**فخ تاني في `app.js`:** أي دالة بتحمّل صفحة جوه `#module-content` لازم تاخد `const view=++viewId;` في أولها، وبعد كل `await` تعمل `if(view!==viewId)return;`. من غير كده رد الصفحة القديمة بيظهر مكان الجديدة. وصفحة الحرب بتتحدّث كل 30 ثانية بوضع `quiet`، وبيسيب الـ analyzer وفورم المعركة زي ما هم.
 
-### Combat
-- `GET /api/combat-details?id=<24-char-battle-id>` validates the ID and calls `battle.getById`, `battle.getLiveBattleData`, `round.getById`, and `round.getLastHits`.
-- Resolves attacker/defender country names through documented `country.getCountryById({ countryId })`; returns battle totals, current-round points/damage/tick timing, and up to 30 recent hits per side.
-- Hit records include damage, critical/miss state, weapon/ammo code, player ID, and available weapon stats.
-- The War section links directly into Combat.
-- Live-tested successfully against an active WarEra battle.
-- This is a data explorer, not a damage prediction model. Do not add combat formulas unless verified by authoritative game documentation or measured API output.
+## 4. الـ APIs
 
-### Analyzer
-- Reuses the verified Combat response for a battle ID.
-- Calculates landed hits, misses, sample damage, average landed-hit damage, hit rate, critical hits, and critical rate per side.
-- Every metric is labelled as a sample of the latest returned records (up to 30 per side), not full-round or lifetime totals.
-- Includes median and highest landed hit plus a per-weapon breakdown of recorded/landed/missed hits, sample damage, and critical hits. Missing damage values are excluded from damage averages/median rather than treated as zero.
-- Production JS smoke test confirmed the median/highest/weapon breakdown/damage-record metric code is present.
-- Browser-tested on the live production site in a narrow/mobile-sized Chromium window: submitted a known battle ID and confirmed Analyzer metrics render, including median hit, highest hit, and weapon breakdown.
+### Routes الموقع (12، وده أقصى عدد في خطة Vercel)
 
-### Official game artwork
-- WarEra `gameConfig.getGameConfig` returns 98 item records. For some equipment, `iconImg` contains filenames such as `helmet.webp`, not complete URLs.
-- The asset route maps known filenames to the WarEra CDN under `https://media.warera.io/images/itemsv2/`.
-- Equipment/consumable paths are derived from the returned filename; known weapon codes are allowlisted separately.
-- The route performs server-side HEAD checks and returns only images that respond successfully. The live asset check returned 11 items: bread, helmet, chest, boots, gloves, pants, gun, rifle, sniper, knife, tank.
-- The frontend builds the asset grid from the verified response. If a CDN image fails to load in the browser, its card is removed; no generic/fake replacement is used.
+النشر بيفشل لو زاد route رقم 13، فالميزة الجديدة تتضاف جوه route موجود. **[من قبل]**
 
-## Deployment and live checks
+| Route | الـ parameters | بيرجع |
+|---|---|---|
+| `player-search` | `q` | لحد 20 لاعب اسمهم بيبدأ بالكلمة. اللاعب اللي بياناته ماتجيش بيتساب، والبحث بيفشل بس لو الكل فشل |
+| `player-profile` | `id`, `companies=1`, `t=1` | السكيلز بتفاصيلها، العدة، الدامج، `skillConfig`، والشركات لو طلبتها |
+| `gear-market` | `refresh=1` (للـ cron بس) | سعر وستاتس كل قطعة جير |
+| `market-history` | `item`, `capture=1` (للـ cron بس) | الأسعار، تاريخ كل item، ومكسب المصانع |
+| `war-overview` | `view=spoils` أو `view=bonus&battle=&user=` | كل المعارك الشغالة (صفحات من 100، لحد 5 صفحات)، سلم الدامج، أو بونص معركة |
+| `combat-details` | `id` | تفاصيل معركة وآخر الضربات |
+| `community-military-units` | `id`, `limit`, `cursor`, `search` | الوحدات والأعضاء |
+| `community-alliances` | `id`, `limit`, `cursor` | التحالفات |
+| `community-country` | `id` | صفحة الدولة |
+| `sheikhdom-stats` | لا شيء | دامج وحدتين الشيخدوم |
+| `eco-prices` | لا شيء | أسعار بس |
+| `game-assets` | لا شيء | صور متأكد منها |
 
-- Vercel project: `forge`, team: `FORGE`, repository: `Lucifer2o0/FORGE`, production branch: `main`.
-- Vercel is connected to GitHub and deploys pushes from `main`.
-- Fixed the original invalid runtime override by removing `nodejs22.x` from `vercel.json`; Vercel now uses its default Node runtime.
-- Latest production deployment reached `READY` for commit `bc3dc9ed3ad17fe8004ba694cd261fa0289db829`; site: https://forge-blue-three.vercel.app
-- Live-tested HTTP 200 responses: home page, `/api/player-search?q=Dog`, `/api/player-profile?id=690d6b03becd7485dbb33b05`, `/api/eco-prices`, `/api/war-overview`, and `/api/combat-details?id=6b185c3d3fd953e2e44cdcfd`.
-- Asset API returned 11 CDN images after server-side checks.
-- Latest production smoke tests returned HTTP 200 for home, player search, player profile, Eco (24 items), War (country names populated), Combat (country names populated), game assets (11 items), app.js, and styles.css.
-- GitHub Actions run `48149710167` passed dependency installation and JavaScript syntax checks for the latest `main` commit.
-- GitHub Actions run `48141161435` passed dependency installation and syntax checks before the later War/Combat/Analyzer work. Do not claim that old run validates later commits.
-- The latest production deployment `dpl_8zBxk77p6x9aVjAfh2tVw1fDgw5C` was verified `READY` for commit `bc3dc9ed3ad17fe8004ba694cd261fa0289db829`.
+- `eco-prices` و`game-assets` مفيش أي كود في الواجهة بيناديهم دلوقتي، وكذلك `view=bonus` بعد ما الـ Battle link اتشال. **[مؤكد]** يعني ممكن نفضّي مكانين من الـ 12، بعد التأكد إن مفيش حد بره بيستخدمهم.
+- أي parameter جديد لازم يتضاف في `refuse()` جوه الـ route، وإلا الرد هيبقى 400.
+- كل زائر له ميزانية 120 نقطة في الدقيقة، والـ routes التقيلة بتاخد أكتر من نقطة.
 
-## Local development and secrets
+### المصادر الخارجية
 
-- Node.js 20+.
-- `npm install`, then `npm run dev`.
-- `npm run check` checks JavaScript syntax, including API routes.
-- Optionally configure `WARERA_API_KEY` as a Vercel server-side environment variable only.
-- Never expose API credentials in `app.js`, HTML, public build variables, or Git.
-- Never ask for game passwords.
-- Re-check WarEra API terms, documented-procedure restrictions, authentication requirements, and rate limits before adding endpoints.
+- **WarEra API:** ‏`https://api2.warera.io/trpc/...` عن طريق `@wareraprojects/api` (مثبتة على 0.5.0). الشرح: https://api2.warera.io/docs/
+- **أسعار الجير:** الموقع بيقرا جدول HTML من `warera.realmarijn.nl`. لو شكل الصفحة اتغير، أسعار الجير هتقف.
+- **الصور:** ‏`https://media.warera.io/images/itemsv2/{iconImg أو code}.webp?v=4`، والرتب من `/images/ranks/`، والأعلام من FlagCDN.
+- كود البيل في اللعبة هو `cocain` مش `pill`.
 
-## Visual browser verification (2026-12-08)
+### التحديث والتخزين
 
-- Opened the live production site in Chromium at a desktop-sized window and a narrow/mobile-sized window.
-- Confirmed the five-section navigation remains usable at narrow width, the player lookup form stacks vertically, and the page content fits the narrow layout without an obvious horizontal overflow.
-- Navigated to Eco and confirmed the live price list renders with its refresh control and current price rows.
-- Navigated to Analyzer, submitted battle `6b185c3d3fd953e2e44cdcfd`, and confirmed the sample analysis metrics render in the browser, including Median Hit, Highest Hit, and Weapon Breakdown.
-- Visually confirmed official WarEra artwork (bread, helmet, chest, boots, gloves, pants, and weapon images) loads in the equipment preview.
-- This was a browser smoke test using Chromium in a Vercel desktop session, not testing on physical devices or every screen size. Continue broader device/browser coverage if needed.
+- `market/history-v1.json`: لقطات 8 أيام، منها تغير الـ 24 ساعة.
+- `market/daily-v1.json`: متوسط يومي لحد 400 يوم. اللعبة بتدي آخر 30 يوم بس، فعرض السنة بيتملى مع الوقت. لو قراءة الملف فشلت أو طلع تالف، الـ capture مابيكتبش فوقه، والخطأ بيظهر في `daily.error` وفي الـ logs. الملف الناقص خالص بس هو اللي بيتعامل كأرشيف فاضي.
+- `gear/market-v1.json`: جدول الجير، وصالح لمدة 3 ساعات. بعدها بيتبني من الأول، ولو البناء فشل بترجع النسخة المحفوظة مهما كان عمرها. لو أقدم من يوم، الصفحة بتكتب "Saved prices" بالتاريخ.
+- Vercel Cron يومي: ‏`market-history` الساعة 00:00 UTC، و`gear-market` الساعة 00:15 UTC.
+- GitHub workflow ‏`refresh-data.yml` مكتوب كل 30 دقيقة، بس فعلياً مش بيشتغل بالمعدل ده (شوف قسم 7).
 
-## Remaining work
+### المتغيرات السرية (أسماء بس)
 
-1. Consider further Analyzer metrics only when clearly labelled and supported by returned hit records.
-2. Keep Wallet out of scope.
+- Vercel: ‏`WARERA_API_KEY`، ‏`CRON_SECRET`، وربط Blob.
+- GitHub secrets: ‏`SITE_URL` و`CRON_SECRET` (نفس القيمة اللي في Vercel).
 
-## References
+## 5. الحسبة
 
-- Official API docs: https://api2.warera.io/docs/
-- WarEra API client docs: https://wareraprojects.github.io/api-client-py/
-- WarEra media CDN: https://media.warera.io/images/itemsv2/
+### ثوابت اللعبة [مؤكد من gameConfig]
 
+| الحاجة | القيمة |
+|---|---|
+| تكلفة السكيل لحد ليفل n | `n(n+1)/2` نقطة، وأقصى ليفل 10 |
+| الضربة | 10 health قبل الآرمور |
+| Light / Ammo / Heavy | +10% / +20% / +40% |
+| البيل | +60% لمدة 8 ساعات، وبعدها −60% لمدة 15.5 ساعة |
+| Bread / Steak / Cooked fish | 10% / 15% / 20% من أقصى health، بـ 1 hunger |
+| الـ engine في الشركة | 24 نقطة إنتاج في اليوم لكل ليفل |
 
-## Latest automated browser regression (2026-12-08)
+قيمة السكيل = الأساس + (الليفل × الزيادة):
 
-- Chromium Playwright check against production returned HTTP 200 at both 390×844 (mobile-sized) and 1280×800 (desktop-sized) viewports.
-- At both widths, document and body widths matched the viewport exactly (390/390 and 1280/1280), with no horizontal overflow.
-- Clicked all five navigation tabs on the 390px viewport; each switched to the expected section heading: Combat Explorer, Eco Overview, Player Profile, War Analysis, and Analyzer Tools.
-- Eco loaded all 24 live price rows and its REFRESH control.
-- Player search for `Dog` returned five matches and rendered the results.
-- Analyzer loaded battle `6b185c3d3fd953e2e44cdcfd`; both sides rendered hit/miss, sample damage, average, hit/critical rates, Median Hit, Highest Hit, and Weapon Breakdown.
-- All 11 displayed official WarEra item images loaded successfully from the WarEra CDN (bread, helmet, chest, boots, gloves, pants, gun, rifle, sniper, knife, tank).
-- No uncaught page errors or failed HTTP responses were observed during the asset-loading check.
-- These are automated Chromium checks at representative viewport sizes, not physical-device testing.
+| السكيل | الأساس + الزيادة | السكيل | الأساس + الزيادة |
+|---|---|---|---|
+| Attack | 100 + 25 | Health | 100 + 10 |
+| Precision | 50 + 5 | Hunger | 4 + 1 |
+| Crit chance | 10 + 5 | Loot chance | 5 + 2 |
+| Crit damage | 100 + 20 | Energy | 100 + 10 |
+| Armor | 0 + 6 | Production | 30 + 3 |
+| Dodge | 0 + 4 | Companies / Management | 2 + 1 / 1 + 1 |
 
+**تحذير:** الـ `total` اللي WarEra بيرجعه للسكيل فيه أصلاً الجير الملبوس والـ overflow والرتبة والذخيرة والبيل. الـ planner بيبدأ من `value + strategic + prestige` للسكيلز الهجومية والآرمور والدودج، وبعدين يضيف الباقي بنفسه. استخدام `total` هيحسب الحاجة مرتين، ودي كانت غلطة حقيقية واتصلحت.
 
+### الدامج
 
-## Visual refresh — camouflage + top navigation (2026-12-08)
+```
+prec    = precision + gloves
+attack  = attackSkill + weapon.attack + 4 × max(0, prec − 100)
+cc      = critChance + weapon.crit
+cd      = critDamage + helmet + 4 × max(0, cc − 100)
+hit     = min(prec, 100) / 100
+crit    = min(cc, 100) / 100
+mult    = (1 + ammo) × pill × (1 + rank) × (1 + battleBonus)
+perHit  = attack × mult × [ hit × (1 + crit × cd/100) + (1 − hit) × 0.5 ]
 
-- Replaced the fixed left sidebar with a single responsive header containing the FORGE wordmark, five section tabs (Combat, Eco, Player, War, Analyzer), and the WarEra external link.
-- Added a restrained blue-grey camouflage-inspired atmosphere using layered CSS gradients and a subtle fabric-like texture. This is an original CSS treatment inspired by the user's reference image; the watermarked stock image itself is not embedded.
-- Shifted cards and surfaces to translucent slate/navy glass panels to retain contrast and readability over the textured background.
-- Added restrained hover/focus transitions for navigation, cards, buttons, equipment images, and data rows, plus entrance motion and reduced-motion support.
-- No section, API behavior, or data source was added or removed. Wallet remains out of scope.
-- Pending: verify the new header and CSS in production at desktop/mobile widths after deployment.
+eff(x)  = round( x / (x + 40), 2 )
+hpLoss  = max(0.1, floor(10 × (1 − eff(armor)) × 10) / 10) × (1 − eff(dodge))
+pool    = health + hunger × food% × health
+hours   = 8 مع البيل، 24 من غيره
+hits    = pool / hpLoss × (1 + 0.10 × hours)
+damage  = hits × perHit
+```
 
+- الضربة اللي بتخيب بتعمل نص الدامج ومابتبقاش crit.
+- الـ battle bonus رقم واحد بيكتبه المستخدم، من −100 لـ 135. الجايد الرسمي بيقول 105% في العادي و135% في الـ revolt. **[من قبل]** tony طلب الحد يبقى 135 على طول.
+- تقريب الآرمور متأكد من مقال ومن محاكي تاني. تقريب الدودج **[افتراض]**.
 
-## Background refinement (2026-12-08)
+**مثال للاختبار بعد أي تعديل** (اتشغل على المحرك الحالي):
+- السكيلز: attack 325، precision 85، crit 50، crit damage 220، armor 24، dodge 20، health 180، hunger 10
+- الجير: سلاح 115 attack و18 crit، خوذة 80، جوانتي 23، صدر 25، بنطلون 25، بوت 23
+- الباقي: light ammo، steak، بيل، رتبة 60%، بونص 50%
+- **النتيجة: perHit = 6,060.93، ‏hits = 482.14، ‏damage = 2,922,236**
 
-- Replaced the earlier camouflage-like blobs with a restrained dark battlefield mood: near-black navy/charcoal base, a faint cool steel-blue atmospheric glow, and barely visible diagonal texture.
-- No stock photos, battlefield imagery, weapons, or busy camouflage pattern are used. The background remains secondary to the tools and content.
-- Cards and header are more opaque for legibility; the blue/cyan FORGE accents remain.
-- This is a CSS-only visual change; navigation, API routes, and section behavior are unchanged.
+### التكلفة والربح
 
+```
+wearWeapon = hits × 1%
+wearOther  = hits × 1% × (1 − eff(dodge))
+Cost       = تآكل الجير + الذخيرة + الأكل + البيل − الـ scraps
+Pay        = تمن القطع كاملة، متقربة لفوق (ده اللي بيتقارن بالـ money limit)
+Fight      = war spoils + cases + bounty − Cost
+Net        = Fight + engines + شغلك + العمال
+```
 
-## War cards redesign (2026-12-09)
+- **Scraps لكل قطعة خلصت:** ‏2 / 6 / 18 / 54 / 162 / 486 من Common لـ Mythic. **[من قبل]**
+- **War spoils:** قطعة لكل 200K دامج في الراوند، وقطعة لكل 500K في المعركة كلها، للأعلى دامج من الجانبين. الترتيب بيتقدّر من آخر 6 معارك خلصت. **[من قبل]** ونسب الندرة المستخدمة: 50 / 32 / 15 / 2.5 / 0.5%.
+- **Cases:** ‏`hits × loot%` للعادية، و1% من العدد ده للـ elite.
+- **Bounty:** بيتكتب لكل 1M دامج، والمحرك بيقسمه على 1000 ويحسب لكل 1K.
+- **Engines:** ‏`نقط اليوم × (سعر المنتج − الخامات) ÷ نقط إنتاجه`.
+- **شغلك:** ‏`energy × 2.4 ÷ 10 × production × أحسن ربح للنقطة`.
+- **العمال:** بيظهروا بس لو اللاعب حط WarEra API token بتاعه. بيتحفظ في `sessionStorage` للتبويب ده، وبيعدي على السيرفر من غير ما يتخزن.
 
-- Replaced the active War list's ID-heavy attacker/defender text panels with compact matchup cards.
-- Each side now shows the country flag (FlagCDN image generated from the WarEra country ISO-style code) and country name. WarEra's `uk` code is normalized to `gb` for the UK flag; unknown/non-two-letter codes show a short fallback label. No country IDs or battle/war IDs are displayed in the cards.
-- Each card shows a restrained battle type/live marker, both flags/names, a split damage bar, compact damage values, and a short round indicator.
-- The split bar is calculated from actual API damage values: war aggregate damage when non-zero; otherwise the current battle damage values. The label identifies which source is displayed. If both sources report zero, the card does not invent damage.
-- Damage bar widths animate on render and the War view refreshes from the API every 30 seconds while selected; manual refresh remains available.
-- The country list/flag mapping is not hardcoded to a small set of nations: any valid two-letter country code returned by WarEra resolves to its corresponding flag image. Country flags are fetched from FlagCDN rather than bundled locally.
-- API data checked before implementation included Belgium/France, Morocco/France, Egypt/Iraq, and other current active matchups. In some active battles the API reports zero battle damage while war aggregate damage is available; UI labels this distinction rather than misrepresenting aggregate values as battle-only damage.
-- Pending: verify card rendering, flag image loading, auto-refresh, and mobile layout in production after deployment.
+### الـ Gear planner بيختار إزاي
 
+- بيجرب كل التشكيلات من الندرات المتعلم عليها. كل slot ممكن ياخد ندرة مختلفة.
+- أي سلاح غير السكينة لازم ياخد ذخيرة. **Light بس**، إلا في Max damage اللي ممكن يستخدم أي نوع.
+- الأهداف 3: ‏**Max damage for profit** (الافتراضي)، ‏**Max damage**، ‏**Max profit**.
+- Money limit الفاضي معناه من غير حد.
+- سكيل **Damage or net** من −10 لـ +10 بيظهر مع الهدف الافتراضي، وبيحدد أقل Net مسموح:
+  - `0`: الـ Net مايقلش عن صفر.
+  - من `+1` لـ `+10`: الحد بيطلع بخطوات متساوية لحد أعلى Net ممكن.
+  - من `−1` لـ `−9`: الخسارة المسموحة = خسارة أقوى بيلد × `2^−(10+s)`، يعني −9 نصها و−8 ربعها.
+  - `−10`: من غير حد، بس لسه بـ light ammo.
+  - بعد كده بياخد أكتر دامج فوق الحد، والأرخص لو اتساووا.
+- **Skill reset idea:** بيعيد توزيع نقط القتال بس، ومابيظهرش غير لو التحسن 2% أو أكتر.
+- كود Best value (‏`D × max(0, 1 + λ·min(1, N/C))`) وMax loot لسه في المحرك، بس اتشالوا من الفورم.
 
-### Live verification results (2026-12-09)
+### الـ Build planner
 
-- Production deployment for code commit `a5c9f095425367c1f335e5263c77d7654a00b003` reached READY; final documentation commit `19ea972a22d4a53b7e1d3a78c65e2e35e79d0a54` also reached READY.
-- Chromium browser checks on production at 390px and 1280px widths both returned HTTP 200 and showed 21 active-war cards.
-- All 8 sampled flag images loaded successfully, including Belgium, France, Andorra, Morocco, Trinidad and Tobago, and Portugal.
-- All 21 damage bars rendered; no battle/war IDs appeared in visible card text; no horizontal overflow at either width; no uncaught page errors.
-- First displayed matchup rendered Belgium vs France with compact WAR DAMAGE values and a 52% / 48% bar.
-- Browser checks confirm layout and flag rendering. The 30-second auto-refresh is implemented; its full 30-second refresh cycle was not waited out during this smoke test.
+- **War:** أعلى دامج في اليوم. **Looter:** ‏hits × loot. **Eco:** ‏`production × energy × 2.4/10 + 24 × companies`.
+- بيحسب يوم مستقر بـ steak: ‏`2.4 × health × (1 + 0.15 × hunger)`، يعني مختلف عن الـ Gear planner اللي بيبدأ ببار مليان. ماتقارنش الرقمين ببعض.
+- Management مالهاش قيمة في الحسبة، لأن مفيش معادلة مؤكدة ليها.
 
+### الـ Market
 
-### Market and Build (2026-12-10)
-- Navigation label **Eco** is now **Market**; the underlying `/api/eco-prices` endpoint remains unchanged.
-- New **Build** section looks up a WarEra username via `/api/player-search`, loads public profile skills, then offers **War** or **Eco** allocation planning.
-- `/api/player-profile` now exposes all supported skill levels/total values plus leveling point fields from `user.getUserById`; it does not require an extra undocumented request.
-- Planner allocates the account's documented total skill-point budget across the listed skills using a transparent weighted heuristic, and displays current level, suggested level, level cap, and current API total value.
-- War weights attack/precision/critical stats and survivability; Eco weights energy, production, entrepreneurship, companies, hunger, and loot chance.
-- This is a planning estimate, not an in-game respec, and it does not predict final damage or profit. Current API total values are shown as current values only. Users must confirm allocation and reset availability in WarEra.
-- API reference confirms full user profile carries `skills` and `leveling`, with skill levels/total values and `totalSkillPoints`: https://github.com/WarEraProjects/TRPC/blob/main/src/api/Responses.d.ts
+`profit لكل نقطة إنتاج = (السعر − الخامات) ÷ productionPoints`، من غير مرتبات العمال. ده الترتيب الافتراضي.
+
+## 6. التصميم
+
+- الشكل الحالي اسمه **War room**: ذئب دهبي ونار على خلفية غامقة. tony اختاره ووافق عليه.
+- الألوان: خلفية `#0D0B09`، دهبي `#C8A57A` و`#E6D3B3`، نار `#E3672E`، نص `#F2E8D5`.
+- الخطوط: Cinzel للعناوين والأرقام، وIBM Plex Sans Arabic للنص، وReem Kufi للعربي. ‏DM Mono مش متحمل، ماتستخدموش.
+- نار وشرار على جنبي الشاشة، والهيدر والكروت شفافين كأنهم جزء من الخلفية.
+- في "Your day" كارت **Net بس** هو اللي بينور: أخضر في المكسب، ولون النار في الخسارة. مفيش checkboxes.
+- ترتيب نتيجة الـ Gear: الدامج والـ hits، جدول الجير، Your day، اقتراح السكيلز، وبعدهم التفاصيل مقفولة.
+- الصورة الافتراضية للاعب: خوذة جندي دهبي `img/avatar-default.svg`.
+- صفحة الحرب: برونزي للمهاجم ونحاسي للمدافع. شكل السداسيات القديم اتلغى.
+- صفحة الوحدة: ترتيب الأعضاء بدامج الشهر أو الأسبوع أو الإجمالي.
+- الموبايل مهم، وtony بيستخدمه كتير. جرّب 390px وكمان نص شاشة الكمبيوتر. احترم `prefers-reduced-motion`.
+- الـ CSP بيمنع أي `<script>` جوه الـ HTML، فالكود لازم يبقى في ملف `.js`.
+
+## 7. الناقص والمشاكل المعروفة
+
+### اتصلح في PR 23 (24 ديسمبر)
+
+اتجرب محليًا على بيانات WarEra الحقيقية قبل الدمج.
+
+- أرشيف الأسعار اليومي كان ممكن يتمسح لو قراءته فشلت وقت الـ capture.
+- صفحة الـ Gear كانت بتطلع خطأ لو المصدر وقع والنسخة المحفوظة عدّت 3 ساعات.
+- التحديث كل 30 ثانية كان بيمسح الـ ID والنتيجة في الـ analyzer.
+- التنقل السريع كان بيظهر صفحة مكان صفحة.
+- بحث اللاعبين كان بيفشل كله لو لاعب واحد فشل.
+- المعارك كانت بتقف عند 25.
+
+### مشاكل في الكود لسه ماتصلحتش
+
+1. **تحديث أسعار الجير أبطأ من المطلوب. [مؤكد]** الـ workflow مكتوب كل 30 دقيقة، بس بيشتغل فعليًا كل 3 لـ 10 ساعات في الغالب، والنسخة المحفوظة صالحة 3 ساعات بس. فالزائر ممكن يستنى بناء الجدول من الأول، وده بيستهلك طلبات WarEra. أسهل حل: نرجّع النسخة المحفوظة على طول لحد مثلاً 12 ساعة، أو نستخدم cron خارجي.
+2. **اقتراح السكيلز بيختفي مع بعض إعدادات الـ money limit. [مؤكد]** لو شلت علامة البيل أو الذخيرة أو الأكل من الحد، البحث بيستخدم `upLimit` بس `objScore()` بيستخدم `upfront`. لو الـ Pay الكامل عدّى الحد، الاقتراح مابيظهرش. الحل: `upLimit` في `objScore()`، في الملفين.
+3. **قيم احتياطية غلط في `app.js`. [مؤكد]** ‏`buildFallbackValues` فيها energy ‏`[30,10]` وproduction ‏`[10,3]` وmanagement ‏`[4,2]`. الصح `[100,10]` و`[30,3]` و`[1,1]`. بتأثر بس لو `gameConfig` ماوصلش.
+4. **أرقام ثابتة في الرئيسية. [مؤكد]** ‏37 عضو و86 عضو Discord مكتوبين بالإيد في `index.html`. الوحدتين فيهم 44 عضو يوم 24 ديسمبر، و`sheikhdom-stats` بيرجع عدد كل وحدة.
+5. **`README.md` قديم**، وفيه معلومات غلط عن الشكل والحسبة. اعتمد على الملف ده.
+6. **محاكي الدامج القديم مابيتفتحش من أي مكان. [مؤكد من الكود]** ‏`loadCombatGear()` محدش بيناديها، فالمحاكي واختيار العتاد القديم كود ميت في `app.js`. يا إما يرجع في صفحة واضحة، يا إما يتشال.
+7. الـ planner متكرر في ملفين، وتوحيده هيقلل الغلط.
+8. مفيش اختبارات للحسبة. الـ CI بيراجع الـ syntax بس، ومش بيراجع `motion.js` ولا `gear/motion.js`.
+9. **زرار "اعرف أكثر" في الرئيسية مابيعملش حاجة. [مؤكد من الكود]** بيودي على `#page-title`، وده مخفي في الرئيسية.
+10. **"ROUND 3 / 2" مضللة. [مؤكد]** الرقم التاني `roundsToWin`، يعني عدد الجولات المطلوبة للفوز مش إجمالي الجولات.
+11. **عمود 24H مش آخر 24 ساعة بالظبط. [مؤكد]** بيقارن آخر لقطتين يوميتين.
+12. **لو Blob وقع، صفحة Market كلها بتقف. [مؤكد بتجربة]** ‏`market-history` بيقرا `history-v1.json` من غير بديل، مع إن الأسعار الحية مش محتاجاه.
+
+### حدود في الحسبة لازم تتعرف
+
+- **الجير مش قطع معروضة فعلاً. [مؤكد]** لكل نوع وندرة رقم واحد: وسيط سعر 7 أيام ومتوسط ستاتس اللي اتباع. فالنتيجة "Epic chest في المتوسط"، مش قطعة معينة تشتريها.
+- **الـ Net بيجمع 8 ساعات ضرب (مع البيل) على 24 ساعة شركات.** الضرب بعد البيل مش محسوب، وده اختيار tony.
+- لو سعر البيل مش موجود: `planner.js` بيشيل البيل من الحسبة، و`embed.js` بيحسبه ببلاش.
+- بونصات Sworn enemy والـ pact والعقود والـ resistance مش متاحة في الـ API العام، فالمستخدم بيكتب المجموع.
+- موقع intel.warera.wiki بيحسب البيل 18 ساعة، وإحنا 8. ‏`gameConfig` بيقول 8.
+
+### محتاج تجربة من tony على الموقع الحقيقي
+
+- صفحات Gear وWar بعد نشر PR 23: افتحهم من متصفح عادي واتأكد.
+- الـ token الحقيقي للعمال: اتجرب برد مصطنع بس.
+- أرقام السكيل بأسعار السوق الحقيقية: الـ build اشتغل ببيانات حقيقية للاعب Dog يوم 24 ديسمبر، بس الأرقام نفسها ماتراجعتش مقابل اللعبة.
+
+### أسئلة اتسألت لـ tony وماردش عليها
+
+1. نشيل Max damage وMax profit ونسيب السكيل لوحده؟ خد بالك: اتقاله إن Max damage هو نفسه −10، وده **مش دقيق**. Max damage ممكن يستخدم ammo وheavy، والسكيل light بس، فالدامج بيختلف.
+2. عنده 8 شركات والـ Companies skill بيسمح بـ 6. بنحسب أحسن 6 بس، على طريقة intel. هل الـ 8 بينتجوا فعلاً؟
+
+### أفكار اتقترحت وماتنفذتش
+
+- لينك share للبيلد.
+- معاينة حية للدامج والـ Net جنب السكيل قبل الـ build.
+- أحسن عروض البيع والشرا الحالية بـ `tradingOrder.getTopOrders` بدل الوسيط.
+- عقود المرتزقة بـ `mercenaryContractAuction.getPaginatedAuctions`.
+- أحداث الحرب بـ `event.getEventsPaginated`.
+- جدول قيمة الستاتس للاعب (1% crit بكام attack).
+- تحميل أعضاء الوحدة بالتدريج. دلوقتي حوالي طلبين لكل عضو.
+
+## 8. نبدأ منين
+
+مفيش مهمة نصها شغال. الترتيب المقترح (رأي، مش قرار من tony):
+
+1. تتأكد إن صفحات Gear وWar شغالة بعد آخر نشر.
+2. تصلح اقتراح السكيلز مع الـ money limit والقيم الاحتياطية (تعديلات صغيرة).
+3. تحل تحديث أسعار الجير.
+4. تاخد رده على السؤالين اللي فوق.
+
+## 9. التشغيل والاختبار
+
+```
+npm ci
+npm run check      # syntax بس، وهو نفس اللي في CI
+npm run dev        # vercel dev، محتاج ربط بمشروع Vercel
+```
+
+- من غير Vercel: اعمل Node server صغير يشغّل ملفات `api/*.js`، وارجع رد تجريبي لـ `gear-market` لأنه محتاج Blob و`warera.realmarijn.nl`.
+- لو شغال من cloud: الوصول لـ `api2.warera.io` و`warera.realmarijn.nl` لازم يكون مسموح في إعدادات الشبكة. ومع Node حط `NODE_USE_ENV_PROXY=1`.
+- Vercel ممكن يوقف المتصفح الآلي على الموقع الحي بـ security challenge. ساعتها اختبر محليًا.
+- الرجوع للنسخة اللي قبل PR 23: ‏`a0da132`. الفرع `backup/latest` لسه واقف عند `4ea12d3`، وده أقدم منها.
+- فروع `claude/*` القديمة شغلها دخل `main`، ومفيش حاجة مستنية فيها.
+
+## 10. ملفات تساعد
+
+مش موجودة في الريبو، اطلبها من tony لو احتجتها:
+- `combat-formulas/warera-sim-formulas.md`: معادلات sim.warera.app. قسم المقارنة فيه قديم، لأن أغلب الفروق اتصلحت.
+
+مقالات اللعبة اللي الحسبة مبنية عليها:
+- Armor: https://app.warera.io/article/6a992d1a4e938e233ca18ca3
+- Dodge: https://app.warera.io/article/6a9b0787d94e5a9510ff4e18
+- Attack وCrit: https://app.warera.io/article/6a9fecc3761c46f9e98831e8
+- الجايد الرسمي: https://warera.io/en/articles/fighting-skills-mechanics-guide-ca4d94

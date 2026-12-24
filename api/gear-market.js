@@ -55,7 +55,8 @@ function parseEquipment(html) {
 // The full equipment table needs one WarEra transaction request per item, so it
 // is built in the background (Vercel Cron / scheduled GitHub workflow calling
 // ?refresh=1) and stored in Blob. Visitors read the stored copy. If it is
-// missing or older than STORED_MAX_AGE, the table is built live as before.
+// missing or older than STORED_MAX_AGE, the table is built live; if that fails,
+// the older stored copy is served (the page shows when it was updated).
 const STORE_PATH = "gear/market-v1.json";
 const STORED_MAX_AGE = 3 * HOUR;
 
@@ -206,7 +207,15 @@ export default async function handler(req, res) {
     const stored = await readStored();
     const storedAge = stored ? Date.now() - Date.parse(stored.updatedAt) : Infinity;
     // Fallback: build live, shared by all visitors of this instance for 10 minutes.
-    const payload = storedAge <= STORED_MAX_AGE ? stored : await cached("gear-market-live", 10 * MINUTE, buildGearMarket);
+    let payload = stored;
+    if (!(storedAge <= STORED_MAX_AGE)) {
+      try {
+        payload = await cached("gear-market-live", 10 * MINUTE, buildGearMarket);
+      } catch (error) {
+        if (!stored) throw error;
+        console.warn("Live equipment market failed, serving the stored copy:", error?.message ?? error);
+      }
+    }
     res.setHeader("Cache-Control", "public, s-maxage=300, stale-while-revalidate=600");
     return res.status(200).json(payload);
   } catch (error) {

@@ -17,6 +17,19 @@ function finite(value) {
   return value !== null && value !== undefined && value !== "" && Number.isFinite(Number(value)) ? Number(value) : null;
 }
 
+// Every active battle: WarEra returns them in pages of up to 100.
+async function getActiveBattles() {
+  const battles = new Map();
+  let cursor;
+  for (let page = 0; page < 5; page++) {
+    const response = await api.battle.getBattles({ isActive: true, limit: 100, ...(cursor ? { cursor } : {}) });
+    for (const battle of Array.isArray(response?.items) ? response.items : []) battles.set(battle?._id, battle);
+    cursor = response?.nextCursor;
+    if (!cursor) break;
+  }
+  return [...battles.values()];
+}
+
 export default async function handler(req, res) {
   if (req.method !== "GET") {
     res.setHeader("Allow", "GET");
@@ -50,9 +63,8 @@ export default async function handler(req, res) {
   }
 
   try {
-    const response = await api.battle.getBattles({ isActive: true, limit: 25 });
-    const battles = Array.isArray(response?.items) ? response.items : [];
-    const warIds = [...new Set(battles.map(battle => battle?.war).filter(id => typeof id === "string"))].slice(0, 20);
+    const battles = await getActiveBattles();
+    const warIds = [...new Set(battles.map(battle => battle?.war).filter(id => typeof id === "string"))];
     const [warResults, countriesResult] = await Promise.all([
       Promise.allSettled(warIds.map(warId => api.war.getById({ warId }))),
       getAllCountries(api).then(value => ({ status: "fulfilled", value })).catch(reason => ({ status: "rejected", reason }))

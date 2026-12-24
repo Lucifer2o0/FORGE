@@ -984,6 +984,12 @@ function renderOptions(r, c){
   return wrap;
 }
 
+/* gear prices older than a day are the stored copy: say so and show the date */
+function priceLabel(at){
+  if (!at) return 'Live prices';
+  var d = new Date(at), old = Date.now() - d.getTime() > 24 * 3600 * 1000;
+  return (old ? 'Saved prices · ' + d.toLocaleDateString([], {day:'numeric',month:'short'}) : 'Live prices') + ' · ' + d.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+}
 function renderResult(r, c){
   LAST = { r:r, c:c };
   var box = $('result'); box.textContent = ''; box.hidden = false;
@@ -998,7 +1004,7 @@ function renderResult(r, c){
   else title = 'Custom build';
   var head = h('div','res-head');
   head.appendChild(h('h2',null, title));
-  head.appendChild(h('span','tag' + (m.source === 'live' ? ' live' : ''), m.source === 'live' ? 'Live prices' + (m.updatedAt ? ' · ' + new Date(m.updatedAt).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}) : '') : 'Prices unavailable'));
+  head.appendChild(h('span','tag' + (m.source === 'live' ? ' live' : ''), m.source === 'live' ? priceLabel(m.updatedAt) : 'Prices unavailable'));
   box.appendChild(head);
 
   if (r.filtered) box.appendChild(h('p','note','No build passes your filters, so this is the cheapest one. Loosen a filter to see real options.'));

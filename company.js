@@ -133,7 +133,7 @@ function coSaveToken(id,token){try{if(token)sessionStorage.setItem(CO_TOKEN_KEY+
 function coNumber(value,digits=1){return Number(value).toLocaleString(undefined,{minimumFractionDigits:digits,maximumFractionDigits:digits});}
 function coSigned(value,digits=1){return (value>0?'+':value<0?'−':'')+coNumber(Math.abs(value),digits);}
 function coButton(cls,text,onClick){const b=ce('button',cls,text);b.type='button';b.addEventListener('click',onClick);return b;}
-function coItemIcon(code){return window.WarEraAssets?.itemIcon(code,{size:'sm',title:false,alt:''})||'';}
+function coItemIcon(code,size='sm'){return window.WarEraAssets?.itemIcon(code,{size,title:false,alt:''})||'';}
 // The last name and token typed here, so they are still there after leaving the page or a refresh.
 const CO_ENTRY_KEY='sheikhdom.company';
 function coSavedEntry(){try{return JSON.parse(sessionStorage.getItem(CO_ENTRY_KEY))||{};}catch{return {};}}
@@ -478,7 +478,7 @@ function coProductTable(products,factories){
     body.replaceChildren(...rows.filter(([code],i)=>open||i<8||used.has(code)).map(([code,p])=>{
       const tr=ce('tr',used.has(code)?'is-used':''),name=ce('th');name.scope='row';
       const label=ce('div');label.append(ce('b','',p.name));if(used.has(code))label.append(ce('small','','In '+used.get(code)+(used.get(code)===1?' factory':' factories')));
-      const cell=ce('div','co-product-name');cell.append(coItemIcon(code),label);name.append(cell);
+      const cell=ce('div','co-product-name');cell.append(coItemIcon(code,''),label);name.append(cell);
       tr.append(name,ce('td','co-avg',coNumber(p.avg,4)),ce('td','',coNumber(Math.min(...p.days),4)),ce('td','',coNumber(p.now,4)));
       const rise=(p.days.at(-1)/p.days[0]-1)*100,last=ce('td','co-week '+(rise<0?'is-down':'is-up'));
       last.append((rise<0?'▼ ':'▲ ')+coNumber(Math.abs(rise))+'%');tr.append(last);return tr;

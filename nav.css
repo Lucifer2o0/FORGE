@@ -14,6 +14,7 @@
 .ni-units{--ni:url(/img/nav/units.svg)}
 .ni-alliances{--ni:url(/img/nav/alliances.svg)}
 nav.main .ni{width:20px!important;height:20px}
+.home-tool-card .ni{display:block;width:28px!important;height:28px}
 
 /* ---------- Phone: names only, with the icon above each name ---------- */
 @media(max-width:560px){

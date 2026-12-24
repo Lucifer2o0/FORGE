@@ -11,7 +11,7 @@
     gear: {title: 'Gear Planner', line: 'The best gear for your fight and budget.', points: ['Starts from your real skills', 'Picks gear at today’s prices', 'Shows what a day costs and earns']},
     market: {title: 'Market', line: 'Live prices and factory profit.', points: ['Price of every item, with its change', 'Price history for each item', 'Which product earns the most']},
     build: {title: 'Build Planner', line: 'Where to spend your skill points.', points: ['Starts from your real profile', 'Made for war, loot or economy', 'Shows your result per day']},
-    community: {links: [
+    community: {title: 'Community', line: 'Military units and alliances.', points: ['Search for a unit or an alliance', 'Unit members ranked by damage', 'Countries in every alliance'], links: [
       {key: 'units', tab: 'military-units', name: 'Military Units'},
       {key: 'alliances', tab: 'alliances', name: 'Alliances'}
     ]},
@@ -73,22 +73,24 @@
     const card = el('div', 'nav-card');
     const inner = el('div', 'nav-card-in');
     card.append(inner);
+    let picture;
     if (info.links) {
-      // Only a drawing: one branch for each page. Its name shows under it on hover or focus.
-      const map = el('div', 'nav-card-map');
+      // One branch for each page. Its name shows under it on hover or focus.
+      card.classList.add('has-links');
+      picture = el('div', 'nav-card-map');
       info.links.forEach(item => {
         const branch = pageLink(item, 'nav-card-branch');
         const shape = el('span', 'nav-card-hex');
         shape.append(el('span', 'ni ni-' + item.key));
         branch.append(shape, el('span', 'nav-card-name', item.name));
-        map.append(branch);
+        picture.append(branch);
       });
-      inner.append(map);
-      return card;
+    } else {
+      picture = el('img');
+      picture.src = '/img/nav/' + key + '-card.svg';
+      picture.alt = '';
+      card.addEventListener('click', () => trigger.click());
     }
-    const picture = el('img');
-    picture.src = '/img/nav/' + key + '-card.svg';
-    picture.alt = '';
     const line = el('p', '', info.line);
     line.id = 'nav-card-' + key;
     trigger.setAttribute('aria-describedby', line.id);
@@ -97,7 +99,6 @@
     const text = el('div', 'nav-card-text');
     text.append(el('strong', '', info.title), line, list);
     inner.append(picture, text);
-    card.addEventListener('click', () => trigger.click());
     return card;
   }
 

@@ -642,7 +642,9 @@ function build(c){
   }).then(function(res){
     try { c.skillPlan = skillPlan(c, res); } catch (e) { c.skillPlan = null; console.warn('skill plan failed', e); }
     renderResult(res, c);
-    $('result').scrollIntoView({ behavior:'smooth', block:'start' });
+    /* the site page does the scrolling: this frame must first grow to fit the result */
+    reportGearHeight();
+    parent.postMessage({ type:'sheikhdom-gear-scroll', top:$('result').offsetTop }, location.origin);
   }).catch(function(error){
     setErr('build-err', (error && error.message) || 'Live market data is unavailable. No sample prices are used.');
   }).then(function(){ btn.disabled = false; btn.textContent = 'Build your gear ↗'; });

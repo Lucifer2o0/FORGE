@@ -14,6 +14,7 @@
 .ni-units{--ni:url(/img/nav/units.svg)}
 .ni-alliances{--ni:url(/img/nav/alliances.svg)}
 nav.main .ni{width:20px!important;height:20px}
+.home-tool-card .ni{display:block;width:28px!important;height:28px}
 
 /* ---------- Phone: names only, with the icon above each name ---------- */
 @media(max-width:560px){
@@ -38,29 +39,27 @@ nav.main .ni{width:20px!important;height:20px}
   }
   .nav-card-in{background:#17110C;clip-path:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px)}
   .nav-card img{display:block;box-sizing:border-box;width:100%;height:128px;padding:14px 12px 10px;background:#0F0B08}
-  .nav-card-map{position:relative;height:128px;background:#0F0B08 url(/img/nav/community-card.svg) center/328px 128px no-repeat}
+  .nav-card-map{position:relative;height:128px;background:#0F0B08 url(/img/nav/community-card.svg) center -6px/328px 128px no-repeat}
   .nav-card .nav-card-branch{
-    position:absolute;top:36px;left:calc(50% - 132px);display:grid;place-items:center;width:64px;height:56px;min-height:0;padding:0;
-    color:#E6D3B3;background:#C8A57A;clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%);transition:transform .2s ease;
+    position:absolute;top:30px;left:calc(50% - 155px);display:grid;justify-items:center;align-content:start;gap:7px;width:110px;min-height:0;height:88px;padding:0;
+    color:#E6D3B3;text-decoration:none;
   }
-  .nav-card .nav-card-branch+.nav-card-branch{left:calc(50% + 68px)}
-  .nav-card .nav-card-branch::before{content:"";position:absolute;inset:2px;background:#241B13;clip-path:inherit}
+  .nav-card .nav-card-branch+.nav-card-branch{left:calc(50% + 45px)}
   .nav-card .nav-card-branch::after{content:none}
-  .nav-card .nav-card-branch .ni{position:relative;width:26px!important;height:26px;transform:none}
-  .nav-card .nav-card-branch:hover{color:#FFC48A;background:#FF9C52;transform:scale(1.1)}
-  .nav-card .nav-card-branch:hover::before{background:#4A2110}
+  .nav-card-hex{position:relative;display:grid;place-items:center;width:64px;height:56px;background:#C8A57A;clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%);transition:transform .2s ease}
+  .nav-card-hex::before{content:"";position:absolute;inset:2px;background:#241B13;clip-path:inherit}
+  .nav-card .nav-card-hex .ni{position:relative;width:26px!important;height:26px;transform:none}
+  .nav-card-name{font-size:14px;font-weight:600;line-height:1.3;white-space:nowrap;color:#F3DDB0;opacity:0;transform:translateY(-4px);transition:opacity .18s ease,transform .18s ease}
+  .nav-card .nav-card-branch:is(:hover,:focus-visible){color:#FFC48A;outline:0}
+  .nav-card-branch:is(:hover,:focus-visible) .nav-card-hex{background:#FF9C52;transform:scale(1.1)}
+  .nav-card-branch:is(:hover,:focus-visible) .nav-card-hex::before{background:#4A2110}
+  .nav-card-branch:is(:hover,:focus-visible) .nav-card-name{opacity:1;transform:none}
   .nav-card-text{display:grid;gap:4px;padding:18px 20px 22px}
   .nav-card strong{font:700 21px/1.3 'Cinzel',Georgia,serif;color:#F3DDB0}
   .nav-card p{margin:0;font-size:16px;line-height:1.4;color:#F2E8D5}
   .nav-card ul{display:grid;gap:7px;margin:8px 0 0;padding:0;list-style:none}
   .nav-card li{position:relative;padding-left:18px;font-size:14px;line-height:1.4;color:#CDBFA8}
   .nav-card li::before{content:"";position:absolute;left:1px;top:7px;width:6px;height:6px;background:#E3672E;transform:rotate(45deg)}
-  .nav-card-link{display:flex;align-items:center;gap:14px;min-height:60px;margin-top:6px;padding:8px 12px;box-sizing:border-box;background:#221910;color:#E8B271;text-decoration:none}
-  .nav-card-link:hover{background:#33200F}
-  .nav-card-link:focus-visible{outline:2px solid #FF9C52;outline-offset:-2px}
-  .nav-card .nav-card-link .ni{width:26px!important;height:26px}
-  .nav-card-link b{display:block;font-size:16px;font-weight:600;color:#F2E8D5}
-  .nav-card-link small{display:block;font-size:14px;line-height:1.35;color:#CDBFA8}
 }
 @keyframes navCard{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
-@media(prefers-reduced-motion:reduce){.nav-card.is-open{animation:none}.nav-card .nav-card-branch{transition:none}}
+@media(prefers-reduced-motion:reduce){.nav-card.is-open{animation:none}.nav-card-hex,.nav-card-name{transition:none}}

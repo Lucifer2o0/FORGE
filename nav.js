@@ -11,9 +11,9 @@
     gear: {title: 'Gear Planner', line: 'The best gear for your fight and budget.', points: ['Starts from your real skills', 'Picks gear at today’s prices', 'Shows what a day costs and earns']},
     market: {title: 'Market', line: 'Live prices and factory profit.', points: ['Price of every item, with its change', 'Price history for each item', 'Which product earns the most']},
     build: {title: 'Build Planner', line: 'Where to spend your skill points.', points: ['Starts from your real profile', 'Made for war, loot or economy', 'Shows your result per day']},
-    community: {title: 'Community', line: 'Units and alliances.', links: [
-      {key: 'units', tab: 'military-units', name: 'Military Units', line: 'Members and their damage.'},
-      {key: 'alliances', tab: 'alliances', name: 'Alliances', line: 'Alliances and their countries.'}
+    community: {links: [
+      {key: 'units', tab: 'military-units', name: 'Military Units'},
+      {key: 'alliances', tab: 'alliances', name: 'Alliances'}
     ]},
     war: {title: 'War', line: 'Live battles around the world.', points: ['Who is ahead in every battle', 'Damage, latest hits and contracts', 'An analyzer for any battle']}
   };
@@ -72,46 +72,32 @@
   function buildCard(key, info, trigger) {
     const card = el('div', 'nav-card');
     const inner = el('div', 'nav-card-in');
-    const text = el('div', 'nav-card-text');
-    let picture;
+    card.append(inner);
     if (info.links) {
-      // The drawing is a map: one branch for each page, and each branch opens it.
-      // Keyboards and screen readers use the named links below instead.
-      picture = el('div', 'nav-card-map');
-      picture.setAttribute('aria-hidden', 'true');
+      // Only a drawing: one branch for each page. Its name shows under it on hover or focus.
+      const map = el('div', 'nav-card-map');
       info.links.forEach(item => {
         const branch = pageLink(item, 'nav-card-branch');
-        branch.tabIndex = -1;
-        branch.title = item.name;
-        branch.append(el('span', 'ni ni-' + item.key));
-        picture.append(branch);
+        const shape = el('span', 'nav-card-hex');
+        shape.append(el('span', 'ni ni-' + item.key));
+        branch.append(shape, el('span', 'nav-card-name', item.name));
+        map.append(branch);
       });
-    } else {
-      picture = el('img');
-      picture.src = '/img/nav/' + key + '-card.svg';
-      picture.alt = '';
+      inner.append(map);
+      return card;
     }
+    const picture = el('img');
+    picture.src = '/img/nav/' + key + '-card.svg';
+    picture.alt = '';
     const line = el('p', '', info.line);
     line.id = 'nav-card-' + key;
     trigger.setAttribute('aria-describedby', line.id);
-    text.append(el('strong', '', info.title), line);
-    if (info.points) {
-      const list = el('ul');
-      info.points.forEach(point => list.append(el('li', '', point)));
-      text.append(list);
-      card.addEventListener('click', () => trigger.click());
-    }
-    (info.links || []).forEach(item => {
-      const link = pageLink(item, 'nav-card-link');
-      const icon = el('span', 'ni ni-' + item.key);
-      icon.setAttribute('aria-hidden', 'true');
-      const words = el('span');
-      words.append(el('b', '', item.name), el('small', '', item.line));
-      link.append(icon, words);
-      text.append(link);
-    });
+    const list = el('ul');
+    info.points.forEach(point => list.append(el('li', '', point)));
+    const text = el('div', 'nav-card-text');
+    text.append(el('strong', '', info.title), line, list);
     inner.append(picture, text);
-    card.append(inner);
+    card.addEventListener('click', () => trigger.click());
     return card;
   }
 

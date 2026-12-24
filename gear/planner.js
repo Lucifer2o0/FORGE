@@ -1125,6 +1125,7 @@ function renderResult(r, c){
    ============================================================ */
 buildGearList();
 scaleUi();
+attachAutocomplete($('username'), { source:suggestPlayers, pick:function(player){ openPlayer(player.label); } });
 $('gate-form').addEventListener('submit', function(e){ e.preventDefault(); var n = $('username').value.trim(); if (n) openPlayer(n); });
 $('change').addEventListener('click', function(){
   PLAYER = null; $('ws').hidden = true; $('gate').hidden = false; $('result').hidden = true;

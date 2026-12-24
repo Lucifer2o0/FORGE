@@ -1129,6 +1129,7 @@ function renderResult(r, c){
    ============================================================ */
 buildGearList();
 scaleUi();
+var suggestions = attachAutocomplete($('username'), { source:suggestPlayers, pick:function(player){ openPlayer(player.label); } });
 $('gate-form').addEventListener('submit', function(e){ e.preventDefault(); var n = $('username').value.trim(); if (n) openPlayer(n); });
 $('change').addEventListener('click', function(){
   PLAYER = null; $('ws').hidden = true; $('gate').hidden = false; $('result').hidden = true;
@@ -1144,6 +1145,6 @@ var q = new URLSearchParams(location.search);
 if (q.get('player')){ $('username').value = q.get('player'); openPlayer(q.get('player')); }
 else { $('username').value = ''; }
   document.addEventListener('click',function(event){var link=event.target.closest('a[href]');if(!link)return;var target=new URL(link.href,location.href);if(target.origin===location.origin && !target.pathname.startsWith('/api/')){event.preventDefault();parent.postMessage({type:'sheikhdom-gear-navigate',path:target.pathname+target.search+target.hash},location.origin);}});
-  function reportGearHeight(){ var nodes=Array.from(document.body.children); var bottom=0; nodes.forEach(function(node){if(node.hidden)return;var rect=node.getBoundingClientRect();bottom=Math.max(bottom,rect.bottom+window.scrollY);});var height=Math.max(260,Math.ceil(bottom+4));parent.postMessage({type:'sheikhdom-gear-height',height:height},location.origin); }
-  try { var ro=new ResizeObserver(reportGearHeight);ro.observe(document.body);Array.from(document.body.children).forEach(function(node){ro.observe(node);});window.addEventListener('load',reportGearHeight);window.addEventListener('resize',reportGearHeight);setTimeout(reportGearHeight,50);setTimeout(reportGearHeight,300); } catch(e) { setTimeout(reportGearHeight,100); }
+  function reportGearHeight(){ var nodes=Array.from(document.body.children).concat(suggestions); var bottom=0; nodes.forEach(function(node){if(node.hidden)return;var rect=node.getBoundingClientRect();bottom=Math.max(bottom,rect.bottom+window.scrollY);});var height=Math.max(260,Math.ceil(bottom+4));parent.postMessage({type:'sheikhdom-gear-height',height:height},location.origin); }
+  try { var ro=new ResizeObserver(reportGearHeight);ro.observe(document.body);ro.observe(suggestions);Array.from(document.body.children).forEach(function(node){ro.observe(node);});window.addEventListener('load',reportGearHeight);window.addEventListener('resize',reportGearHeight);setTimeout(reportGearHeight,50);setTimeout(reportGearHeight,300); } catch(e) { setTimeout(reportGearHeight,100); }
 })();

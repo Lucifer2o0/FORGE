@@ -1,0 +1,16 @@
+/* Suggestions under a search field (autocomplete.js). */
+.ac{position:relative;flex:1 1 auto;min-width:0}
+.ac>input{width:100%;box-sizing:border-box}
+.build-lookup-row .ac,.gate-row .ac{flex:1 1 220px}
+.ac-menu{position:absolute;z-index:1000;top:calc(100% + 6px);left:0;right:0;max-height:336px;overflow:auto;overscroll-behavior:contain;padding:5px;border:1px solid var(--accent-dark);border-radius:10px;background:#17130f;box-shadow:0 14px 34px rgba(0,0,0,.55);scrollbar-width:thin;scrollbar-color:var(--accent-dark) transparent;text-align:left}
+.ac-menu[hidden]{display:none}
+.ac-option{display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 10px;border-radius:7px;color:var(--text);cursor:pointer}
+.ac-option:hover,.ac-option[aria-selected=true]{background:rgba(200,165,122,.16)}
+.ac-icons{display:flex;flex:0 0 auto;gap:4px}
+.ac-icons img{display:block;width:30px;height:30px;border-radius:7px;object-fit:cover;background:var(--bg)}
+.ac-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;font-weight:500}
+.ac-name b{font-weight:700;color:var(--accent)}
+.ac-option small{flex:0 0 auto;font-size:12px;color:var(--text-muted);white-space:nowrap}
+/* An open list covers what follows the card, such as the footer, and the Gear frame must not cut it. */
+.content-grid:has(.ac-menu:not([hidden])){position:relative;z-index:5}
+body:has(#gear-embed .ac-menu:not([hidden])){overflow:visible!important}

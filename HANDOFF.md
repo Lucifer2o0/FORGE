@@ -45,6 +45,7 @@
 | `gear/embed.html` + `gear/embed.js` | نفس الـ planner جوه iframe لما تتفتح Gear من جوه الموقع |
 | `styles.css` ← `brand.css` ← `warera-assets.css` ← `motion.css` ← `theme.css` | ترتيب التحميل، والأخير بيكسب |
 | `gear/motion.css` و`gear/motion.js` | الحركة وشكل النار في صفحات Gear |
+| `autocomplete.js` و`autocomplete.css` | الاقتراحات تحت خانات البحث (لاعب، وحدة، تحالف). خانات المعارك من غير اقتراحات بطلب tony. مشتركين بين `index.html` وصفحات الـ Gear الـ 3. أي خانة جديدة: `attachAutocomplete(input,{source,pick})` |
 | `nav.css` و`nav.js` | أيقونات القايمة وكروت الشرح. مشتركين بين `index.html` وصفحتي الـ Gear، و`nav.css` بيتحمل في الآخر |
 | `warera-assets.js` | صور الـ items والرتب |
 | `api/_*.js` | ملفات مساعدة، مش routes |

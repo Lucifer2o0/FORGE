@@ -1,5 +1,6 @@
 import { createAPIClient } from "@wareraprojects/api";
 import { cached, getAllCountries, getFinishedRound, mapLimit, MINUTE, refuse } from "./_shared.js";
+import { loadBattleContracts } from "./_battle-contracts.js";
 
 const api = createAPIClient({
   apiKey: process.env.WARERA_API_KEY,
@@ -67,11 +68,26 @@ export default async function handler(req, res) {
     res.setHeader("Allow", "GET");
     return send(res, 405, { error: "Method not allowed." });
   }
-  if (refuse(req, res, { params: ["id"] })) return;
+  if (refuse(req, res, { params: ["id", "view"] })) return;
 
   const battleId = typeof req.query?.id === "string" ? req.query.id.trim().toLowerCase() : "";
   if (!/^[a-f0-9]{24}$/i.test(battleId)) {
     return send(res, 400, { error: "Enter a valid 24-character WarEra battle ID." });
+  }
+
+  if (req.query.view !== undefined) {
+    if (req.query.view !== "contracts") return send(res, 400, { error: "Unknown view." });
+    try {
+      const body = await loadBattleContracts(api, battleId);
+      // Short enough to feel live; everyone watching the same battle shares it.
+      res.setHeader("Cache-Control", "public, s-maxage=2");
+      return res.status(200).json(body);
+    } catch (error) {
+      const status = Number(error?.data?.httpStatus ?? error?.cause?.status ?? 502);
+      if (status === 429) return send(res, 429, { error: "WarEra API rate limit reached. Please wait and try again." });
+      console.error("FORGE battle contracts failed:", error?.message ?? error);
+      return send(res, 502, { error: "Contract data is temporarily unavailable." });
+    }
   }
 
   try {

@@ -738,9 +738,9 @@ const BT_ICONS={
   out:'<path d="M8 16L17 7M9.5 7H17v7.5"/>',
   chart:'<path d="M5 20v-7M12 20V4M19 20v-11"/>',
   close:'<path d="M6 6l12 12M18 6L6 18"/>',
-  // These two are solid shapes, drawn without a line.
-  sword:'<path d="M21.5 2.5 16 3.6 7.9 11.7 12.3 16.1 20.4 8Z"/><path d="M5.3 11.3a1.1 1.1 0 0 1 1.56 0l5.84 5.84a1.1 1.1 0 0 1-1.56 1.56L5.3 12.86a1.1 1.1 0 0 1 0-1.56Z"/><path d="M6.9 15.4 8.6 17.1 5.6 20.1 3.9 18.4Z"/><circle cx="4.1" cy="19.9" r="1.9"/>',
-  shield:'<path d="M12 2 20.5 5v6.3c0 5-3.4 8.9-8.5 10.7-5.1-1.8-8.5-5.7-8.5-10.7V5Z" opacity=".5"/><path d="M12 2v20c-5.1-1.8-8.5-5.7-8.5-10.7V5Z"/>'
+  // These two carry their own metal colours.
+  sword:'<defs><linearGradient id="bt-sword-metal" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3dc"/><stop offset=".5" stop-color="#D8B47E"/><stop offset="1" stop-color="#8C6A3F"/></linearGradient></defs><path d="M21.5 2.5 16 3.6 7.9 11.7 12.3 16.1 20.4 8Z" fill="url(#bt-sword-metal)"/><path d="M20.6 3.4 10 14" stroke="#5a4226" stroke-width=".9"/><path d="M5.3 11.3a1.1 1.1 0 0 1 1.56 0l5.84 5.84a1.1 1.1 0 0 1-1.56 1.56L5.3 12.86a1.1 1.1 0 0 1 0-1.56Z" fill="#E3672E"/><path d="M6.9 15.4 8.6 17.1 5.6 20.1 3.9 18.4Z" fill="#8C6A3F"/><circle cx="4.1" cy="19.9" r="1.9" fill="#E3672E"/>',
+  shield:'<defs><linearGradient id="bt-shield-metal" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f0b48f"/><stop offset=".5" stop-color="#B8714A"/><stop offset="1" stop-color="#6B4029"/></linearGradient></defs><path d="M12 2 20.5 5v6.3c0 5-3.4 8.9-8.5 10.7-5.1-1.8-8.5-5.7-8.5-10.7V5Z" fill="url(#bt-shield-metal)"/><path d="M12 4.3 18.4 6.6v4.7c0 3.9-2.5 6.9-6.4 8.4-3.9-1.5-6.4-4.5-6.4-8.4V6.6Z" fill="#1d130c"/><path d="M12 6.3 16.6 8v3.5c0 2.9-1.8 5-4.6 6.2-2.8-1.2-4.6-3.3-4.6-6.2V8Z" fill="url(#bt-shield-metal)"/><circle cx="12" cy="11.6" r="1.9" fill="#f0c9a8"/>'
 };
 function btIcon(name){const icon=btEl('span','bt-icon');icon.setAttribute('aria-hidden','true');icon.innerHTML='<svg viewBox="0 0 24 24">'+BT_ICONS[name]+'</svg>';return icon;}
 function isPlainClick(event){return event.button===0&&!event.metaKey&&!event.ctrlKey&&!event.shiftKey&&!event.altKey;}

@@ -1,5 +1,6 @@
 import { createAPIClient } from "@wareraprojects/api";
 import { cached, getGameConfig, MINUTE, refuse } from "./_shared.js";
+import { loadFactories } from "./_factories.js";
 
 const api = createAPIClient({
   apiKey: process.env.WARERA_API_KEY,
@@ -199,7 +200,7 @@ export default async function handler(req, res) {
     res.setHeader("Allow", "GET");
     return res.status(405).json({ error: "Method not allowed." });
   }
-  if (refuse(req, res, { params: ["id", "companies", "t"], cost: 3 })) return;
+  if (refuse(req, res, { params: ["id", "companies", "view", "t"], cost: 3 })) return;
 
   const userId = typeof req.query?.id === "string" ? req.query.id.trim().toLowerCase() : "";
   if (!/^[a-f0-9]{24}$/i.test(userId)) {
@@ -212,10 +213,19 @@ export default async function handler(req, res) {
   const rawToken = req.headers?.["x-warera-token"];
   const token = typeof rawToken === "string" && /^[\w.\-]{10,400}$/.test(rawToken.trim()) ? rawToken.trim() : null;
   const withCompanies = req.query?.companies === "1";
+  const factories = req.query?.view === "factories";
   const isPrivate = Boolean(rawToken) || req.query?.t !== undefined;
   res.setHeader("Vary", "x-warera-token");
 
   try {
+    if (factories) {
+      const body = token
+        ? await loadFactories(api, userId, token)
+        : await cached("factories:" + userId, MINUTE, () => loadFactories(api, userId, null));
+      if (!body) return res.status(404).json({ error: "Player profile not found." });
+      res.setHeader("Cache-Control", isPrivate ? "private, no-store" : "public, s-maxage=60, stale-while-revalidate=300");
+      return res.status(200).json(body);
+    }
     const body = token
       ? await loadProfile(userId, withCompanies, token)
       : await cached("profile:" + userId + ":" + withCompanies, MINUTE, () => loadProfile(userId, withCompanies, null));

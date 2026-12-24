@@ -379,17 +379,17 @@ body:before{
 .top-nav .community-toggle{appearance:none;-webkit-appearance:none}
 .top-nav .community-toggle .nav-caret{font:inherit;color:inherit;opacity:.72}
 
-.top-nav #community-menu > .community-toggle:hover,
-.top-nav #community-menu > .community-toggle:focus,
-.top-nav #community-menu > .community-toggle:focus-visible,
-.top-nav #community-menu > .community-toggle:active{
+.top-nav .nav-dropdown > .community-toggle:hover,
+.top-nav .nav-dropdown > .community-toggle:focus,
+.top-nav .nav-dropdown > .community-toggle:focus-visible,
+.top-nav .nav-dropdown > .community-toggle:active{
   background:transparent !important;
   border-color:transparent !important;
   box-shadow:none !important;
   transform:none !important;
 }
-.top-nav #community-menu > .community-toggle:before{display:none !important}
-.top-nav #community-menu > .community-toggle .nav-caret{
+.top-nav .nav-dropdown > .community-toggle:before{display:none !important}
+.top-nav .nav-dropdown > .community-toggle .nav-caret{
   font-size:.8em;
   line-height:1;
   opacity:.8;

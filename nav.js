@@ -10,7 +10,10 @@
   const sections = {
     gear: {title: 'Gear Planner', line: 'The best gear for your fight and budget.', points: ['Starts from your real skills', 'Picks gear at today’s prices', 'Shows what a day costs and earns']},
     market: {title: 'Market', line: 'Live prices and factory profit.', points: ['Price of every item, with its change', 'Price history for each item', 'Which product earns the most']},
-    build: {title: 'Build Planner', line: 'Where to spend your skill points.', points: ['Starts from your real profile', 'Made for war, loot or economy', 'Shows your result per day']},
+    build: {title: 'Build', line: 'Optimizers for your skills and factories.', points: ['Where to spend your skill points', 'What every factory and worker earns', 'Worker moves and products that earn more'], links: [
+      {key: 'stats', tab: 'build', name: 'Stats Optimizer'},
+      {key: 'company', tab: 'company-optimizer', name: 'Company Optimizer'}
+    ]},
     community: {title: 'Community', line: 'Military units and alliances.', points: ['Search for a unit or an alliance', 'Unit members ranked by damage', 'Countries in every alliance'], links: [
       {key: 'units', tab: 'military-units', name: 'Military Units'},
       {key: 'alliances', tab: 'alliances', name: 'Alliances'}
@@ -77,7 +80,7 @@
     if (info.links) {
       // One branch for each page. Its name shows under it on hover or focus.
       card.classList.add('has-links');
-      picture = el('div', 'nav-card-map');
+      picture = el('div', 'nav-card-map nav-card-map-' + key);
       info.links.forEach(item => {
         const branch = pageLink(item, 'nav-card-branch');
         const shape = el('span', 'nav-card-hex');

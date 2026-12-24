@@ -19,11 +19,14 @@ async function searchPlayers(query) {
     return [];
   }
 
-  const profiles = await Promise.all(
+  // One player that fails to load is left out; the search fails only when all do.
+  const lookups = await Promise.allSettled(
     uniqueIds.map(userId => api.user.getUserLite({ userId }))
   );
+  if (lookups.every(lookup => lookup.status === "rejected")) throw lookups[0].reason;
 
-  return profiles
+  return lookups
+    .map(lookup => lookup.value)
     .filter(Boolean)
     .filter(user => (user.username || "").toLocaleLowerCase().startsWith(query.toLocaleLowerCase()))
     .map(user => ({

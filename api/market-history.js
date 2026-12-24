@@ -27,13 +27,15 @@ async function readHistory(){
   if(!blob || blob.statusCode!==200)return {snapshots:[]};
   return await new Response(blob.stream).json();
 }
+// Only a missing file counts as an empty archive. Any other problem throws, so
+// the daily capture never replaces the stored history with a near-empty one.
 async function readDaily(){
-  try{
-    const blob=await get(DAILY_PATH,{access:"private",useCache:false});
-    if(!blob || blob.statusCode!==200)return {items:{}};
-    const data=await new Response(blob.stream).json();
-    return data&&typeof data.items==="object"&&data.items?data:{items:{}};
-  }catch{return {items:{}};}
+  const blob=await get(DAILY_PATH,{access:"private",useCache:false});
+  if(!blob)return {items:{}};
+  if(blob.statusCode!==200)throw new Error("Daily archive read returned "+blob.statusCode);
+  const data=await new Response(blob.stream).json();
+  if(!data||typeof data.items!=="object"||!data.items)throw new Error("Daily archive has an unexpected format.");
+  return data;
 }
 async function itemTrading(code){
   const data=await api.itemTrading.getItemTrading({itemCode:code});
@@ -71,7 +73,7 @@ async function updateDailyArchive(now){
 }
 // Daily history for one item: the stored archive plus WarEra's live 30 days.
 async function itemHistory(code){
-  const [archive,live]=await Promise.all([readDaily(),itemTrading(code).catch(()=>[])]);
+  const [archive,live]=await Promise.all([readDaily().catch(()=>({items:{}})),itemTrading(code).catch(()=>[])]);
   const days=new Map(Object.entries(archive.items?.[code]||{}).map(([day,v])=>[day,{day,price:Number(v[0]),volume:Number(v[1])||0,trades:Number(v[2])||0}]));
   for(const raw of live){const entry=cleanDay(raw);if(entry)days.set(entry.day,entry);}
   return [...days.values()].filter(d=>Number.isFinite(d.price)&&d.price>0).sort((a,b)=>a.day.localeCompare(b.day));
@@ -131,7 +133,10 @@ export default async function handler(req,res){
     const items=await currentPrices();
     const now=Date.now();
     if(capture){
-      const daily=await updateDailyArchive(now).catch(error=>({error:String(error?.message??error)}));
+      const daily=await updateDailyArchive(now).catch(error=>{
+        console.error("Daily price archive not updated:",error?.message??error);
+        return {error:String(error?.message??error)};
+      });
       const history=await readHistory();
       const snapshots=Array.isArray(history.snapshots)?history.snapshots:[];
       const last=snapshots.at(-1);

@@ -2,6 +2,7 @@ import { createAPIClient } from "@wareraprojects/api";
 import { getAllCountries, getFinishedRound, mapLimit, refuse } from "./_shared.js";
 import { loadBattleSpoils } from "./_battle-spoils.js";
 import { loadBattleBonus, validBonusQuery } from "./_battle-bonus.js";
+import { getTeamFields } from "./_tournament-team.js";
 
 const api = createAPIClient({
   apiKey: process.env.WARERA_API_KEY,
@@ -93,6 +94,7 @@ export default async function handler(req, res) {
       const historyIds = Array.isArray(battle?.rounds)
         ? battle.rounds.filter(id => typeof id === "string" && id !== activeRoundId).slice(-3)
         : [];
+      const [attackerTeam, defenderTeam] = await Promise.all([getTeamFields(api, battle?.attacker), getTeamFields(api, battle?.defender)]);
       const historyResults = await Promise.allSettled(historyIds.map(roundId => getFinishedRound(api, roundId)));
       const currentRound = battle?.currentRound && typeof battle.currentRound === "object" ? battle.currentRound : null;
       const roundHistory = historyResults
@@ -125,7 +127,8 @@ export default async function handler(req, res) {
           countryCode: countries.get(battle?.attacker?.country)?.code ?? null,
           damages: finite(battle?.attacker?.damages),
           hitCount: finite(battle?.attacker?.hitCount),
-          wonRounds: finite(battle?.attacker?.wonRoundsCount)
+          wonRounds: finite(battle?.attacker?.wonRoundsCount),
+          ...attackerTeam
         },
         defender: {
           countryId: battle?.defender?.country ?? null,
@@ -133,7 +136,8 @@ export default async function handler(req, res) {
           countryCode: countries.get(battle?.defender?.country)?.code ?? null,
           damages: finite(battle?.defender?.damages),
           hitCount: finite(battle?.defender?.hitCount),
-          wonRounds: finite(battle?.defender?.wonRoundsCount)
+          wonRounds: finite(battle?.defender?.wonRoundsCount),
+          ...defenderTeam
         },
         war: war ? {
           isActive: war.isActive === true,

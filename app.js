@@ -544,11 +544,13 @@ function btHexFrame(content,side,extra){
   const frame=btEl('span','bt-hex bt-'+side+(extra?' '+extra:''));
   const inner=btEl('span','bt-hex-inner');inner.append(content);frame.append(inner);return frame;
 }
+// The flag of a country, or the logo of a tournament team.
 function btFlag(sideData){
-  const code=countryFlagCode(sideData?.countryCode);
-  if(!code)return btEl('span','bt-flag-text',String(sideData?.countryCode||'?').toUpperCase().slice(0,2));
-  const img=document.createElement('img');img.className='bt-flag';img.src='https://flagcdn.com/w160/'+code+'.png';img.alt=(sideData?.countryName||'Country')+' flag';img.loading='lazy';
-  img.onerror=()=>img.replaceWith(btEl('span','bt-flag-text',String(sideData?.countryCode||'?').toUpperCase().slice(0,2)));
+  const code=countryFlagCode(sideData?.countryCode),logo=/^https:\/\//i.test(sideData?.avatarUrl||'')?sideData.avatarUrl:null;
+  const makeText=()=>btEl('span','bt-flag-text',String(sideData?.countryCode||sideData?.countryName||'?').toUpperCase().slice(0,2));
+  if(!code&&!logo)return makeText();
+  const img=document.createElement('img');img.className='bt-flag'+(code?'':' bt-logo');img.src=code?'https://flagcdn.com/w160/'+code+'.png':logo;img.alt=(sideData.countryName||'Country')+(code?' flag':' logo');img.loading='lazy';img.referrerPolicy='no-referrer';
+  img.onerror=()=>img.replaceWith(makeText());
   return img;
 }
 function btAvatar(player,side){
@@ -768,7 +770,7 @@ function getBattleList(){
 function createBattlePicker(currentId=null){
   const form=btEl('form','bt-picker');form.noValidate=true;
   const row=btEl('div','bt-picker-search'),input=document.createElement('input'),open=btEl('button','','Open');
-  input.type='search';input.placeholder='Country, battle ID or link';input.autocomplete='off';input.setAttribute('aria-label','Country, battle ID or link');
+  input.type='search';input.placeholder='Country, team, battle ID or link';input.autocomplete='off';input.setAttribute('aria-label','Country, team, battle ID or link');
   open.type='submit';row.append(input,open);
   const note=btEl('p','bt-picker-note','Loading live battles…'),list=btEl('div','bt-picker-list');note.setAttribute('role','status');
   form.append(row,note,list);
@@ -951,11 +953,12 @@ function renderCombatDetails(data){
   });
   // Each flag also washes in from its own edge of the card.
   [[attacker,'a'],[defender,'d']].forEach(([sideData,side])=>{const wash=btEl('span','bt-wash bt-wash-'+side);wash.setAttribute('aria-hidden','true');wash.append(btFlag(sideData));hero.append(wash);});
-  // The region under attack, a link to the battle inside the game.
-  if(battle.region?.name){
+  // The region under attack, or the tournament. A link to the battle inside the game.
+  const cup=battle.tournament,place=battle.region?.name||(cup?.name?cup.name+(cup.round?' · Round '+cup.round+(cup.rounds?' of '+cup.rounds:''):''):null);
+  if(place){
     const region=btEl('a','bt-region');region.href='https://app.warera.io/battle/'+encodeURIComponent(battle.id);region.target='_blank';region.rel='noopener noreferrer';region.title='Open this battle in WarEra';
-    if(countryFlagCode(battle.region.countryCode))region.append(btHexFrame(btFlag({countryCode:battle.region.countryCode}),'a','bt-flag-mini'));
-    region.append(btEl('span','',battle.region.name),btIcon('out'));hero.append(region);
+    if(countryFlagCode(battle.region?.countryCode))region.append(btHexFrame(btFlag({countryCode:battle.region.countryCode}),'a','bt-flag-mini'));
+    region.append(btEl('span','',place),btIcon('out'));hero.append(region);
   }
   const top=btEl('div','bt-hero-top');top.append(makeSide(attacker,'a','Attacker'),points[0].box,center,points[1].box,makeSide(defender,'d','Defender'));
   hero.append(top);
@@ -1293,16 +1296,16 @@ function makeFlagFallback(code){
 function makeWarCountry(side,damage,label,record){
   const country=document.createElement('div');
   country.className='war-country';
-  const code=countryFlagCode(side?.countryCode);
+  const code=countryFlagCode(side?.countryCode),logo=/^https:\/\//i.test(side?.avatarUrl||'')?side.avatarUrl:null;
   let flag;
-  if(code){
+  if(code||logo){
     flag=document.createElement('img');
-    flag.className='war-country-flag';
-    flag.src='https://flagcdn.com/w80/'+code+'.png';
-    flag.alt=(side?.countryName||'Country')+' flag';
+    flag.className='war-country-flag'+(code?'':' bt-logo');
+    flag.src=code?'https://flagcdn.com/w80/'+code+'.png':logo;
+    flag.alt=(side.countryName||'Country')+(code?' flag':' logo');flag.referrerPolicy='no-referrer';
     flag.loading='lazy';flag.width=40;flag.height=30;
-    flag.onerror=()=>flag.replaceWith(makeFlagFallback(side?.countryCode));
-  }else flag=makeFlagFallback(side?.countryCode);
+    flag.onerror=()=>flag.replaceWith(makeFlagFallback(side.countryCode||side.countryName));
+  }else flag=makeFlagFallback(side?.countryCode||side?.countryName);
   const name=document.createElement('strong');name.textContent=side?.countryName||'Unknown';
   const amount=document.createElement('span');amount.className='war-country-damage';amount.textContent=formatWarDamage(damage);amount.title=label+' damage';
   const textWrap=document.createElement('div');textWrap.className='war-country-text';textWrap.append(name,amount);

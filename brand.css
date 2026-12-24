@@ -1098,8 +1098,19 @@ a.bt-hit:hover{background:#201910}
 .bt-badge-miss{background:#3a322c;color:var(--text-muted)}
 .bt-hit-meter{position:absolute;left:calc(var(--av) + 18px);right:6px;bottom:6px;height:3px;border-radius:3px;background:#2a221a;overflow:hidden}
 .bt-hit-meter span{display:block;height:100%;border-radius:3px;transition:width .6s ease}
-.bt-hit-new{animation:btHitIn .6s cubic-bezier(.2,.75,.25,1)}
-@keyframes btHitIn{from{opacity:0;transform:translateY(-8px)}}
+.bt-hit-new{animation:btHitIn .32s cubic-bezier(.2,.75,.25,1)}
+.bt-hit-new .bt-hit-dmg{animation:btHitPop .45s cubic-bezier(.2,.75,.25,1)}
+.bt-hit-new.is-crit{animation:btHitIn .32s cubic-bezier(.2,.75,.25,1),btHitCrit 1s ease-out}
+@keyframes btHitIn{from{opacity:0;transform:translateY(-14px)}}
+@keyframes btHitPop{from{transform:scale(1.35)}}
+@keyframes btHitCrit{from{background:rgba(227,103,46,.28)}to{background:rgba(227,103,46,0)}}
+/* While the battle runs, older hits fade as they move down */
+.bt-hit-list.is-live{overflow:hidden}
+.is-live .bt-hit{transition:opacity .32s ease,background .2s ease}
+.is-live .bt-hit:nth-child(3){opacity:.82}
+.is-live .bt-hit:nth-child(4){opacity:.62}
+.is-live .bt-hit:nth-child(5){opacity:.42}
+.is-live .bt-hit:hover,.is-live .bt-hit:focus-visible{opacity:1}
 .bt-hit-panel>.profile-empty:empty,.bt-tick[hidden]{display:none}
 .bt-hit-a .bt-hit-meter span{background:var(--a)}.bt-hit-d .bt-hit-meter span{background:var(--d)}
 .bt-hit.is-miss .bt-hit-meter span{opacity:.35}
@@ -1144,7 +1155,7 @@ a.ct-bid:hover{opacity:1;border-color:var(--accent-dark)}
   .ct{position:static;max-height:460px;order:1}
   .bt-hits{order:2}
 }
-@media(prefers-reduced-motion:reduce){.ct-new,.bt-hit-new{animation:none}.ct-bid{transition:none}}
+@media(prefers-reduced-motion:reduce){.ct-new,.bt-hit-new,.bt-hit-new.is-crit,.bt-hit-new .bt-hit-dmg{animation:none}.ct-bid{transition:none}}
 
 @media(max-width:760px){
   .bt-hits{grid-template-columns:1fr}

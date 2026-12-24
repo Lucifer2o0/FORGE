@@ -754,7 +754,8 @@ function btSideStats(hits){
 
 // ---- Live updates: numbers count to their new value and rows fade in, the page itself is not redrawn ----
 const btTweens=new WeakMap();
-function btNumber(el,value,format){
+// steady: run evenly until the next update instead of a short count.
+function btNumber(el,value,format,steady=false){
   const last=btTweens.get(el);
   const from=last?.now;
   if(last?.to===value&&last.format===format)return;
@@ -763,8 +764,8 @@ function btNumber(el,value,format){
   if(!Number.isFinite(from)||!Number.isFinite(value)||from===value||matchMedia('(prefers-reduced-motion: reduce)').matches){el.textContent=format(value);return;}
   const start=performance.now();
   const step=time=>{
-    const p=Math.max(0,Math.min(1,(time-start)/900));
-    state.now=p<1?from+(value-from)*(1-Math.pow(1-p,3)):value;
+    const p=Math.max(0,Math.min(1,(time-start)/(steady?LIVE_POLL+400:900)));
+    state.now=p<1?from+(value-from)*(steady?p:1-Math.pow(1-p,3)):value;
     el.textContent=format(state.now);
     if(p<1&&el.isConnected)state.frame=requestAnimationFrame(step);
   };
@@ -774,7 +775,7 @@ function btNumber(el,value,format){
 function btPlace(box,els){els.forEach((el,index)=>{if(box.children[index]!==el)box.insertBefore(el,box.children[index]||null);});}
 
 // ---- Contracts column: mercenary contracts of the battle and each unit's bids, live ----
-const LIVE_POLL=3000;
+const LIVE_POLL=3000,HITS_SHOWN=5,RATE_WINDOW=9000;
 const CT_ENDED={won:'Taken',expiredNoBids:'No bids',expiredBattle:'Battle ended',expiredRound:'Round ended',cancelled:'Cancelled'};
 let contractsPanel=null;
 function ctMoney(value){return value===null||value===undefined?'—':Number(value).toLocaleString(undefined,{maximumFractionDigits:2});}
@@ -880,7 +881,7 @@ function createContractsPanel(battle){
   // again, once. Anything else is painted into what is already there.
   function applyLive(live,fetchedAt){
     const key=live.isActive+'|'+(live.round?.id??'');
-    if(key===panel.isActive+'|'+(panel.roundId??'')||key===panel.reloadedFor){panel.changedAt=null;panel.paint?.(live);return;}
+    if(key===panel.isActive+'|'+(panel.roundId??'')||key===panel.reloadedFor){panel.changedAt=null;panel.paint?.({...live,fetchedAt});return;}
     panel.changedAt=panel.changedAt||fetchedAt;
     const before=panel.paint;
     loadCombatDetails(panel.battleId,'auto',panel.changedAt).then(()=>{if(panel.paint!==before)panel.reloadedFor=key;});
@@ -982,11 +983,14 @@ function renderCombatDetails(data){
   tugA.append(tugDmgA,' · ',tugPctA);tugD.append(tugPctD,' · ',tugDmgD);
   tugLegend.append(tugA,btEl('span','bt-mini-label','This round’s damage'),tugD);
   const percent=value=>Math.round(value)+'%',dash=()=>'—';
+  // Two decimals like the game, so the number keeps moving.
+  const roundDamage=value=>value>=1e6&&value<1e9?(value/1e6).toFixed(2)+'M':formatWarDamage(value);
+  const formatRate=value=>Number.isFinite(value)?formatWarDamage(value):'—';
   paints.push(({roundA,roundD,hasRound,share})=>{
     hero.style.setProperty('--share',share.toFixed(2)+'%');
     tug.classList.toggle('bt-tug-empty',!hasRound);
-    btNumber(tugDmgA,roundA,hasRound?formatWarDamage:dash);btNumber(tugPctA,share,hasRound?percent:dash);
-    btNumber(tugDmgD,roundD,hasRound?formatWarDamage:dash);btNumber(tugPctD,100-share,hasRound?percent:dash);
+    btNumber(tugDmgA,roundA,hasRound?roundDamage:dash,true);btNumber(tugPctA,share,hasRound?percent:dash);
+    btNumber(tugDmgD,roundD,hasRound?roundDamage:dash,true);btNumber(tugPctD,100-share,hasRound?percent:dash);
   });
   tug.append(tugBar,tugLegend);hero.append(tug);
   main.append(hero);
@@ -1026,7 +1030,7 @@ function renderCombatDetails(data){
         const row=rows[index];
         btNumber(row.points,points[index],pointText);
         row.fill.style.width=(points[index]/most*100).toFixed(1)+'%';
-        btNumber(row.damage,damage,damageText);
+        btNumber(row.damage,damage,damageText,true);
       });
     });
     body.append(donutWrap,race);panel.append(body);main.append(panel);
@@ -1040,51 +1044,92 @@ function renderCombatDetails(data){
     const title=btEl('h4','');title.append(btHexFrame(btFlag(sideData),side,'bt-flag-mini'),(sideData.countryName||label)+' · latest hits');
     head.append(title);panel.append(head);
     const stats=btEl('div','bt-hit-stats');
-    const statValues=['Hits','Accuracy','Crit rate','Best hit'].map(name=>{
+    const statValues=['Damage / s','Accuracy','Crit rate','Best hit'].map(name=>{
       const cell=btEl('div','bt-hit-stat'),value=btEl('strong');cell.append(value,btEl('span','',name));stats.append(cell);return value;
     });
     const list=btEl('div','bt-hit-list'),empty=btEl('p','profile-empty');
     panel.append(stats,list,empty);hitsWrap.append(panel);
-    return {side,statValues,list,empty,rows:new Map()};
+    if(battle.isActive)list.classList.add('is-live');
+    statValues.forEach(value=>{value.textContent='—';});
+    return {side,statValues,list,empty,rows:[],queue:[],seen:new Set(),timer:0,gap:0};
   });
+  // Hits come in groups of up to five every few seconds. They are played one by
+  // one until the next group is due, so the list moves like the game's own feed.
+  const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const refreshHits=()=>{
+    const maxDamage=Math.max(1,...sides.flatMap(view=>view.rows.map(row=>Number(row.hit.damages))).filter(Number.isFinite));
+    sides.forEach(view=>{
+      const st=btSideStats(view.rows.map(row=>row.hit));
+      [st.accuracy===null?'—':st.accuracy+'%',st.crit===null?'—':st.crit+'%',st.top===null?'—':formatWarDamage(st.top)].forEach((text,i)=>{view.statValues[i+1].textContent=text;});
+      view.rows.forEach(row=>{
+        const damage=Number(row.hit.damages);
+        row.meter.style.width=(Number.isFinite(damage)?Math.max(2,damage/maxDamage*100):0).toFixed(1)+'%';
+        row.ago.textContent=btAgo(row.hit.hitAt);
+      });
+      view.empty.textContent=view.rows.length?'':'No recent hits.';
+    });
+  };
+  const addHit=(view,{hit,player},animate)=>{
+    const before=animate&&!reduceMotion?view.rows.map(row=>row.el.getBoundingClientRect().top):null;
+    const row=btHitRow(hit,player,view.side);
+    view.rows.unshift(row);view.list.prepend(row.el);
+    if(animate)row.el.classList.add('bt-hit-new');
+    // The rows below slide to their new place instead of jumping.
+    before?.forEach((top,index)=>{
+      const el=view.rows[index+1].el;
+      el.getAnimations().forEach(animation=>animation.id==='slide'&&animation.cancel());
+      el.animate([{transform:'translateY('+(top-el.getBoundingClientRect().top)+'px)'},{transform:'none'}],{id:'slide',duration:320,easing:'cubic-bezier(.2,.75,.25,1)'});
+    });
+    view.rows.splice(HITS_SHOWN).forEach(old=>old.el.remove());
+  };
+  const playHits=view=>{
+    if(!view.queue.length||!hitsWrap.isConnected)return;
+    addHit(view,view.queue.shift(),true);refreshHits();
+    if(view.queue.length)view.timer=setTimeout(playHits,view.gap,view);
+  };
   let hitsShown=false;
   paints.push(({lastHits,players})=>{
     if(!lastHits){
       // Rows that are already there stay until the next update.
-      if(!hitsShown)sides.forEach(view=>{view.statValues.forEach(value=>{value.textContent='—';});view.empty.textContent='Latest hits are not available right now.';});
+      if(!hitsShown)sides.forEach(view=>{view.empty.textContent='Latest hits are not available right now.';});
       return;
     }
-    const lists=[lastHits.attacker,lastHits.defender].map(hits=>Array.isArray(hits)?hits:[]);
-    const maxDamage=Math.max(1,...lists.flat().map(hit=>Number(hit.damages)).filter(Number.isFinite));
-    sides.forEach((view,index)=>{
-      const hits=lists[index].slice(0,12),st=btSideStats(lists[index]);
-      [String(st.count),st.accuracy===null?'—':st.accuracy+'%',st.crit===null?'—':st.crit+'%',st.top===null?'—':formatWarDamage(st.top)].forEach((text,i)=>{view.statValues[i].textContent=text;});
-      const keys=hits.map((hit,i)=>hit.id||[hit.userId,hit.hitAt,hit.damages,i].join('|'));
-      view.rows.forEach((row,key)=>{if(!keys.includes(key)){row.el.remove();view.rows.delete(key);}});
-      btPlace(view.list,hits.map((hit,i)=>{
-        let row=view.rows.get(keys[i]);
-        if(!row){
-          row=btHitRow(hit,players[hit.userId]||null,view.side);view.rows.set(keys[i],row);
-          if(hitsShown)row.el.classList.add('bt-hit-new');
-        }
-        const damage=Number(hit.damages);
-        row.meter.style.width=(Number.isFinite(damage)?Math.max(2,damage/maxDamage*100):0).toFixed(1)+'%';
-        row.ago.textContent=btAgo(hit.hitAt);
-        return row.el;
-      }));
-      view.empty.textContent=hits.length?'':'No recent hits.';
+    [lastHits.attacker,lastHits.defender].forEach((hits,index)=>{
+      const view=sides[index];
+      const fresh=(Array.isArray(hits)?hits:[]).slice(0,HITS_SHOWN).filter(hit=>{
+        const key=hit.id||[hit.userId,hit.hitAt,hit.damages].join('|');
+        return !view.seen.has(key)&&view.seen.add(key);
+      }).reverse().map(hit=>({hit,player:players[hit.userId]||null}));
+      if(!hitsShown){fresh.forEach(item=>addHit(view,item,false));return;}
+      if(!fresh.length)return;
+      clearTimeout(view.timer);
+      view.queue.push(...fresh);
+      view.gap=LIVE_POLL/view.queue.length;
+      playHits(view);
     });
-    hitsShown=true;
+    if(!hitsShown){hitsShown=true;refreshHits();}
+  });
+  // Damage per second: how much the round total grew over the last few updates.
+  const samples=[];
+  paints.push(({round,roundA,roundD,hasRound,at})=>{
+    const time=new Date(at).getTime();
+    if(hasRound&&time>(samples.at(-1)?.time??0))samples.push({time,damage:[roundA,roundD]});
+    while(samples.length>2&&samples.at(-1).time-samples[1].time>=RATE_WINDOW)samples.shift();
+    const first=samples[0],last=samples.at(-1);
+    sides.forEach((view,index)=>{
+      const rate=battle.isActive&&samples.length>1?Math.max(0,(last.damage[index]-first.damage[index])/(last.time-first.time)*1000):NaN;
+      btNumber(view.statValues[0],rate,formatRate);
+    });
   });
   const hitClock=setInterval(()=>{
     if(!hitsWrap.isConnected){clearInterval(hitClock);return;}
-    sides.forEach(view=>view.rows.forEach(row=>{row.ago.textContent=btAgo(row.at);}));
+    sides.forEach(view=>view.rows.forEach(row=>{row.ago.textContent=btAgo(row.hit.hitAt);}));
   },1000);
 
-  const paint=({round,lastHits,players})=>{
+  const paint=({round,lastHits,players,fetchedAt})=>{
     const roundA=Number(round?.attackerDamages??NaN),roundD=Number(round?.defenderDamages??NaN);
     const hasRound=Number.isFinite(roundA)&&Number.isFinite(roundD)&&roundA+roundD>0;
-    const state={round,roundA,roundD,hasRound,share:hasRound?roundA/(roundA+roundD)*100:50,lastHits,players:players&&typeof players==='object'?players:{}};
+    const state={round,roundA,roundD,hasRound,share:hasRound?roundA/(roundA+roundD)*100:50,lastHits,at:fetchedAt,players:players&&typeof players==='object'?players:{}};
     paints.forEach(run=>run(state));
   };
   main.append(hitsWrap);
@@ -1120,7 +1165,7 @@ function btHitRow(hit,player,side){
   right.append(val,badges);
   const track=btEl('span','bt-hit-meter'),meter=btEl('span');track.append(meter);
   row.append(mid,right,track);
-  return {el:row,meter,ago,at:hit.hitAt};
+  return {el:row,hit,meter,ago};
 }
 
 // The auto refresh. The battle search form is left alone, so a typed ID stays.

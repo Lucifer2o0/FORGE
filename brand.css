@@ -1097,7 +1097,10 @@ a.bt-hit:hover{background:#201910}
 .bt-badge-crit{background:var(--accent);color:#1a130c}
 .bt-badge-miss{background:#3a322c;color:var(--text-muted)}
 .bt-hit-meter{position:absolute;left:calc(var(--av) + 18px);right:6px;bottom:6px;height:3px;border-radius:3px;background:#2a221a;overflow:hidden}
-.bt-hit-meter span{display:block;height:100%;border-radius:3px}
+.bt-hit-meter span{display:block;height:100%;border-radius:3px;transition:width .6s ease}
+.bt-hit-new{animation:btHitIn .6s cubic-bezier(.2,.75,.25,1)}
+@keyframes btHitIn{from{opacity:0;transform:translateY(-8px)}}
+.bt-hit-panel>.profile-empty:empty,.bt-tick[hidden]{display:none}
 .bt-hit-a .bt-hit-meter span{background:var(--a)}.bt-hit-d .bt-hit-meter span{background:var(--d)}
 .bt-hit.is-miss .bt-hit-meter span{opacity:.35}
 
@@ -1141,7 +1144,7 @@ a.ct-bid:hover{opacity:1;border-color:var(--accent-dark)}
   .ct{position:static;max-height:460px;order:1}
   .bt-hits{order:2}
 }
-@media(prefers-reduced-motion:reduce){.ct-new{animation:none}.ct-bid{transition:none}}
+@media(prefers-reduced-motion:reduce){.ct-new,.bt-hit-new{animation:none}.ct-bid{transition:none}}
 
 @media(max-width:760px){
   .bt-hits{grid-template-columns:1fr}

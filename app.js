@@ -695,9 +695,7 @@ async function loadCombatDetails(battleId,quiet=false,since=null){
 // ---- Battle detail view: geometric battlefield card, live round gauges, named hit feed ----
 const BT_WEAPONS={knife:'Knife',gun:'Gun',rifle:'Rifle',sniper:'Sniper',tank:'Tank',jet:'Jet'};
 const BT_AMMO={lightammo:'Light ammo',ammo:'Ammo',heavyammo:'Heavy ammo'};
-const SVG_NS='http://www.w3.org/2000/svg';
 function btEl(tag,className,text){const el=document.createElement(tag);if(className)el.className=className;if(text!==undefined&&text!==null)el.textContent=text;return el;}
-function btSvg(tag,attrs){const el=document.createElementNS(SVG_NS,tag);Object.entries(attrs||{}).forEach(([k,v])=>el.setAttribute(k,String(v)));return el;}
 function btAgo(value){
   const t=new Date(value).getTime();if(!Number.isFinite(t))return '';
   const s=Math.max(0,Math.round((Date.now()-t)/1000));
@@ -727,16 +725,6 @@ function btFlag(sideData){
 }
 function btAvatar(player,side){
   return btHexFrame(avatarImg(player?.avatarUrl,'bt-avatar-img'),side,'bt-avatar');
-}
-function btDonut(share,hasData){
-  const svg=btSvg('svg',{viewBox:'0 0 120 120',class:'bt-donut','aria-hidden':'true'});
-  const r=48,c=2*Math.PI*r;
-  svg.append(btSvg('circle',{cx:60,cy:60,r,class:'bt-donut-track bt-def-stroke'}));
-  const arc=btSvg('circle',{cx:60,cy:60,r,class:'bt-donut-arc','stroke-dasharray':(c*share/100).toFixed(2)+' '+c.toFixed(2),transform:'rotate(-90 60 60)'});
-  if(!hasData)arc.setAttribute('opacity','.25');
-  svg.append(arc);
-  for(let i=0;i<12;i++){const a=Math.PI/6*i;svg.append(btSvg('line',{x1:60+38*Math.cos(a),y1:60+38*Math.sin(a),x2:60+41*Math.cos(a),y2:60+41*Math.sin(a),class:'bt-donut-tick'}));}
-  return svg;
 }
 function btSideStats(hits){
   const sample=Array.isArray(hits)?hits:[];
@@ -775,7 +763,7 @@ function btNumber(el,value,format,steady=false){
 function btPlace(box,els){els.forEach((el,index)=>{if(box.children[index]!==el)box.insertBefore(el,box.children[index]||null);});}
 
 // ---- Contracts column: mercenary contracts of the battle and each unit's bids, live ----
-const LIVE_POLL=3000,HITS_SHOWN=5,RATE_WINDOW=9000;
+const LIVE_POLL=3000,HITS_SHOWN=5,RATE_WINDOW=9000,TICK_LENGTH=120000;
 const CT_ENDED={won:'Taken',expiredNoBids:'No bids',expiredBattle:'Battle ended',expiredRound:'Round ended',cancelled:'Cancelled'};
 let contractsPanel=null;
 function ctMoney(value){return value===null||value===undefined?'—':Number(value).toLocaleString(undefined,{maximumFractionDigits:2});}
@@ -960,7 +948,23 @@ function renderCombatDetails(data){
   const score=btEl('div','bt-score');score.append(btEl('b','bt-a-text',String(winsA)),btEl('span','bt-colon',':'),btEl('b','bt-d-text',String(winsD)));
   diamond.append(score);center.append(diamond);
   center.append(btEl('span','bt-center-cap',battle.roundsToWin?'First to '+battle.roundsToWin:'Rounds won'));
-  const top=btEl('div','bt-hero-top');top.append(makeSide(attacker,'a','Attacker'),center,makeSide(defender,'d','Defender'));
+  // Points of this round stand beside the score, the next tick under it.
+  const points=['a','d'].map(side=>{const box=btEl('div','bt-points bt-points-'+side),value=btEl('b');box.append(value,btEl('span','','pts'));return {box,value};});
+  const tick=btEl('div','bt-next'),tickText=btEl('b'),tickFill=btEl('i');
+  tick.append(btEl('span','','Next tick'),tickText,tickFill);center.append(tick);
+  let nextTickAt=null;
+  const showTick=()=>{
+    tick.hidden=!nextTickAt;tickText.textContent=btCountdown(nextTickAt);
+    tick.style.setProperty('--left',Math.max(0,Math.min(100,(new Date(nextTickAt)-Date.now())/TICK_LENGTH*100))+'%');
+  };
+  const tickTimer=setInterval(()=>{if(!tick.isConnected){clearInterval(tickTimer);return;}showTick();},1000);
+  paints.push(({round})=>{
+    nextTickAt=round?.nextTickAt??null;showTick();
+    [round?.attackerPoints,round?.defenderPoints].forEach((value,index)=>{points[index].box.hidden=!round;btNumber(points[index].value,Number(value)||0,n=>Math.round(n).toLocaleString());});
+  });
+  // Each flag also washes in from its own edge of the card.
+  [[attacker,'a'],[defender,'d']].forEach(([sideData,side])=>{const wash=btEl('span','bt-wash bt-wash-'+side);wash.setAttribute('aria-hidden','true');wash.append(btFlag(sideData));hero.append(wash);});
+  const top=btEl('div','bt-hero-top');top.append(makeSide(attacker,'a','Attacker'),points[0].box,center,points[1].box,makeSide(defender,'d','Defender'));
   hero.append(top);
 
   // Round pips
@@ -995,46 +999,8 @@ function renderCombatDetails(data){
   tug.append(tugBar,tugLegend);hero.append(tug);
   main.append(hero);
 
-  // Live round panel: donut + points race + next tick
-  if(data.round){
-    const panel=btEl('section','bt-panel bt-round');
-    const head=btEl('div','bt-panel-head');
-    head.append(btEl('h4','',data.round.number?'Round '+data.round.number:'Current round'));
-    const tick=btEl('span','bt-tick'),tickText=btEl('b');tick.append('Next tick in ',tickText);head.append(tick);
-    let nextTickAt=null;
-    const showTick=()=>{tick.hidden=!nextTickAt;tickText.textContent=btCountdown(nextTickAt);};
-    const timer=setInterval(()=>{if(!tick.isConnected){clearInterval(timer);return;}showTick();},1000);
-    panel.append(head);
-    const body=btEl('div','bt-round-body');
-    const donutWrap=btEl('div','bt-donut-wrap'),donut=btDonut(50,false),arc=donut.querySelector('.bt-donut-arc');donutWrap.append(donut);
-    const donutText=btEl('div','bt-donut-text'),donutShare=btEl('strong','bt-a-text');donutText.append(donutShare,btEl('span','','damage share'));
-    donutWrap.append(donutText);
-    const race=btEl('div','bt-race');
-    const rows=[[attacker.countryName||'Attacker','a'],[defender.countryName||'Defender','d']].map(([name,side])=>{
-      const row=btEl('div','bt-race-row bt-race-'+side),points=btEl('b'),damage=btEl('small');
-      const lab=btEl('div','bt-race-label');lab.append(btEl('span','',name),points);
-      const track=btEl('div','bt-race-track'),fill=btEl('span','bt-race-fill');track.append(fill);
-      row.append(lab,track,damage);race.append(row);
-      return {points,fill,damage};
-    });
-    const pointText=value=>{const n=Math.round(value);return n.toLocaleString()+(n===1?' pt':' pts');};
-    // The full number, so every hit is visible as it lands.
-    const damageText=value=>Number.isFinite(value)?Math.round(value).toLocaleString()+' damage this round':'';
-    paints.push(({round,roundA,roundD,hasRound,share})=>{
-      nextTickAt=round?.nextTickAt??null;showTick();
-      const length=2*Math.PI*48;
-      arc.setAttribute('stroke-dasharray',(length*share/100).toFixed(2)+' '+length.toFixed(2));arc.setAttribute('opacity',hasRound?'1':'.25');
-      btNumber(donutShare,share,hasRound?percent:dash);
-      const points=[Number(round?.attackerPoints)||0,Number(round?.defenderPoints)||0],most=Math.max(...points,1);
-      [roundA,roundD].forEach((damage,index)=>{
-        const row=rows[index];
-        btNumber(row.points,points[index],pointText);
-        row.fill.style.width=(points[index]/most*100).toFixed(1)+'%';
-        btNumber(row.damage,damage,damageText,true);
-      });
-    });
-    body.append(donutWrap,race);panel.append(body);main.append(panel);
-  }
+  let race=null;
+  if(battle.isActive&&data.round){race=btFlagRace([attacker,defender],data.round,battle.id);main.append(race.el);}
 
   // Latest hits
   const hitsWrap=btEl('section','bt-hits');
@@ -1110,16 +1076,19 @@ function renderCombatDetails(data){
     if(!hitsShown){hitsShown=true;refreshHits();}
   });
   // Damage per second: how much the round total grew over the last few updates.
+  // The flag race draws the same numbers.
   const samples=[];
   paints.push(({round,roundA,roundD,hasRound,at})=>{
     const time=new Date(at).getTime();
     if(hasRound&&time>(samples.at(-1)?.time??0))samples.push({time,damage:[roundA,roundD]});
     while(samples.length>2&&samples.at(-1).time-samples[1].time>=RATE_WINDOW)samples.shift();
-    const first=samples[0],last=samples.at(-1);
+    const first=samples[0],last=samples.at(-1),rates=[];
     sides.forEach((view,index)=>{
       const rate=battle.isActive&&samples.length>1?Math.max(0,(last.damage[index]-first.damage[index])/(last.time-first.time)*1000):NaN;
       btNumber(view.statValues[0],rate,formatRate);
+      rates[index]=rate;
     });
+    if(rates.every(Number.isFinite))race?.push(last.time,rates);
   });
   const hitClock=setInterval(()=>{
     if(!hitsWrap.isConnected){clearInterval(hitClock);return;}
@@ -1137,6 +1106,115 @@ function renderCombatDetails(data){
   contractsPanel.list.scrollTop=contractsScroll;
   paint(data);
   contractsPanel.paint=paint;
+}
+
+// ---- Flag race: damage per second of both sides, each flag rides at the head of its line ----
+const RACE_WINDOW=180000,RACE_UP='#86B85C',RACE_DOWN='#D9482F',RACE_FLAT='#9a8b78';
+const raceColor=(before,after)=>after>before?RACE_UP:after<before?RACE_DOWN:RACE_FLAT;
+// The points of the open round are kept, so leaving the page and coming back does not empty the chart.
+let raceHistory={key:'',points:[]};
+function btFlagRace(sides,round,battleId){
+  const el=btEl('section','bt-panel bt-flagrace');
+  const head=btEl('div','bt-panel-head');
+  const key=btEl('div','bt-key');
+  [['up','Rising'],['down','Falling'],['solid','Attacker'],['dashed','Defender']].forEach(([kind,text])=>{const item=btEl('span','');item.append(btEl('i','bt-key-'+kind),text);key.append(item);});
+  const title=btEl('h4','','Damage per second');
+  if(round.number)title.append(btEl('small','','Round '+round.number));
+  head.append(title,key);
+  const stage=btEl('div','bt-stage'),canvas=document.createElement('canvas'),note=btEl('p','bt-stage-note','Collecting live damage…');
+  canvas.setAttribute('aria-hidden','true');stage.append(canvas,note);
+  const heads=sides.map((side,index)=>{
+    const box=btEl('div','bt-runner bt-runner-'+(index?'d':'a')),flag=btEl('span','bt-runner-flag');flag.append(btFlag(side));
+    const text=btEl('span','bt-runner-text'),value=btEl('b'),name=btEl('small','',side.countryName||'');text.append(value,name);
+    box.hidden=true;box.append(flag,text);stage.append(box);return {box,value};
+  });
+  el.append(head,stage);
+  const roundKey=battleId+'|'+round.id;
+  if(raceHistory.key!==roundKey)raceHistory={key:roundKey,points:[]};
+  const points=raceHistory.points,reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const saved=points.at(-1)?.time??0;
+  let top=0,glide={from:saved,to:saved,start:0},drawnAt=0;
+  // The flags glide to each new point until the next update is due. Only the
+  // times of the server are compared, so a wrong clock on the device is harmless.
+  const headTime=()=>glide.from+(glide.to-glide.from)*(reduceMotion?1:Math.min(1,(performance.now()-glide.start)/(LIVE_POLL+400)));
+  function push(time,rates){
+    const last=points.at(-1);
+    if(last&&time<=last.time)return;
+    // After a long pause the old points say nothing about now.
+    if(last&&time-last.time>RACE_WINDOW)points.length=0;
+    points.push({time,rates:[...rates]});
+    while(points.length>2&&points[1].time<time-RACE_WINDOW-LIVE_POLL*3)points.shift();
+    const from=headTime();
+    glide={from:from>=points[0].time?from:points.at(-2)?.time??time,to:time,start:performance.now()};
+  }
+  function at(time,index){
+    const next=points.findIndex(point=>point.time>=time);
+    if(next<0)return points.at(-1).rates[index];if(next===0)return points[0].rates[index];
+    const a=points[next-1],b=points[next],span=b.time-a.time,p=(time-a.time)/span;
+    // A smooth curve that never overshoots a real value.
+    const slope=k=>{const u=points[k-1],v=points[k],w=points[k+1];if(!u||!w)return 0;const d=(v.rates[index]-u.rates[index])/(v.time-u.time),e=(w.rates[index]-v.rates[index])/(w.time-v.time);return d*e<=0?0:2*d*e/(d+e);};
+    const m=slope(next-1)*span,n=slope(next)*span,q=p*p,c=q*p;
+    return (2*c-3*q+1)*a.rates[index]+(c-2*q+p)*m+(3*q-2*c)*b.rates[index]+(c-q)*n;
+  }
+  function draw(frame){
+    if(!el.isConnected)return;
+    requestAnimationFrame(draw);
+    // About 30 pictures a second are enough for this speed.
+    if(frame-drawnAt<30)return;drawnAt=frame;
+    const width=stage.clientWidth,height=stage.clientHeight,ready=points.length>1&&glide.to>0;
+    note.hidden=ready;heads.forEach(runner=>{runner.box.hidden=!ready;});
+    if(!width||!ready)return;
+    const dpr=window.devicePixelRatio||1;
+    if(canvas.width!==Math.round(width*dpr)||canvas.height!==Math.round(height*dpr)){canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);}
+    const c=canvas.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,width,height);
+    const small=width<560,left=small?34:46,right=width-(small?84:138),upper=22,lower=height-26;
+    const now=headTime(),from=now-RACE_WINDOW;
+    const shown=points.filter(point=>point.time>from-6000);
+    const goal=Math.max(1000,...shown.flatMap(point=>point.rates))*1.12;top=top?top+(goal-top)*.06:goal;
+    const x=time=>left+(time-from)/RACE_WINDOW*(right-left),y=value=>lower-value/top*(lower-upper);
+    c.font="500 11px 'IBM Plex Sans Arabic','Segoe UI',sans-serif";c.fillStyle='#8f8374';c.lineWidth=1;
+    const raw=top/4,unit=10**Math.floor(Math.log10(raw)),step=[1,2,2.5,5,10].map(m=>m*unit).find(m=>m>=raw);
+    c.textAlign='right';c.textBaseline='middle';
+    for(let value=0;value<=top;value+=step){c.strokeStyle=value?'rgba(200,165,122,.09)':'rgba(200,165,122,.28)';c.beginPath();c.moveTo(left,y(value));c.lineTo(right,y(value));c.stroke();c.fillText(formatWarDamage(value),left-8,y(value));}
+    c.textAlign='center';c.textBaseline='top';
+    [[180,'3m ago'],[120,'2m'],[60,'1m'],[0,'now']].forEach(([sec,text])=>{c.fillText(text,Math.max(left+14,x(now-sec*1000)),lower+9);});
+    c.save();c.beginPath();c.rect(left,0,width,height);c.clip();
+    [1,0].forEach(index=>{
+      const times=[Math.max(from,shown[0].time)];shown.forEach(point=>{if(point.time>times[0]&&point.time<now)times.push(point.time);});times.push(now);
+      // Neighbouring pieces of the same colour are drawn as one line.
+      const curve=[[x(times[0]),y(at(times[0],index))]],runs=[];
+      times.slice(1).forEach((time,i)=>{
+        const start=times[i],color=raceColor(at(start,index),at(time,index));
+        if(runs.at(-1)?.color!==color)runs.push({color,line:[curve.at(-1)]});
+        for(let k=1;k<=6;k++){const t=start+(time-start)*k/6,point=[x(t),y(at(t,index))];curve.push(point);runs.at(-1).line.push(point);}
+      });
+      const trace=line=>{c.beginPath();line.forEach(([px,py],i)=>i?c.lineTo(px,py):c.moveTo(px,py));};
+      // The soft area under a line carries the side's colour, green and red stay for the change.
+      trace(curve);c.lineTo(x(now),lower);c.lineTo(curve[0][0],lower);c.closePath();
+      const fill=c.createLinearGradient(0,upper,0,lower);fill.addColorStop(0,index?'rgba(184,113,74,.20)':'rgba(216,180,126,.18)');fill.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=fill;c.fill();
+      c.lineJoin='round';c.lineCap=index?'butt':'round';c.setLineDash(index?[7,5]:[]);let length=0;
+      runs.forEach(({color,line})=>{
+        c.strokeStyle=color;c.lineDashOffset=length;trace(line);
+        c.globalAlpha=.16;c.lineWidth=9;c.stroke();c.globalAlpha=1;c.lineWidth=index?2.5:3;c.stroke();
+        line.forEach((point,i)=>{if(i)length+=Math.hypot(point[0]-line[i-1][0],point[1]-line[i-1][1]);});
+      });
+      c.setLineDash([]);
+    });
+    c.restore();
+    // Flags sit on their line; when they come close they are pushed apart.
+    const values=[0,1].map(index=>at(now,index)),real=values.map(y),gap=small?38:44,place=[...real];
+    const distance=Math.abs(place[0]-place[1]);
+    if(distance<gap){const order=real[0]<=real[1]?[0,1]:[1,0],middle=(real[0]+real[1])/2;place[order[0]]=middle-gap/2;place[order[1]]=middle+gap/2;}
+    const lowest=Math.max(...place)-(lower-4),highest=(upper-2)-Math.min(...place);const shift=lowest>0?-lowest:highest>0?highest:0;
+    heads.forEach((runner,index)=>{
+      const before=points.findLast(point=>point.time<now)||points[0],color=raceColor(before.rates[index],values[index]);
+      runner.box.style.transform='translate('+(x(now)-2).toFixed(1)+'px,'+(place[index]+shift).toFixed(1)+'px) translateY(-50%)';
+      runner.value.textContent=(color===RACE_UP?'▲ ':color===RACE_DOWN?'▼ ':'')+formatWarDamage(values[index]);runner.value.style.color=color;
+      runner.box.style.setProperty('--trend',color);
+    });
+  }
+  requestAnimationFrame(draw);
+  return {el,push};
 }
 
 function btHitRow(hit,player,side){

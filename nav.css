@@ -39,6 +39,7 @@ nav.main .ni{width:20px!important;height:20px}
   }
   .nav-card-in{background:#17110C;clip-path:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px)}
   .nav-card img{display:block;box-sizing:border-box;width:100%;height:128px;padding:14px 12px 10px;background:#0F0B08}
+  .nav-card.has-links{cursor:default}
   .nav-card-map{position:relative;height:128px;background:#0F0B08 url(/img/nav/community-card.svg) center -6px/328px 128px no-repeat}
   .nav-card .nav-card-branch{
     position:absolute;top:30px;left:calc(50% - 155px);display:grid;justify-items:center;align-content:start;gap:7px;width:110px;min-height:0;height:88px;padding:0;

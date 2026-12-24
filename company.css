@@ -2,20 +2,18 @@
 /* Green and red were checked for contrast and colour blindness on the dark panels. */
 #module-content{--co-up:#35B57C;--co-down:#E0503F}
 .co-icon svg{display:block;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-/* Lit cards: an ember edge, and a spark that runs around it at one speed (coCard in company.js). */
+/* Lit cards: an ember edge. The start card also has a spark that runs around it (coSpark in company.js). */
 .main:has(.co-card){overflow-x:clip}
 .main-card:has(.co-card){padding:0!important;border-color:transparent!important;background:none!important;box-shadow:none!important}
 .main-card:has(.co-card)::before,.main-card:has(.co-card)::after{display:none}
-.co-card{--r:18px;--spark:#FFB35C;--lap:9s;position:relative;isolation:isolate;border:1px solid rgba(240,150,70,.42)!important;border-radius:var(--r)!important;box-shadow:0 0 28px rgba(227,103,46,.2),inset 0 0 34px rgba(227,103,46,.07)}
-.co-card .co-card{--r:14px;--lap:7s;border-color:rgba(240,150,70,.3)!important;box-shadow:0 0 16px rgba(227,103,46,.13),inset 0 0 24px rgba(227,103,46,.05)}
+.co-card{--r:18px;position:relative;isolation:isolate;border:1px solid rgba(240,150,70,.42)!important;border-radius:var(--r)!important;box-shadow:0 0 28px rgba(227,103,46,.2),inset 0 0 34px rgba(227,103,46,.07)}
+.co-card .co-card{--r:14px;border-color:rgba(240,150,70,.3)!important;box-shadow:0 0 16px rgba(227,103,46,.13),inset 0 0 24px rgba(227,103,46,.05)}
 .co-ring{position:absolute;z-index:1;inset:-1px;padding:2px;overflow:hidden;border-radius:inherit;pointer-events:none;-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
 .co-ring i,.co-glow{display:none;position:absolute;top:0;left:0;border-radius:50%;pointer-events:none;offset-path:inset(0 round var(--r));offset-rotate:0deg}
-.co-ring i{width:300px;height:300px;background:radial-gradient(closest-side,#FFF6DC,var(--spark) 24%,rgba(227,103,46,.75) 52%,transparent)}
-.co-glow{z-index:-1;width:150px;height:150px;background:radial-gradient(closest-side,var(--spark),transparent);opacity:.24}
-.co-card .co-card .co-ring i{width:190px;height:190px}
-.co-card .co-card .co-glow{width:96px;height:96px}
+.co-ring i{width:300px;height:300px;background:radial-gradient(closest-side,#FFF6DC,#FFB35C 24%,rgba(227,103,46,.75) 52%,transparent)}
+.co-glow{z-index:-1;width:150px;height:150px;background:radial-gradient(closest-side,#FFB35C,transparent);opacity:.24}
 @supports (offset-path:inset(0 round 1px)){@media(prefers-reduced-motion:no-preference){
-  .co-ring i,.co-glow{display:block;animation:co-orbit var(--lap) linear infinite;animation-delay:calc(var(--start) * var(--lap) * -1)}
+  .co-ring i,.co-glow{display:block;animation:co-orbit 9s linear infinite}
 }}
 @keyframes co-orbit{from{offset-distance:0%}to{offset-distance:100%}}
 .co-panel{margin-bottom:22px;padding:22px;background:linear-gradient(165deg,rgba(38,24,14,.88),rgba(13,10,7,.92) 45%)}
@@ -141,7 +139,7 @@
 .co-factory tbody small.co-goes{color:var(--ember-light)}
 
 .co-factory{transition:border-color .2s ease,transform .2s ease}
-.co-factory.is-down{--spark:#FF6A50;border-color:rgba(224,80,63,.6)!important;background:linear-gradient(160deg,rgba(70,22,16,.5),rgba(14,11,8,.42))}
+.co-factory.is-down{border-color:rgba(224,80,63,.6)!important;background:linear-gradient(160deg,rgba(70,22,16,.5),rgba(14,11,8,.42))}
 .co-factory:not(.is-paused):hover{transform:translateY(-3px)}
 .co-source{display:flex;gap:8px}
 .co-source .co-icon{color:var(--ember-light)}
@@ -203,7 +201,6 @@
   .co-total{gap:9px;padding:12px 10px}
   .co-total .co-art{width:32px;height:32px}
   .co-total span:not([aria-hidden]){display:block;line-height:1.35;font-size:13px}
-  .co-card{--lap:12s}
   .co-head .build-change-player{width:auto}
   .co-factory{padding:14px 12px}
   .co-factory :is(th,td),.co-products :is(th,td){padding-left:6px}

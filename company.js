@@ -155,11 +155,11 @@ function coIcon(name){const icon=ce('span','co-icon');icon.setAttribute('aria-hi
 function coArt(name){const img=ce('img','co-art');img.src='/img/company/'+name+'.svg';img.alt='';return img;}
 function coTitle(text,art){const title=ce('h3','co-title');title.append(coArt(art),text);return title;}
 function coNote(...content){const note=ce('p','co-note'),text=ce('span');text.append(...content);note.append(coIcon('info'),text);return note;}
-// A lit card with a spark that runs around its edge. `start` keeps the sparks of nearby cards apart.
-function coCard(node,start=0){
+// A spark that runs around the edge of a lit card. Only the start card has one.
+function coSpark(card){
   const ring=ce('span','co-ring'),glow=ce('span','co-glow');
-  [ring,glow].forEach(part=>{part.setAttribute('aria-hidden','true');part.style.setProperty('--start',start);});
-  ring.append(ce('i'));node.classList.add('co-card');node.prepend(ring,glow);return node;
+  [ring,glow].forEach(part=>part.setAttribute('aria-hidden','true'));
+  ring.append(ce('i'));card.prepend(ring,glow);return card;
 }
 const CO_TRAITS={
   craftsman:['Craftsman','Better at products, worse at raw goods'],laborer:['Laborer','Better at raw goods, worse at products'],
@@ -175,7 +175,7 @@ function coTraitName(code){return CO_TRAITS[code]?.[0]||String(code).replace(/([
 function renderCompanyStart(openToken=false){
   const saved=coSavedEntry();
   moduleContent.replaceChildren();
-  const gate=ce('section','build-lookup-gate co-gate'),copy=ce('div','build-gate-copy'),scene=ce('img','co-scene');
+  const gate=ce('section','build-lookup-gate co-gate co-card'),copy=ce('div','build-gate-copy'),scene=ce('img','co-scene');
   scene.src='/img/company-scene.svg';scene.alt='';scene.width=520;scene.height=260;
   copy.append(scene,ce('h2','','Your factories, one page'),ce('p','','See what every factory and worker earns, and what to change to earn more.'));
   const form=ce('form','build-lookup-form'),label=ce('label');label.append(coIcon('worker'),'WARERA USERNAME');label.htmlFor='co-username';
@@ -244,7 +244,7 @@ function renderCompanyStart(openToken=false){
     }catch(error){if(view===viewId)showToast(error.message||'Player search failed.');}
     finally{button.disabled=false;}
   });
-  gate.append(copy,form);moduleContent.append(coCard(gate));
+  gate.append(copy,form);moduleContent.append(coSpark(gate));
 }
 
 async function loadCompanies(id,typedToken=''){
@@ -272,10 +272,10 @@ function renderCompanies(data){
   who.append(ce('strong','',player.username),ce('span','',active.length+' of '+data.factories.length+' factories running'));
   identity.append(avatarImg(player.avatarUrl,'build-avatar'),who);
   head.append(identity,coButton('build-change-player','CHANGE PLAYER',()=>renderCompanyStart()));
-  const top=coCard(ce('section','co-panel co-top'));top.append(head);moduleContent.append(top);
+  const top=ce('section','co-panel co-top co-card');top.append(head);moduleContent.append(top);
   if(!factories.length){top.append(ce('div','empty-state',data.factories.length?'There are no prices for these factories right now. Try again later.':'This player has no factories.'));return;}
 
-  const hero=ce('section','co-hero'),left=ce('div','co-hero-total'),days=factories.map(f=>coLastDays(f,today.get(f.id),products));
+  const hero=ce('section','co-hero co-card'),left=ce('div','co-hero-total'),days=factories.map(f=>coLastDays(f,today.get(f.id),products));
   const totals=products[factories[0].itemCode].days.map((_,i)=>days.reduce((total,list)=>total+list[i],0)),move=totals.at(-1)-totals.at(-2);
   const big=ce('strong','co-count'+(sum('profit')<0?' is-loss':''),coNumber(sum('profit')));
   const label=coTitle(hasWorkers?'Profit per day':'Engine profit per day','profit');
@@ -284,16 +284,16 @@ function renderCompanies(data){
   chip.title='From market prices only';
   left.append(chip,coTrend(totals,'All factories'),ce('p','co-chart-note','Last 7 days, at each day’s prices with today’s workers.'));
   hero.append(left,coProfitChart(factories,today));
-  top.append(coCard(hero,.35));
+  top.append(hero);
 
   const strip=ce('div','co-totals');
-  const tile=(art,label,value,cls)=>{const n=ce('div','co-total '+(cls||'')),text=ce('div'),strong=ce('strong','co-count',value);text.append(ce('span','',label),strong);n.append(coArt(art),text);strip.append(coCard(n,strip.children.length*.3+.1));return strong;};
+  const tile=(art,label,value,cls)=>{const n=ce('div','co-total co-card '+(cls||'')),text=ce('div'),strong=ce('strong','co-count',value);text.append(ce('span','',label),strong);n.append(coArt(art),text);strip.append(n);return strong;};
   const after=tile('coins','With the suggestions','','is-after');
   tile('gem','Value made per day',coNumber(sum('earns')));
   tile('gear','Wages per day',hasWorkers?coNumber(sum('wages')):'—');
   top.append(strip);
 
-  const work=ce('div','co-work'),main=coCard(ce('section','co-panel co-main'),.5),aside=coCard(ce('aside','co-panel co-plan'),.2),plans=ce('div','co-plan-body');
+  const work=ce('div','co-work'),main=ce('section','co-panel co-main co-card'),aside=ce('aside','co-panel co-plan co-card'),plans=ce('div','co-plan-body');
   aside.append(plans);
   work.append(main,aside);moduleContent.append(work);
   const grid=ce('div','co-factories');
@@ -302,11 +302,11 @@ function renderCompanies(data){
   function draw(){
     const plan=coOptimize(factories,products,options);
     after.textContent=coNumber(sum('profit')+plan.gain);
-    grid.replaceChildren(...[...factories].sort((a,b)=>a.paused-b.paused).map((f,i)=>{const card=coFactoryCard(f,today.get(f.id),products,hasWorkers,plan.steps);return f.paused?card:coCard(card,i*.27);}));
+    grid.replaceChildren(...[...factories].sort((a,b)=>a.paused-b.paused).map(f=>coFactoryCard(f,today.get(f.id),products,hasWorkers,plan.steps)));
     coDrawPlan(plans,plan,products,options,data,draw);
   }
   draw();
-  const best=coProductTable(products,factories);moduleContent.append(coCard(best,.7));
+  const best=coProductTable(products,factories);moduleContent.append(best);
   best.append(coNote('Profit uses the average price of the last 7 days, after ingredients, wages and managers. Your own work is not counted. Workers only move between factories in the same region.'));
   if(unpriced.length)best.append(coNote('Not counted, because their product has no price history: '+unpriced.map(f=>f.name||'Factory').join(', ')+'.'));
 }
@@ -368,7 +368,7 @@ function coProfitChart(factories,today){
 }
 
 function coFactoryCard(factory,today,products,hasWorkers,steps){
-  const card=ce('article','co-factory'+(factory.paused?' is-paused':today.profit<0?' is-down':' is-up')),head=ce('header'),name=ce('div','co-factory-name');
+  const card=ce('article','co-factory'+(factory.paused?' is-paused':today.profit<0?' co-card is-down':' co-card is-up')),head=ce('header'),name=ce('div','co-factory-name');
   name.append(ce('strong','',factory.name||'Factory'),ce('span','',products[factory.itemCode].name+' · Engine level '+factory.engineLevel));
   const profit=ce('div','co-factory-profit');
   if(factory.paused)profit.append(ce('b','co-paused','Paused'));
@@ -467,7 +467,7 @@ function coDrawPlan(aside,plan,products,options,data,redraw){
 }
 
 function coProductTable(products,factories){
-  const section=ce('section','co-panel co-products'),used=new Map();
+  const section=ce('section','co-panel co-products co-card'),used=new Map();
   factories.filter(f=>!f.paused).forEach(f=>used.set(f.itemCode,(used.get(f.itemCode)||0)+1));
   const rows=Object.entries(products).sort((a,b)=>b[1].avg-a[1].avg);
   const table=ce('table'),thead=ce('thead'),headRow=ce('tr'),body=ce('tbody');

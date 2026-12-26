@@ -84,7 +84,7 @@
 ### المصادر الخارجية
 
 - **WarEra API:** ‏`https://api2.warera.io/trpc/...` عن طريق `@wareraprojects/api` (مثبتة على 0.5.0). الشرح: https://api2.warera.io/docs/
-- **أسعار الجير:** الموقع بيقرا جدول HTML من `warera.realmarijn.nl`. لو شكل الصفحة اتغير، أسعار الجير هتقف.
+- **أسعار الجير:** وسيط آخر 10 بيعات لكل قطعة من `transaction.getPaginatedTransactions` (محتاج `WARERA_API_KEY`). القطعة اللي مالهاش سعر من هناك بتاخد وسيط 7 أيام من جدول HTML في `warera.realmarijn.nl`. ‏`recentSalesCount` في رد `/api/gear-market` بيقول كام قطعة سعرها من البيعات؛ لو 0 يبقى الـ key مش شغال.
 - **الصور:** ‏`https://media.warera.io/images/itemsv2/{iconImg أو code}.webp?v=4`، والرتب من `/images/ranks/`، والأعلام من FlagCDN.
 - كود البيل في اللعبة هو `cocain` مش `pill`.
 
@@ -92,7 +92,7 @@
 
 - `market/history-v1.json`: لقطات 8 أيام، منها تغير الـ 24 ساعة.
 - `market/daily-v1.json`: متوسط يومي لحد 400 يوم. اللعبة بتدي آخر 30 يوم بس، فعرض السنة بيتملى مع الوقت. لو قراءة الملف فشلت أو طلع تالف، الـ capture مابيكتبش فوقه، والخطأ بيظهر في `daily.error` وفي الـ logs. الملف الناقص خالص بس هو اللي بيتعامل كأرشيف فاضي.
-- `gear/market-v1.json`: جدول الجير، وصالح لمدة 3 ساعات. بعدها بيتبني من الأول، ولو البناء فشل بترجع النسخة المحفوظة مهما كان عمرها. لو أقدم من يوم، الصفحة بتكتب "Saved prices" بالتاريخ.
+- `gear/market-v1.json`: نسخة احتياطية من جدول الجير. الجدول بيتبني لحظيًا (مرة كل 5 دقايق تقريبًا بسبب الـ CDN)، والنسخة دي بترجع بس لو البناء فشل، مهما كان عمرها. لو أقدم من يوم، الصفحة بتكتب "Saved prices" بالتاريخ.
 - Vercel Cron يومي: ‏`market-history` الساعة 00:00 UTC، و`gear-market` الساعة 00:15 UTC.
 - GitHub workflow ‏`refresh-data.yml` مكتوب كل 30 دقيقة، بس فعلياً مش بيشتغل بالمعدل ده (شوف قسم 7).
 

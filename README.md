@@ -39,8 +39,8 @@ The GitHub repository is connected to Vercel. Pushes to `main` trigger productio
 ## Background data refresh
 
 - `api/_shared.js` caches slow-changing WarEra data (countries, game config, finished rounds) in memory per warm instance.
-- The Gear equipment market is built by `/api/gear-market?refresh=1` (needs `Authorization: Bearer $CRON_SECRET`) and stored in Vercel Blob; visitors read the stored copy and fall back to a live build if it is missing or older than 3 hours.
-- Vercel Cron refreshes it daily. `.github/workflows/refresh-data.yml` refreshes it every 30 minutes once the repository secrets `SITE_URL` and `CRON_SECRET` are set (same `CRON_SECRET` as on Vercel).
+- `/api/gear-market` prices each item at the median of its last 10 WarEra sales (needs `WARERA_API_KEY`, otherwise the RealMarijn 7-day median is used), built live and cached by the CDN for 5 minutes. `?refresh=1` (needs `Authorization: Bearer $CRON_SECRET`) stores a copy in Vercel Blob, served only when the live build fails.
+- Vercel Cron refreshes that copy daily. `.github/workflows/refresh-data.yml` refreshes it every 30 minutes once the repository secrets `SITE_URL` and `CRON_SECRET` are set (same `CRON_SECRET` as on Vercel).
 
 ## Known limits
 

@@ -167,19 +167,20 @@ function loadMarket(){
     var tierMap={Common:'gray',Uncommon:'green',Rare:'blue',Epic:'purple',Legendary:'yellow',Mythic:'red'};
     var gear={weapon:[],helmet:[],chest:[],pants:[],gloves:[],boots:[]};
     (equipment.items||[]).forEach(function(item){
-      if (!Number.isFinite(Number(item.median7d)) || Number(item.median7d)<=0 || !item.stats) return;
+      var price=Number(item.price ?? item.median7d);   // stored copies made before the live-sales change only have median7d
+      if (!(price>0) || !item.stats) return;
       var weaponTier={knife:'gray',gun:'green',rifle:'blue',sniper:'purple',tank:'yellow',jet:'red'};
       var stats=item.stats, slot=item.slot, tier=tierMap[item.rarity]||weaponTier[item.code]||'gray';
       if(!gear[slot])return;
       if(slot==='weapon'){
         var attack=Number(stats.attack),crit=Number(stats.criticalChance ?? stats.crit);
         if(!Number.isFinite(attack)||!Number.isFinite(crit))return;
-        gear.weapon.push({id:item.code,name:item.name,tier:tier,attack:attack,crit:crit,price:Number(item.median7d),url:item.url||null});
+        gear.weapon.push({id:item.code,name:item.name,tier:tier,attack:attack,crit:crit,price:price,url:item.url||null});
       }else{
         var key={helmet:'criticalDamages',chest:'armor',pants:'armor',gloves:'precision',boots:'dodge'}[slot];
         var stat=Number(stats[key] ?? stats.stat);
         if(!Number.isFinite(stat))return;
-        gear[slot].push({id:item.code,name:item.name,tier:tier,stat:stat,price:Number(item.median7d),url:item.url||null});
+        gear[slot].push({id:item.code,name:item.name,tier:tier,stat:stat,price:price,url:item.url||null});
       }
     });
     var food={bread:prices.bread,steak:prices.steak,cookedFish:prices.cookedFish};

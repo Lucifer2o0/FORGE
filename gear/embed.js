@@ -100,8 +100,8 @@ function syncToken(){
   return fetchProfile(PLAYER.id).then(function(r){ return r.json(); }).then(function(d){
     var n = d && d.profile ? normPlayer(d.profile) : null;
     if (n){ PLAYER.companies = n.companies; PLAYER.workers = n.workers; PLAYER.production = n.production; }
-    setErr('wtoken-e', tokenProblem(PLAYER.workers));
-  }).catch(function(){ setErr('wtoken-e', tokenProblem('unavailable')); });
+    setErr('wtoken-e', tokenProblem(PLAYER.workers)); showTokenError();
+  }).catch(function(){ setErr('wtoken-e', tokenProblem('unavailable')); showTokenError(); });
 }
 var LAST = null;
 function loadPlayer(name){
@@ -556,26 +556,35 @@ function setErr(id, msg){ var e = $(id); e.hidden = !msg; if (msg) e.textContent
    ============================================================ */
 var PLAYER = null;       // kept in memory only, never written to the page
 
+var RARITY_WEAPON = { common:'knife', uncommon:'gun', rare:'rifle', epic:'sniper', legendary:'tank', mythic:'jet' };
 function buildGearList(){
   var box = $('gear-list'); box.textContent = '';
   function row(color, label, desc, key, plain, iconName){
     var lab = h('label','gear' + (plain ? ' plain' : '')); if (color) lab.dataset.c = color;
     var gi = h('span','gi'); gi.appendChild(ico(iconName));
+    /* the rarity's own weapon from the game; the drawn icon stays when the picture can't load */
+    var src = window.WarEraAssets && RARITY_WEAPON[key] ? WarEraAssets.itemSrc(RARITY_WEAPON[key]) : null;
+    if (src){ var art = document.createElement('img'); art.alt = ''; art.referrerPolicy = 'no-referrer'; art.onload = function(){ gi.textContent = ''; gi.appendChild(art); }; art.src = src; }
     var gt = h('span','gt'); gt.appendChild(h('b',null,label)); gt.appendChild(h('small',null,desc));
     var cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = true; cb.dataset.key = key; cb.id = 'use-' + key;
     lab.appendChild(gi); lab.appendChild(gt); lab.appendChild(cb); box.appendChild(lab);
   }
-  RARITY.forEach(function(r){ row(r.color, r.label, r.desc + ' gear', r.id, false, 'r-' + r.id); });
+  RARITY.forEach(function(r){ row(r.color, r.label, 'Any piece, all 6 slots', r.id, false, 'r-' + r.id); });
 }
+
+/* a token problem must not stay hidden in the closed part */
+function showTokenError(){ if (!$('wtoken-e').hidden) $('tok-f').open = true; }
 
 function showPlayer(p){
   PLAYER = p;
-  if ($('wtoken')){ $('wtoken').value = p.id ? savedToken(p.id) : ''; setErr('wtoken-e', tokenProblem(p.workers)); }
+  if ($('wtoken')){ $('wtoken').value = p.id ? savedToken(p.id) : ''; setErr('wtoken-e', tokenProblem(p.workers)); showTokenError(); }
   $('p-name').textContent = p.username;
   $('p-sub').textContent = 'Skills loaded';
   $('a-level').textContent = p.level || '–';
   $('a-rank').textContent = p.militaryRank != null ? p.militaryRank : '–';
-  $('a-rankb').textContent = p.rankBonus == null ? 'Unavailable' : '+' + p.rankBonus + '%';
+  var rb = $('a-rankb'); rb.textContent = '';
+  if (p.rankBonus == null) rb.textContent = 'Bonus unavailable'; else { rb.appendChild(h('em',null,'+' + p.rankBonus + '%')); rb.appendChild(document.createTextNode(' damage bonus')); }
+  var ri = $('a-ranki'), rank = window.WarEraAssets && p.militaryRank != null ? WarEraAssets.rankIcon(p.militaryRank, { alt:' ' }) : null; ri.textContent = ''; if (rank) ri.appendChild(rank);
   var av = $('av'); av.textContent = ''; var def = document.createElement('img'); def.alt = ''; def.src = '/img/avatar-default.svg'; av.appendChild(def); /* default avatar until (or instead of) the WarEra picture */
   var url = p.avatarUrl && safeUrl(p.avatarUrl);
   if (url){ var im = document.createElement('img'); im.alt = ''; im.referrerPolicy = 'no-referrer'; im.onload = function(){ av.textContent = ''; av.appendChild(im); }; im.src = url; }
@@ -876,7 +885,7 @@ function renderStatement(r, c){
   var spent = sum(spentLines), earned = sum(earnLines), fight = earned - spent, income = sum(incomeLines), net = fight + income;
   var sign = function(v){ return (v >= 0 ? '+' : '−') + eur(Math.abs(v)); }, tone = function(v){ return v >= 0 ? 'pos' : 'neg'; };
 
-  var sec = h('section','stmt');
+  var sec = h('section','stmt'); sec.net = net;   // also shown on top of the result
   var head = h('div','stmt-head'); head.appendChild(h('h3',null,'Your day'));
   head.appendChild(h('p','stmt-verdict', fight >= 0 ? (income > 0 ? 'The fight pays for itself, and your companies add on top.' : 'The fight pays for itself.')
     : net >= 0 ? 'The fight loses money, but your companies cover it.' : 'You lose money today, even with your companies.'));
@@ -1091,13 +1100,16 @@ function renderResult(r, c){
 
   /* one line of what it does, right above the table */
   var sum = h('ul','res-sum');
-  [['Damage', int(r.dmg)], ['Hits', int(r.hits)]]
-    .forEach(function(a){ var li = h('li'); li.appendChild(h('span',null,a[0])); li.appendChild(h('b',null,a[1])); sum.appendChild(li); });
+  var day = renderStatement(r, c);
+  [['Damage', int(r.dmg), 'What this build deals in the fight.'], ['Hits', int(r.hits), 'How many times you hit.'],
+   ['Cost', eur(r.cost), r.cPill > 0 ? 'Gear wear, ammo, food and pill.' : 'Gear wear, ammo and food.'],
+   ['Net today', (day.net >= 0 ? '+' : '−') + eur(Math.abs(day.net)), 'Fight result plus companies and work.', day.net >= 0 ? 'up' : 'down']]
+    .forEach(function(a){ var li = h('li', a[3]); li.appendChild(h('span',null,a[0])); li.appendChild(h('b',null,a[1])); li.appendChild(h('small',null,a[2])); sum.appendChild(li); });
   box.appendChild(sum);
   box.appendChild(wrap);
 
   /* 2. money for the day */
-  box.appendChild(renderStatement(r, c));
+  box.appendChild(day);
 
   /* 3. a skill reset, only when it helps */
   if (c.skillPlan && c.skillPlan.base === r && c.skillPlan.changed) box.appendChild(renderSkillPlan(c.skillPlan, r, c));

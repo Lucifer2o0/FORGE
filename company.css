@@ -136,10 +136,17 @@
 .co-factory tbody b,.co-products tbody b{color:var(--text);font-weight:600}
 .co-factory td:last-child{color:#55D6A0;font-weight:600}
 .co-factory tbody small{display:block;color:var(--text-muted);font-size:13px;line-height:1.4}
-.co-factory tbody small.co-goes{color:var(--ember-light)}
 
-.co-factory tbody small.co-verdict{color:#E9C37E}
-.co-factory tbody small.co-verdict.is-fire{color:#FF8A75}
+.co-factory tbody small.co-advice{display:flex;flex-wrap:wrap;align-items:center;gap:3px 7px;margin-top:5px}
+.co-advice b{padding:1px 8px;border:1px solid;border-radius:999px;font-size:12px;font-weight:600;line-height:1.5;white-space:nowrap}
+.co-factory .co-advice.is-keep b{color:#55D6A0;background:rgba(53,181,124,.14)}
+.co-factory .co-advice b{color:#E9C37E;background:rgba(233,195,126,.12)}
+.co-factory .co-advice.is-fire b{color:#FF8A75;background:rgba(224,80,63,.16)}
+.co-factory .co-advice.is-move b{color:var(--ember-light);background:rgba(227,103,46,.16)}
+.co-order{flex:none;min-width:20px;color:var(--text-muted);font-size:14px;text-align:right}
+.co-products small.co-kind{display:flex;align-items:center;gap:5px}
+.co-kind .co-icon svg{width:15px;height:15px}
+.co-products small.co-needs{color:#E9C37E;white-space:normal}
 .co-products.co-upgrades{margin-bottom:22px}
 .co-upgrades .co-adds{color:#55D6A0;font-weight:600}
 .co-factory{transition:border-color .2s ease,transform .2s ease}

@@ -90,6 +90,26 @@ export async function checkToken(api, token) {
   }
 }
 
+// Levels of one factory upgrade: the steel each one costs and what it gives.
+function upgradeSteps(upgrade, stat) {
+  return Object.values(upgrade?.levels ?? {})
+    .map(l => ({ level: num(l?.level), steel: num(l?.steelCost), value: num(l?.stats?.[stat]) }))
+    .filter(l => l.level !== null && l.steel !== null && l.value !== null)
+    .sort((a, b) => a.level - b.level);
+}
+
+// How many factories the player may run, and what the next place costs in skill points.
+// Factory number n costs n times `buildCost` concrete (seen on the factories of several players).
+function factoryLimit(user, config) {
+  const skill = user.skills?.companies, level = num(skill?.level) ?? 0;
+  return {
+    total: num(skill?.total) ?? num(skill?.value) ?? 0, level,
+    nextCost: num(config?.skills?.companies?.levels?.[level + 1]?.cost),
+    freePoints: num(user.leveling?.availableSkillPoints) ?? 0,
+    buildCost: num(config?.company?.constructionCostIncreasePerCompany)
+  };
+}
+
 export async function loadFactories(api, userId, token) {
   const own = token ? createAPIClient({ apiKey: token, timeoutMs: 15000 }) : null;
   const [user, list, config] = await Promise.all([
@@ -118,7 +138,8 @@ export async function loadFactories(api, userId, token) {
     const manager = managers[index];
     return {
       id: company._id, name: String(company.name ?? "").slice(0, 60), itemCode: company.itemCode ?? null, region: idOf(company.region),
-      engineLevel, enginePoints: num(upgrades.automatedEngine?.levels?.[engineLevel]?.stats?.dailyProd) ?? 0,
+      engineLevel, storageLevel: Number(company.activeUpgradeLevels?.storage) || 1, breakRoomLevel: Number(company.activeUpgradeLevels?.breakRoom) || 1,
+      enginePoints: num(upgrades.automatedEngine?.levels?.[engineLevel]?.stats?.dailyProd) ?? 0,
       slots: num(upgrades.breakRoom?.levels?.[company.activeUpgradeLevels?.breakRoom]?.stats?.maxWorkers) ?? 1,
       paused: Boolean(company.disabledAt), full: company.isFull === true,
       managerCost: num(manager?.hourlyWage) ?? 0,
@@ -128,10 +149,13 @@ export async function loadFactories(api, userId, token) {
   return {
     player: { id: user._id, username: user.username, avatarUrl: user.avatarUrl ?? null },
     workers, factories, products: market.products,
-    engineLevels: Object.values(upgrades.automatedEngine?.levels ?? {})
-      .map(l => ({ level: num(l?.level), steel: num(l?.steelCost), points: num(l?.stats?.dailyProd) }))
-      .filter(l => l.level !== null && l.steel !== null && l.points !== null).sort((a, b) => a.level - b.level),
-    steelPrice: market.steel,
+    upgradeLevels: {
+      engine: upgradeSteps(upgrades.automatedEngine, "dailyProd"),
+      storage: upgradeSteps(upgrades.storage, "maxProduction"),
+      breakRoom: upgradeSteps(upgrades.breakRoom, "maxWorkers")
+    },
+    limit: factoryLimit(user, config),
+    steelPrice: market.steel, concretePrice: market.concrete,
     changeCost: (num(config?.company?.changeItemCost) ?? 0) * (market.concrete ?? 0)
   };
 }

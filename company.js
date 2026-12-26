@@ -136,7 +136,8 @@ function coOptimize(factories,products,{moves=true,changes=true,changeCost=0}={}
 // up to 20%) ever cover the wage? `factory` is one of coOptimize's `state`, so the answer
 // already counts the suggested moves. Returns null when they pay for themselves there.
 function coVerdict(factory,worker,products){
-  if(factory.paused||factory.full)return null;
+  if(factory.paused)return null;
+  if(factory.full)return {type:'full'};
   const coworkers=coCoworkers(factory,worker),start=coExperience(worker,factory.itemCode),value=products[factory.itemCode].avg;
   const pays=(experience,bonus=0)=>coWorkerPoints({...worker,ownBonus:worker.ownBonus+bonus},factory.itemCode,coworkers,experience,products,factory.managerBonus)*value>=worker.wage*24-1e-9;
   if(pays(start))return null;
@@ -151,14 +152,55 @@ function coVerdict(factory,worker,products){
   return {type:'fire'};
 }
 
-// Every engine level still to buy, the one that pays back soonest first. Each level costs
-// more than the one before it, so the levels of one factory always stay in order.
-function coUpgrades(factories,products,levels,steelPrice){
-  if(!(steelPrice>0))return [];
-  return factories.filter(f=>!f.paused).flatMap(factory=>levels.filter(l=>l.level>factory.engineLevel).map(l=>{
-    const before=levels.find(b=>b.level===l.level-1),gain=before?(l.points-before.points)*products[factory.itemCode].avg:0,cost=l.steel*steelPrice;
-    return {factory,level:l.level,steel:l.steel,cost,gain,days:cost/gain};
-  })).filter(u=>u.gain>0).sort((a,b)=>a.days-b.days||a.level-b.level);
+// The order in which to grow: engine, storage and break room levels and new factories.
+// It buys the one that pays back soonest, then looks again with that one in place.
+const CO_MAX_UPGRADES=60;
+function coUpgrades(factories,products,data,workers,today){
+  const {steelPrice,concretePrice,upgradeLevels,limit}=data,plan=[];
+  if(!(steelPrice>0)||!upgradeLevels)return plan;
+  const levelOf=(type,level)=>upgradeLevels[type].find(l=>l.level===level);
+  const best=Object.entries(products).sort((a,b)=>b[1].avg-a[1].avg)[0];
+  let owned=data.factories.length;
+  const state=factories.filter(f=>!f.paused).map(f=>({
+    id:f.id,name:f.name||'Factory',itemCode:f.itemCode,levels:{engine:f.engineLevel,storage:f.storageLevel,breakRoom:f.breakRoomLevel},
+    workerPoints:f.workers.reduce((sum,w)=>sum+w.stat/4*(1+w.bonus/100)*24,0),
+    // More room only helps where every slot has a worker who pays off, and it costs a lone Loner the bonus.
+    canHire:Boolean(workers)&&f.workers.length>=f.slots&&today.get(f.id).workers.every(w=>w.profit>=0)&&!(f.workers.length===1&&f.workers[0].traits.some(t=>t.code==='loner'))
+  }));
+  // Engine money a day when the storage is emptied once a day: a full storage stops the engine.
+  const engineMoney=f=>{
+    const points=levelOf('engine',f.levels.engine)?.value??0,room=levelOf('storage',f.levels.storage)?.value??Infinity,made=points+f.workerPoints;
+    return points*Math.min(1,room/Math.max(made,1))*products[f.itemCode].avg;
+  };
+  const upgraded=(f,type)=>({...f,levels:{...f.levels,[type]:f.levels[type]+1},workerPoints:f.workerPoints+(type==='breakRoom'?workers.points:0)});
+  while(plan.length<CO_MAX_UPGRADES){
+    let pick=null;
+    const consider=step=>{if(step.gain>.005){step.days=step.cost/step.gain;if(!pick||step.days<pick.days-1e-9)pick=step;}};
+    state.forEach((f,index)=>['engine','storage','breakRoom'].forEach(type=>{
+      const next=levelOf(type,f.levels[type]+1);
+      if(!next||(type==='breakRoom'&&!f.canHire))return;
+      const after=upgraded(f,type);
+      consider({type,index,after,factory:f,level:next.level,amount:next.steel,material:'steel',cost:next.steel*steelPrice,gain:engineMoney(after)-engineMoney(f)+(type==='breakRoom'?workers.profit:0)});
+    }));
+    // A new factory needs a free place, and each one costs more than the one before.
+    const locked=owned>=limit.total,waiting=plan.some(step=>step.locked);
+    if(best&&concretePrice>0&&limit.buildCost>0&&!waiting&&owned<=limit.total&&(!locked||limit.nextCost)){
+      // Its first engine levels are cheap, so they are bought with it as far as that shortens the wait.
+      const amount=limit.buildCost*(owned+1),fresh={id:'new-'+(owned+1),name:'New factory '+(owned+1),itemCode:best[0],levels:{engine:1,storage:1,breakRoom:1},workerPoints:0,canHire:false};
+      let after=fresh,steel=0,cost=amount*concretePrice;
+      for(let next;(next=levelOf('engine',after.levels.engine+1));){
+        const bigger=upgraded(after,'engine'),total=cost+next.steel*steelPrice;
+        if(total/engineMoney(bigger)>=cost/engineMoney(after))break;
+        after=bigger;steel+=next.steel;cost=total;
+      }
+      consider({type:'build',after,factory:after,locked,level:after.levels.engine,amount,material:'concrete',steel,cost,gain:engineMoney(after)});
+    }
+    if(!pick)break;
+    if(pick.type==='build'){if(!pick.locked){state.push(pick.after);owned++;}}
+    else state[pick.index]=pick.after;
+    plan.push(pick);
+  }
+  return plan;
 }
 
 /* ---------- Page ---------- */
@@ -181,6 +223,8 @@ const CO_ICONS={
   manager:'<rect x="3.5" y="8" width="17" height="11.5" rx="1.5"/><path d="M9 8V5h6v3M3.5 13h17"/>',
   key:'<circle cx="8" cy="15.5" r="4.5"/><path d="M11.5 12.5 20 4M16 8l3 3"/>',
   info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.5v.01"/>',
+  storage:'<path d="M3.5 8 12 3.5 20.5 8v8L12 20.5 3.5 16Z"/><path d="M3.5 8 12 12.5 20.5 8M12 12.5v8"/>',
+  build:'<path d="M3.5 20.5V10l5.5 3.500V10l5.500 3.500V4h6v16.500ZM11 17h3"/>',
   check:'<path d="m5 12.5 4.5 4.5L19 7.5"/>',
   move:'<path d="M4 12h15M13 6l6 6-6 6"/>',
   swap:'<path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4"/>',
@@ -342,7 +386,7 @@ function renderCompanies(data){
     coDrawPlan(plans,plan,products,options,data,draw);
   }
   draw();
-  moduleContent.append(coUpgradeTable(factories,products,data));
+  moduleContent.append(coUpgradeTable(factories,products,data,today));
   const best=coProductTable(products,factories);moduleContent.append(best);
   best.append(coNote('Profit uses the average price of the last 7 days, after ingredients, wages and managers. Your own work is not counted. Workers only move between factories in the same region.'));
   if(unpriced.length)best.append(coNote('Not counted, because their product has no price history: '+unpriced.map(f=>f.name||'Factory').join(', ')+'.'));
@@ -427,9 +471,8 @@ function coFactoryCard(factory,today,products,hasWorkers,{steps,state}){
     const first=[ce('b','',worker.name)];
     if(worker.traits.length){const traits=ce('small','',worker.traits.map(t=>coTraitName(t.code)).join(' · '));traits.title=worker.traits.map(t=>CO_TRAITS[t.code]?coTraitName(t.code)+': '+CO_TRAITS[t.code][1]:'').filter(Boolean).join('\n');first.push(traits);}
     const step=steps.find(s=>s.worker?.id===worker.id||s.other?.id===worker.id);
-    if(step)first.push(ce('small','co-goes','→ '+(step.worker.id===worker.id?step.to:step.from).name));
-    const verdict=gain<0?coWorkerVerdict(worker.id,state,products):null;
-    if(verdict)first.push(ce('small','co-verdict is-'+verdict.type,verdict.text));
+    const advice=coAdvice(worker,gain,step,state,products),line=ce('small','co-advice is-'+advice.type);
+    line.append(ce('b','',advice.label),advice.text);first.push(line);
     addBar(addRow('worker',first,[[coNumber(points,0)],[coNumber(earns)],[coNumber(wage)],[coSigned(gain),gain<0?'is-loss':'']]),gain);
   });
   if(today.manager)addBar(addRow('manager',[ce('b','','Manager')],[['—'],['—'],[coNumber(today.manager)],[coSigned(-today.manager),'is-loss']]),-today.manager);
@@ -440,17 +483,18 @@ function coFactoryCard(factory,today,products,hasWorkers,{steps,state}){
   return card;
 }
 
-// The advice under a worker who loses money today, after the suggested moves.
-function coWorkerVerdict(id,state,products){
-  const factory=state.find(f=>f.workers.some(w=>w.id===id)),verdict=factory&&coVerdict(factory,factory.workers.find(w=>w.id===id),products);
-  if(!verdict)return null;
-  const text={
-    wait:'Keep: pays off in '+verdict.days+(verdict.days===1?' day':' days'),
-    mood:'Raise their happiness, then they pay off',
-    team:'Never covers the wage alone, but may help the team',
-    fire:'Let go: never covers the wage'
-  }[verdict.type];
-  return {type:verdict.type,text};
+// The advice under every worker: a short label, and the reason where one helps.
+function coAdvice(worker,gain,step,state,products){
+  if(step)return {type:'move',label:'Move',text:'→ '+(step.worker.id===worker.id?step.to:step.from).name};
+  const factory=state.find(f=>f.workers.some(w=>w.id===worker.id)),verdict=factory&&(gain<0||factory.full)?coVerdict(factory,factory.workers.find(w=>w.id===worker.id),products):null;
+  if(verdict)return {type:verdict.type,...{
+    wait:{label:'Wait '+verdict.days+(verdict.days===1?' day':' days'),text:'Then they cover their wage'},
+    mood:{label:'Wait',text:'Raise their happiness first'},
+    team:{label:'Wait',text:'Costs more than they make, but may help the team'},
+    full:{label:'Wait',text:'Empty the storage first'},
+    fire:{label:'Let go',text:'Never covers the wage'}
+  }[verdict.type]};
+  return {type:'keep',label:'Keep',text:coStays(worker)?'Do not move: '+coTraitName(worker.traits.find(t=>CO_STAY_TRAITS.test(t.code)).code)+' starts over':''};
 }
 
 function coReasons(step,products){
@@ -507,8 +551,6 @@ function coDrawPlan(aside,plan,products,options,data,redraw){
   else aside.append(ce('p','co-empty',!options.moves&&!options.changes?'Turn on at least one kind of suggestion.':data.workers!=='ok'?'No product change pays off for the engines alone.':'No change would earn at least '+CO_MIN_GAIN+' more in the next '+CO_DAYS+' days.'));
   if(options.moves&&data.workers==='ok'){
     const fixed=new Set(data.factories.filter(f=>!f.paused).flatMap(f=>f.workers.flatMap(w=>w.traits.filter(t=>CO_TEAM_TRAITS.has(t.code)).map(t=>coTraitName(t.code)))));
-    const staying=data.factories.filter(f=>!f.paused).flatMap(f=>f.workers.filter(coStays).map(w=>w.name));
-    if(staying.length)aside.append(coNote(staying.join(', ')+(staying.length>1?' stay':' stays')+' put: a trait of theirs grows with time in one factory, and a move would start it over.'));
     if(fixed.size)aside.append(coNote('Teams with '+[...fixed].join(', ')+' stay together: what a move does to that trait is not known.'));
   }
   if(data.workers!=='ok'){
@@ -520,28 +562,38 @@ function coDrawPlan(aside,plan,products,options,data,redraw){
   if(focused?.startsWith('co-'))document.getElementById(focused)?.focus();
 }
 
-function coUpgradeTable(factories,products,data){
-  const section=ce('section','co-panel co-products co-upgrades co-card'),rows=coUpgrades(factories,products,data.engineLevels||[],data.steelPrice);
-  section.append(coTitle('Engine upgrades','gear'));
-  if(!rows.length){section.append(ce('p','co-empty',data.steelPrice>0?'Every running engine is at the top level.':'There is no steel price right now, so upgrades cannot be compared. Try again later.'));return section;}
+function coUpgradeTable(factories,products,data,today){
+  // A new worker is counted as an average one of this player's workers.
+  const staff=factories.filter(f=>!f.paused&&!f.full).flatMap(f=>today.get(f.id).workers),average=key=>staff.reduce((sum,w)=>sum+w[key],0)/staff.length;
+  const workers=staff.length?{profit:average('profit'),points:average('points')}:null;
+  const section=ce('section','co-panel co-products co-upgrades co-card'),rows=coUpgrades(factories,products,data,workers,today),limit=data.limit;
+  section.append(coTitle('Factory upgrades','gear'));
+  if(!rows.length){section.append(ce('p','co-empty',data.steelPrice>0?'Nothing left to upgrade in the running factories.':'There is no steel price right now, so upgrades cannot be compared. Try again later.'));return section;}
   const table=ce('table'),thead=ce('thead'),headRow=ce('tr'),body=ce('tbody');
-  ['Upgrade','Steel','Cost','Adds per day','Pays back in'].forEach(text=>{const th=ce('th','',text);th.scope='col';headRow.append(th);});
+  ['Upgrade','Needs','Cost','Adds per day','Pays back in'].forEach(text=>{const th=ce('th','',text);th.scope='col';headRow.append(th);});
   thead.append(headRow);table.append(thead,body);
-  let open=false;
+  const names={engine:'Engine',storage:'Storage',breakRoom:'Break room'},icons={engine:'engine',storage:'storage',breakRoom:'worker',build:'build'};
+  const what=u=>u.type==='build'?'Build it for '+products[u.factory.itemCode].name+(u.level>1?', engine to '+u.level:''):names[u.type]+' '+(u.level-1)+' → '+u.level;
+  const first=8;let open=false;
   const draw=()=>{
-    body.replaceChildren(...rows.slice(0,open?rows.length:6).map(u=>{
-      const tr=ce('tr'),name=ce('th'),cell=ce('div','co-product-name'),label=ce('div'),days=Math.ceil(u.days);name.scope='row';
-      label.append(ce('b','',u.factory.name||'Factory'),ce('small','','Level '+(u.level-1)+' → '+u.level));
-      cell.append(coItemIcon(u.factory.itemCode,''),label);name.append(cell);
-      tr.append(name,ce('td','',coNumber(u.steel,0)),ce('td','',coNumber(u.cost,0)),ce('td','co-adds',coSigned(u.gain)),ce('td','co-avg',coNumber(days,0)+(days===1?' day':' days')));
+    body.replaceChildren(...rows.slice(0,open?rows.length:first).map((u,i)=>{
+      const tr=ce('tr','is-'+u.type),name=ce('th'),cell=ce('div','co-product-name'),label=ce('div'),kind=ce('small','co-kind'),days=Math.ceil(u.days);name.scope='row';
+      kind.append(coIcon(icons[u.type]),what(u));
+      label.append(ce('b','',u.factory.name),kind);
+      if(u.locked)label.append(ce('small','co-needs','Needs Companies level '+(limit.level+1)+': '+limit.nextCost+' skill points, you have '+limit.freePoints));
+      cell.append(ce('span','co-order',String(i+1)),coItemIcon(u.factory.itemCode,''),label);name.append(cell);
+      tr.append(name,ce('td','',coNumber(u.amount,0)+' '+u.material+(u.type==='build'&&u.steel?' + '+coNumber(u.steel,0)+' steel':'')),ce('td','',coNumber(u.cost,0)),ce('td','co-adds',coSigned(u.gain)),ce('td','co-avg',coNumber(days,0)+(days===1?' day':' days')));
       return tr;
     }));
     more.textContent=open?'SHOW FEWER':'SHOW ALL '+rows.length+' UPGRADES →';
   };
   const more=coButton('build-secondary-button','',()=>{open=!open;draw();});draw();
-  section.append(ce('p','co-note','Buy them in this order: the one that pays back soonest is first.'),table);
-  if(rows.length>6)section.append(more);
-  section.append(coNote('Counts steel at today’s price, '+coNumber(data.steelPrice,2)+' each. Construction points are not counted.'));
+  section.append(ce('p','co-note','Do them from top to bottom. Each step is the one that pays back soonest at that point.'),table);
+  if(rows.length>first)section.append(more);
+  const paused=factories.filter(f=>f.paused).length;
+  if(paused&&limit.nextCost)section.append(coNote('No new factory while '+paused+(paused===1?' is':' are')+' paused. Companies level '+(limit.level+1)+' turns one back on for '+limit.nextCost+' skill points; you have '+limit.freePoints+'.'));
+  section.append(coNote('Storage counts what the engine loses if you empty the factory once a day.'));
+  section.append(coNote(data.workers!=='ok'?'Break rooms need your API token, to see what your workers earn.':!workers?'Break rooms are left out until you have a worker.':workers.profit<=0?'Break rooms are left out: your average worker does not cover the wage yet.':'Break rooms are for factories with no empty slot, and count a new worker like your average one, '+coSigned(workers.profit)+' per day.'));
   return section;
 }
 

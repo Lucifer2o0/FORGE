@@ -164,6 +164,7 @@ function loadMarket(){
   ]).then(function(results){
     var equipment=results[0], general=results[1], prices={};
     (general.items||[]).forEach(function(x){prices[x.code]=Number(x.price);});
+    Object.assign(prices,equipment.products);   // median of recent sales, where there is one
     var tierMap={Common:'gray',Uncommon:'green',Rare:'blue',Epic:'purple',Legendary:'yellow',Mythic:'red'};
     var gear={weapon:[],helmet:[],chest:[],pants:[],gloves:[],boots:[]};
     (equipment.items||[]).forEach(function(item){

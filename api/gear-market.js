@@ -7,7 +7,9 @@ const api = createAPIClient({ apiKey: process.env.WARERA_API_KEY, timeoutMs: 150
 const MARKET_URL = "https://warera.realmarijn.nl/market?tab=equipment&days=30";
 const SLOTS = ["boots", "chest", "gloves", "helmet", "pants", "weapon"];
 const STAT_KEYS = ["attack", "criticalChance", "criticalDamages", "armor", "precision", "dodge"];
-const RECENT_SALES = 10;
+// Sales per price. Mythic gear sells rarely, so 30 sales would reach back days.
+const RECENT_SALES = 30;
+const RECENT_SALES_MYTHIC = 10;
 
 function cleanText(value) {
   return value.replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ")
@@ -50,13 +52,13 @@ const average = values => values.reduce((sum, n) => sum + n, 0) / values.length;
 const capitalize = text => text.charAt(0).toUpperCase() + text.slice(1);
 
 // Median price of the newest sales, and the average stats of every sale returned.
-export function summarizeSales(transactions) {
+export function summarizeSales(transactions, recentSales = RECENT_SALES) {
   const cutoff = Date.now() - 30 * 24 * HOUR;
   const sales = transactions
     .map(sale => ({ at: Date.parse(sale?.createdAt), price: Number(sale?.money) / (Number(sale?.quantity) || 1), skills: sale?.item?.skills ?? {} }))
     .filter(sale => sale.at >= cutoff && sale.price > 0)
     .sort((a, b) => b.at - a.at);
-  const prices = sales.slice(0, RECENT_SALES).map(sale => sale.price).sort((a, b) => a - b);
+  const prices = sales.slice(0, recentSales).map(sale => sale.price).sort((a, b) => a - b);
   const middle = prices.length >> 1;
   const stats = {};
   for (const key of STAT_KEYS) {
@@ -69,6 +71,19 @@ export function summarizeSales(transactions) {
   };
 }
 
+// Median sale price per product code. Products without one are left out; the
+// planner then keeps the official market price it already has.
+async function getProductPrices(recentSales) {
+  try {
+    const codes = Object.keys(await api.itemTrading.getPrices({}));
+    const sales = await Promise.allSettled(codes.map(code => recentSales("trading", code)));
+    return Object.fromEntries(codes.map((code, i) => [code, sales[i].value?.price]).filter(([, price]) => price > 0));
+  } catch (error) {
+    console.warn("Recent product sales unavailable:", error?.message ?? error);
+    return {};
+  }
+}
+
 const STORE_PATH = "gear/market-v1.json";
 
 async function buildGearMarket() {
@@ -79,9 +94,11 @@ async function buildGearMarket() {
     .filter(item => item.dynamicStats && SLOTS.includes(item.slot));
 
   // Started together, so the client sends them as batches; a batch counts as one request.
-  const sales = await Promise.allSettled(catalog.map(async item => summarizeSales((await api.transaction.getPaginatedTransactions({
-    transactionType: "itemMarket", itemCode: item.code, limit: 100
-  })).items)));
+  const recentSales = async (transactionType, itemCode, count) =>
+    summarizeSales((await api.transaction.getPaginatedTransactions({ transactionType, itemCode, limit: 100 })).items, count);
+  const productSales = getProductPrices(recentSales);
+  const sales = await Promise.allSettled(catalog.map(item =>
+    recentSales("itemMarket", item.code, item.rarity === "mythic" ? RECENT_SALES_MYTHIC : RECENT_SALES)));
   const failed = sales.find(result => result.status === "rejected");
   if (failed) console.warn("Recent equipment sales unavailable:", failed.reason?.message ?? failed.reason);
 
@@ -109,6 +126,7 @@ async function buildGearMarket() {
   return {
     updatedAt: new Date().toISOString(),
     items,
+    products: await productSales,
     count: items.length,
     recentSalesCount: items.filter(item => item.priceBasis === "recent-sales").length
   };

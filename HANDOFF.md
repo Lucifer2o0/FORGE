@@ -84,7 +84,7 @@
 ### المصادر الخارجية
 
 - **WarEra API:** ‏`https://api2.warera.io/trpc/...` عن طريق `@wareraprojects/api` (مثبتة على 0.5.0). الشرح: https://api2.warera.io/docs/
-- **أسعار الجير:** وسيط آخر 10 بيعات لكل قطعة من `transaction.getPaginatedTransactions` (محتاج `WARERA_API_KEY`). القطعة اللي مالهاش سعر من هناك بتاخد وسيط 7 أيام من جدول HTML في `warera.realmarijn.nl`. ‏`recentSalesCount` في رد `/api/gear-market` بيقول كام قطعة سعرها من البيعات؛ لو 0 يبقى الـ key مش شغال.
+- **أسعار الجير:** وسيط آخر 30 بيعة لكل قطعة (الـ Mythic آخر 10) ولكل منتج في الـ gear planner، من `transaction.getPaginatedTransactions` (محتاج `WARERA_API_KEY`). القطعة اللي مالهاش سعر من هناك بتاخد وسيط 7 أيام من جدول HTML في `warera.realmarijn.nl`. ‏`recentSalesCount` في رد `/api/gear-market` بيقول كام قطعة سعرها من البيعات؛ لو 0 يبقى الـ key مش شغال.
 - **الصور:** ‏`https://media.warera.io/images/itemsv2/{iconImg أو code}.webp?v=4`، والرتب من `/images/ranks/`، والأعلام من FlagCDN.
 - كود البيل في اللعبة هو `cocain` مش `pill`.
 

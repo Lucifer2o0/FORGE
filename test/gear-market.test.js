@@ -4,9 +4,10 @@ import { summarizeSales } from "../api/gear-market.js";
 
 const sale = (minutesAgo, money, extra = {}) => ({ createdAt: new Date(Date.now() - minutesAgo * 60000).toISOString(), money, ...extra });
 
-test("price is the median of the 10 newest sales, whatever order they arrive in", () => {
-  const sales = Array.from({ length: 30 }, (_, i) => sale(i, i + 1)); // newest ten cost 1..10
-  assert.equal(summarizeSales(sales.reverse()).price, 5.5);
+test("price is the median of the newest sales asked for, whatever order they arrive in", () => {
+  const sales = Array.from({ length: 50 }, (_, i) => sale(i, i + 1)).reverse(); // the newest costs 1
+  assert.equal(summarizeSales(sales).price, 15.5);
+  assert.equal(summarizeSales(sales, 10).price, 5.5);
 });
 
 test("one odd sale does not move the price", () => {

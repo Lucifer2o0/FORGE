@@ -10,6 +10,8 @@ const STAT_KEYS = ["attack", "criticalChance", "criticalDamages", "armor", "prec
 // Sales per price. Mythic gear sells rarely, so 30 sales would reach back days.
 const RECENT_SALES = 30;
 const RECENT_SALES_MYTHIC = 10;
+const MIN_EXACT_SALES = 3;
+const MAX_PAGES = 4;
 
 function cleanText(value) {
   return value.replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ")
@@ -51,32 +53,129 @@ async function fetchMedians() {
 const average = values => values.reduce((sum, n) => sum + n, 0) / values.length;
 const capitalize = text => text.charAt(0).toUpperCase() + text.slice(1);
 
-// Median price of the newest sales, and the average stats of every sale returned.
-export function summarizeSales(transactions, recentSales = RECENT_SALES) {
-  const cutoff = Date.now() - 30 * 24 * HOUR;
-  const sales = transactions
+const median = values => {
+  const sorted = [...values].sort((a, b) => a - b), middle = sorted.length >> 1;
+  return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+};
+
+const MONTH = 30 * 24 * HOUR;
+
+// The priced sales of the last 30 days, newest first.
+export function readSales(transactions) {
+  const cutoff = Date.now() - MONTH;
+  return transactions
     .map(sale => ({ at: Date.parse(sale?.createdAt), price: Number(sale?.money) / (Number(sale?.quantity) || 1), skills: sale?.item?.skills ?? {} }))
     .filter(sale => sale.at >= cutoff && sale.price > 0)
     .sort((a, b) => b.at - a.at);
-  const prices = sales.slice(0, recentSales).map(sale => sale.price).sort((a, b) => a - b);
-  const middle = prices.length >> 1;
+}
+
+// Median price of the newest sales, and the average stats of all of them.
+export function summarizeSales(sales, recentSales = RECENT_SALES) {
+  const prices = sales.slice(0, recentSales).map(sale => sale.price);
   const stats = {};
   for (const key of STAT_KEYS) {
     const values = sales.map(sale => sale.skills[key]).filter(Number.isFinite);
     if (values.length) stats[key] = average(values);
   }
   return {
-    price: prices.length ? (prices.length % 2 ? prices[middle] : (prices[middle - 1] + prices[middle]) / 2) : null,
+    price: prices.length ? median(prices) : null,
     stats
   };
 }
 
+// Least-squares curve of log(price) over the stats (each scaled to 0..1). One
+// refit without sales more than 25% off the first curve keeps odd sales out.
+function fitPrices(points) {
+  const terms = x => x.length === 1 ? [1, x[0], x[0] ** 2] : [1, x[0], x[1], x[0] ** 2, x[0] * x[1], x[1] ** 2];
+  const solve = list => {
+    const n = terms(list[0].x).length;
+    // Normal equations with a tiny ridge, so stats that never vary can't break the solve.
+    const m = Array.from({ length: n }, (_, i) => Array.from({ length: n + 1 }, (_, j) => i === j ? 1e-6 : 0));
+    for (const { x, price } of list) {
+      const t = terms(x);
+      for (let i = 0; i < n; i++) {
+        for (let j = 0; j < n; j++) m[i][j] += t[i] * t[j];
+        m[i][n] += t[i] * Math.log(price);
+      }
+    }
+    for (let i = 0; i < n; i++) {
+      let pivot = i;
+      for (let r = i + 1; r < n; r++) if (Math.abs(m[r][i]) > Math.abs(m[pivot][i])) pivot = r;
+      [m[i], m[pivot]] = [m[pivot], m[i]];
+      for (let r = 0; r < n; r++) {
+        if (r === i) continue;
+        const factor = m[r][i] / m[i][i];
+        for (let j = i; j <= n; j++) m[r][j] -= factor * m[i][j];
+      }
+    }
+    return x => Math.exp(terms(x).reduce((sum, term, i) => sum + term * m[i][n] / m[i][i], 0));
+  };
+  if (points.length < 12) return null;
+  const first = solve(points);
+  const kept = points.filter(point => Math.abs(Math.log(point.price / first(point.x))) < 0.25);
+  return kept.length < 12 ? first : solve(kept);
+}
+
+// A price for every stat roll of an item: [[stat, (second stat,) price, sales], ...].
+// Rolls with at least 3 sales use their own median. The rest are estimated from
+// the item's other sales, held between the real prices of weaker and stronger rolls;
+// their sales count is 0. `sales` is newest first.
+export function priceByStats(ranges, sales, recentSales) {
+  const keys = Object.keys(ranges);
+  const scale = roll => roll.map((value, i) => (value - ranges[keys[i]][0]) / ((ranges[keys[i]][1] - ranges[keys[i]][0]) || 1));
+  const groups = new Map(), points = [];
+  for (const sale of sales) {
+    const roll = keys.map(key => sale.skills[key]);
+    if (!roll.every(Number.isFinite)) continue;
+    points.push({ x: scale(roll), price: sale.price });
+    const group = groups.get(roll.join()) ?? groups.set(roll.join(), { roll, prices: [] }).get(roll.join());
+    if (group.prices.length < recentSales) group.prices.push(sale.price);
+  }
+  const exact = [...groups.values()].filter(group => group.prices.length >= MIN_EXACT_SALES)
+    .map(group => ({ ...group, price: median(group.prices) }));
+  const estimate = fitPrices(points);
+
+  let rolls = [[]];
+  for (const key of keys) {
+    const [low, high] = ranges[key];
+    rolls = rolls.flatMap(roll => Array.from({ length: high - low + 1 }, (_, i) => [...roll, low + i]));
+  }
+  return rolls.flatMap(roll => {
+    const own = exact.find(group => group.roll.join() === roll.join());
+    if (own) return [[...roll, own.price, own.prices.length]];
+    if (!estimate) return [];
+    const weaker = exact.filter(group => group.roll.every((value, i) => value <= roll[i])).map(group => group.price);
+    const stronger = exact.filter(group => group.roll.every((value, i) => value >= roll[i])).map(group => group.price);
+    const price = Math.max(Math.min(estimate(scale(roll)), ...stronger), ...weaker);
+    return [[...roll, Number(price.toPrecision(5)), 0]];
+  });
+}
+
+// Sales of one item, a page of 100 at a time until `wanted` sales, 30 days or MAX_PAGES.
+async function getSales(transactionType, itemCode, wanted) {
+  const found = [];
+  let cursor;
+  for (let page = 0; page < MAX_PAGES && found.length < wanted; page++) {
+    let result;
+    try {
+      result = await api.transaction.getPaginatedTransactions({ transactionType, itemCode, limit: 100, ...(cursor ? { cursor } : {}) });
+    } catch (error) {
+      if (!page) throw error;
+      break; // the pages already read still give good prices
+    }
+    found.push(...result.items);
+    cursor = result.nextCursor;
+    if (!cursor || Date.parse(result.items.at(-1)?.createdAt) < Date.now() - MONTH) break;
+  }
+  return readSales(found);
+}
+
 // Median sale price per product code. Products without one are left out; the
 // planner then keeps the official market price it already has.
-async function getProductPrices(recentSales) {
+async function getProductPrices() {
   try {
     const codes = Object.keys(await api.itemTrading.getPrices({}));
-    const sales = await Promise.allSettled(codes.map(code => recentSales("trading", code)));
+    const sales = await Promise.allSettled(codes.map(async code => summarizeSales(await getSales("trading", code, RECENT_SALES))));
     return Object.fromEntries(codes.map((code, i) => [code, sales[i].value?.price]).filter(([, price]) => price > 0));
   } catch (error) {
     console.warn("Recent product sales unavailable:", error?.message ?? error);
@@ -94,11 +193,13 @@ async function buildGearMarket() {
     .filter(item => item.dynamicStats && SLOTS.includes(item.slot));
 
   // Started together, so the client sends them as batches; a batch counts as one request.
-  const recentSales = async (transactionType, itemCode, count) =>
-    summarizeSales((await api.transaction.getPaginatedTransactions({ transactionType, itemCode, limit: 100 })).items, count);
-  const productSales = getProductPrices(recentSales);
-  const sales = await Promise.allSettled(catalog.map(item =>
-    recentSales("itemMarket", item.code, item.rarity === "mythic" ? RECENT_SALES_MYTHIC : RECENT_SALES)));
+  const productSales = getProductPrices();
+  const sales = await Promise.allSettled(catalog.map(async item => {
+    const recentSales = item.rarity === "mythic" ? RECENT_SALES_MYTHIC : RECENT_SALES;
+    const rollCount = Object.values(item.dynamicStats).reduce((count, [low, high]) => count * (high - low + 1), 1);
+    const found = await getSales("itemMarket", item.code, rollCount * 8);
+    return { ...summarizeSales(found, recentSales), rolls: priceByStats(item.dynamicStats, found, recentSales) };
+  }));
   const failed = sales.find(result => result.status === "rejected");
   if (failed) console.warn("Recent equipment sales unavailable:", failed.reason?.message ?? failed.reason);
 
@@ -117,6 +218,8 @@ async function buildGearMarket() {
     return {
       code: item.code, name: item.slot === "weapon" ? capitalize(item.code) : capitalize(item.rarity) + " " + item.slot,
       slot: item.slot, rarity: capitalize(item.rarity), stats,
+      // every stat roll with its own price: [...stats, price, sales]; sales 0 = estimated
+      rolls: sale?.rolls ?? [],
       price: sale?.price ?? medians[item.code] ?? null,
       priceBasis: sale?.price ? "recent-sales" : medians[item.code] ? "7-day-median" : null,
       url: "https://warera.realmarijn.nl/market/" + item.code

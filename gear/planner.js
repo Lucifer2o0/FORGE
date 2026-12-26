@@ -23,7 +23,7 @@ var GAME = {
   /* a piece of gear that wears out in a fight is dismantled at once into scraps: craft cost ÷ 3
      (game client: baseScrap 2/6/18/54/162/486 for common…mythic, + bonusScrap × durability left, which is 0 here) */
   scrapBack: { gray:2, green:6, blue:18, purple:54, yellow:162, red:486 },    // armor and dodge % are rounded to 2 decimals (82%), so extra points inside one step do nothing
-  maxOptionsPerSlot: 8, // listings kept per slot after removing the ones that are worse and more expensive
+  hitStep: 0.01,        // weapon + helmet + gloves sets are compared in steps of 1% damage per hit
   frontierRows: 7,
   maxLoss: 0,           // default minimum profit: no build may lose money (every objective except Max damage); the user can change it
   minScoreCost: 1,      // cost floor (coins) in the build score, so N / C never divides by zero
@@ -147,12 +147,10 @@ function normPlayer(p){
 }
 
 /* Live market adapter: only prices and equipment records returned by project APIs are used. */
-/* what an item of each rarity sells for: the median listing price of that rarity over every slot */
-function tierValues(gear){
-  var by = {};
-  Object.keys(gear).forEach(function(slot){ gear[slot].forEach(function(it){ (by[it.tier] = by[it.tier] || []).push(it.price); }); });
+/* what an item of each rarity sells for: the median price of that rarity over every slot */
+function tierValues(prices){
   var out = {};
-  Object.keys(by).forEach(function(t){ var a = by[t].sort(function(x,y){ return x - y; }); out[t] = a[Math.floor((a.length - 1) / 2)]; });
+  Object.keys(prices).forEach(function(t){ var a = prices[t].sort(function(x,y){ return x - y; }); out[t] = a[Math.floor((a.length - 1) / 2)]; });
   return out;
 }
 function loadMarket(){
@@ -166,23 +164,23 @@ function loadMarket(){
     (general.items||[]).forEach(function(x){prices[x.code]=Number(x.price);});
     Object.assign(prices,equipment.products);   // median of recent sales, where there is one
     var tierMap={Common:'gray',Uncommon:'green',Rare:'blue',Epic:'purple',Legendary:'yellow',Mythic:'red'};
-    var gear={weapon:[],helmet:[],chest:[],pants:[],gloves:[],boots:[]};
+    var gear={weapon:[],helmet:[],chest:[],pants:[],gloves:[],boots:[]}, tierPrices={};
     (equipment.items||[]).forEach(function(item){
       var price=Number(item.price ?? item.median7d);   // stored copies made before the live-sales change only have median7d
       if (!(price>0) || !item.stats) return;
       var weaponTier={knife:'gray',gun:'green',rifle:'blue',sniper:'purple',tank:'yellow',jet:'red'};
-      var stats=item.stats, slot=item.slot, tier=tierMap[item.rarity]||weaponTier[item.code]||'gray';
+      var stats=item.stats, slot=item.slot, tier=tierMap[item.rarity]||'gray';
       if(!gear[slot])return;
-      if(slot==='weapon'){
-        var attack=Number(stats.attack),crit=Number(stats.criticalChance ?? stats.crit);
-        if(!Number.isFinite(attack)||!Number.isFinite(crit))return;
-        gear.weapon.push({id:item.code,name:item.name,tier:tier,attack:attack,crit:crit,price:price,url:item.url||null});
-      }else{
-        var key={helmet:'criticalDamages',chest:'armor',pants:'armor',gloves:'precision',boots:'dodge'}[slot];
-        var stat=Number(stats[key] ?? stats.stat);
-        if(!Number.isFinite(stat))return;
-        gear[slot].push({id:item.code,name:item.name,tier:tier,stat:stat,price:price,url:item.url||null});
-      }
+      (tierPrices[tier]=tierPrices[tier]||[]).push(price);
+      /* one candidate per stat roll: [stat, price, sales], weapons [attack, crit, price, sales]; no sales = an estimated price.
+         Without rolls (old or fallback prices) the item is one candidate with average stats. */
+      var key={helmet:'criticalDamages',chest:'armor',pants:'armor',gloves:'precision',boots:'dodge'}[slot];
+      var rolls=item.rolls&&item.rolls.length?item.rolls:[(slot==='weapon'?[stats.attack,stats.criticalChance]:[stats[key]]).concat(price,1)];
+      rolls.forEach(function(x){
+        var o={id:item.code,name:item.name,tier:tier,price:Number(x[x.length-2]),estimated:!x[x.length-1],url:item.url||null};
+        if(slot==='weapon'){o.attack=Number(x[0]);o.crit=Number(x[1]);}else o.stat=Number(x[0]);
+        if(o.price>0&&(slot==='weapon'?Number.isFinite(o.attack)&&Number.isFinite(o.crit):Number.isFinite(o.stat)))gear[slot].push(o);
+      });
     });
     var food={bread:prices.bread,steak:prices.steak,cookedFish:prices.cookedFish};
     var ammo={light:prices.lightAmmo,ammo:prices.ammo,heavy:prices.heavyAmmo};
@@ -192,7 +190,7 @@ function loadMarket(){
     if(!Object.values(gear).some(function(list){return list.length;}))throw new Error('Live equipment prices or official item stats are unavailable; no estimated gear was inserted.');
     if(!Object.values(food).some(function(v){return Number.isFinite(v)&&v>0;}))throw new Error('Live food prices are unavailable; the optimizer cannot calculate a real build cost.');
     return {source:'live',updatedAt:equipment.updatedAt||general.fetchedAt||null,goldRate:1,goldRateBasis:'WarEra in-game currency (same unit as market prices and bounty)',grain:Number(prices.grain)||null,food:food,ammo:ammo,pill:Number(prices.cocain ?? prices.pill)||null,gear:gear,
-      spoils:results[2] && results[2].samples ? results[2] : null, tierValue:tierValues(gear), scraps:Number(prices.scraps)||null, prices:prices, case1:Number(prices.case1)||null, case2:Number(prices.case2)||null};
+      spoils:results[2] && results[2].samples ? results[2] : null, tierValue:tierValues(tierPrices), scraps:Number(prices.scraps)||null, prices:prices, case1:Number(prices.case1)||null, case2:Number(prices.case2)||null};
   });
 }
 
@@ -296,17 +294,21 @@ function profitOf(r, c){
            income:spoils + caseIn + bountyIn, profit:spoils + caseIn + bountyIn - r.cost };
 }
 
-function evalSel(w,h,gl,ch,pa,bo,am,fd,c,full){
-  var p = c.p;
+/* average damage of one hit before the ammo, pill, rank and country multipliers */
+function baseHit(p, w, h, gl){
   var prec = p.precision + (gl ? gl.stat : 0);
   var hitP = Math.min(prec,100) / 100;
   var attack = p.attack + (w ? w.attack : 0) + Math.max(0, prec - 100) * GAME.overflow;
   var cc = p.criticalChance + (w ? w.crit : 0);
   var critP = Math.min(cc,100) / 100;
   var cd = p.criticalDamage + (h ? h.stat : 0) + Math.max(0, cc - 100) * GAME.overflow;
+  return attack * (hitP * ((1 - critP) + critP * (1 + cd / 100)) + (1 - hitP) * GAME.missMult);
+}
+function evalSel(w,h,gl,ch,pa,bo,am,fd,c,full){
+  var p = c.p;
   var ammoB = am ? GAME.ammo[am] : 0;
   var mult = (1 + ammoB) * c.pillMult * (1 + c.rank) * (1 + c.country);
-  var perHit = attack * mult * (hitP * ((1 - critP) + critP * (1 + cd / 100)) + (1 - hitP) * GAME.missMult);
+  var perHit = mult * baseHit(p, w, h, gl);
 
   var A = p.armor + (ch ? ch.stat : 0) + (pa ? pa.stat : 0), D = p.dodge + (bo ? bo.stat : 0);
   var effA = softcap(A), effD = softcap(D);
@@ -353,24 +355,15 @@ var SCRAP_PRICE = 0;
 function netPrice(it){ return it ? it.price - SCRAP_PRICE * scrapOf(it) : 0; }
 
 /* keep only listings that are not beaten by a cheaper one with equal or better stats */
-function prune(list, stats){
-  var items = list.slice().sort(function(a,b){ return a.price - b.price; }), keep = [];
-  items.forEach(function(it){
-    /* beaten = a piece at most as dear, both up front and after the scraps it gives back, with stats as good */
-    var beaten = keep.some(function(k){ return netPrice(k) <= netPrice(it) + 1e-9 && stats.every(function(s){ return k[s] >= it[s]; }); });
-    if (!beaten) keep.push(it);
-  });
-  var cap = GAME.maxOptionsPerSlot;
-  if (keep.length > cap){
-    /* always keep the strongest piece of each rarity, so every slot can take its own rarity; fill the rest evenly by price */
-    var power = function(it){ return stats.reduce(function(a, s){ return a + (it[s] || 0); }, 0); };
-    var out = [keep[0]], byTier = {};
-    keep.forEach(function(it){ var t = it.tier || '?'; if (!byTier[t] || power(it) > power(byTier[t])) byTier[t] = it; });
-    Object.keys(byTier).forEach(function(t){ if (out.indexOf(byTier[t]) < 0) out.push(byTier[t]); });
-    for (var i = 0; out.length < cap && i < cap; i++){ var pick = keep[Math.round(i * (keep.length - 1) / (cap - 1))]; if (out.indexOf(pick) < 0) out.push(pick); }
-    keep = keep.filter(function(it){ return out.indexOf(it) >= 0; });
-  }
-  return keep;
+function prune(list, statsOf){
+  var keep = [];
+  list.map(function(it){ return { it:it, net:netPrice(it), stats:statsOf(it) }; })
+    .sort(function(a,b){ return a.it.price - b.it.price; }).forEach(function(x){
+      /* beaten = a piece at most as dear, both up front and after the scraps it gives back, with stats as good */
+      var beaten = keep.some(function(k){ return k.net <= x.net + 1e-9 && k.stats.every(function(v, i){ return v >= x.stats[i]; }); });
+      if (!beaten) keep.push(x);
+    });
+  return keep.map(function(x){ return x.it; });
 }
 
 function isKnife(w){ return /knife/i.test(String(w.id || '') + ' ' + String(w.name || '')); }
@@ -381,9 +374,17 @@ function optimize(c){
   ['weapon','helmet','gloves','chest','pants','boots'].forEach(function(s){
     var allowed = (gear[s] || []).filter(function(it){ var r = rarityOf(it.tier); return !r || c.rar[r.id]; });
     /* a slot always gets gear from the ticked rarities; it is left empty only when the market has none of them */
-    var options = use[s] ? prune(allowed, s === 'weapon' ? ['attack','crit'] : ['stat']) : [];
-    L[s] = options.length ? options : [null];
+    L[s] = use[s] && allowed.length ? allowed : [null];
+    if (s !== 'weapon' && L[s][0]) L[s] = prune(allowed, function(it){ return [it.stat]; });
   });
+  /* A weapon is dropped when a cheaper one hits at least as hard with the weakest and the strongest helmet and gloves:
+     damage per hit changes evenly between those ends, so it hits as hard with every set in between too. */
+  if (L.weapon[0]){
+    var ends = function(list){ var a = list.slice().sort(function(x,y){ return (x ? x.stat : 0) - (y ? y.stat : 0); }); return [a[0], a[a.length - 1]]; };
+    var hs = ends(L.helmet), gs = ends(L.gloves);
+    var hits = function(w){ return [baseHit(c.p, w, hs[0], gs[0]), baseHit(c.p, w, hs[0], gs[1]), baseHit(c.p, w, hs[1], gs[0]), baseHit(c.p, w, hs[1], gs[1])]; };
+    L.weapon = prune(L.weapon.filter(isKnife), hits).concat(prune(L.weapon.filter(function(w){ return !isKnife(w); }), hits));
+  }
   /* every weapon except the knife fires ammo, so it always gets some. Ammo is expensive: only light ammo is used,
      except for the Max damage objective, which may pick any kind. */
   /* Armor and dodge come in 1% steps, so only the cheapest gear that reaches each step is worth trying.
@@ -410,6 +411,22 @@ function optimize(c){
   slotAll('chest').forEach(function(ch){ slotAll('pants').forEach(function(pa){ pairs.push({ ch:ch, pa:pa }); }); });
   var AP = stepFrontier(pairs, function(x){ return softcap(c.p.armor + st(x.ch) + st(x.pa)); }, function(x){ return pr(x.ch) + pr(x.pa); }, function(x){ return netPrice(x.ch) + netPrice(x.pa); });
   L.boots = stepFrontier(slotAll('boots'), function(b){ return softcap(c.p.dodge + st(b)); }, pr, netPrice);
+  /* Weapon + helmet + gloves only change the damage per hit and the price. For each 1% step of damage per hit the
+     cheapest sets are kept, with none and with the most dodge (dodge spares the helmet and gloves, not the weapon),
+     both up front and after scraps; so is the strongest set. Knives are apart: they fire no ammo. */
+  var dodgeMax = Math.max.apply(null, L.boots.map(function(b){ return softcap(c.p.dodge + st(b)); })), sets = {}, top = null;
+  L.weapon.forEach(function(w){ L.helmet.forEach(function(he){ L.gloves.forEach(function(gl){
+    var hit = baseHit(c.p, w, he, gl), other = pr(he) + pr(gl), otherNet = netPrice(he) + netPrice(gl), wn = netPrice(w), wear = 1 - dodgeMax;
+    var costs = [pr(w) + other, pr(w) + wear * other, wn + otherNet, wn + wear * otherNet];
+    var key = (w && isKnife(w) ? 'k' : 'w') + Math.floor(Math.log(Math.max(hit, 1e-9)) / (c.hitStep || GAME.hitStep)), slot = sets[key] || (sets[key] = []);
+    for (var i = 0; i < 4; i++) if (!slot[i] || costs[i] < slot[i].costs[i] || (costs[i] === slot[i].costs[i] && hit > slot[i].hit)) slot[i] = { w:w, h:he, gl:gl, hit:hit, costs:costs };
+    if (!top || hit > top.hit || (hit === top.hit && costs[0] < top.costs[0])) top = { w:w, h:he, gl:gl, hit:hit, costs:costs };
+  }); }); });
+  var OFF = [];
+  Object.keys(sets).reduce(function(all, k){ return all.concat(sets[k]); }, [top]).sort(function(a,b){ return b.hit - a.hit || a.costs[0] - b.costs[0]; })
+    .forEach(function(x){
+      if (!OFF.some(function(y){ return (isKnife(y.w || {}) || !isKnife(x.w || {})) && y.costs.every(function(v, i){ return v <= x.costs[i] + 1e-9; }); })) OFF.push(x);
+    });
   var ammoAll = ['light','ammo','heavy'].filter(function(key){ return Number.isFinite(Number(c.market.ammo[key])) && Number(c.market.ammo[key]) > 0; });
   var ammoKeys = c.objective === 'maxdmg' ? ammoAll : ammoAll.filter(function(key){ return key === 'light'; });
   if (!ammoKeys.length) ammoKeys = ammoAll.length ? ammoAll : [null];
@@ -422,9 +439,7 @@ function optimize(c){
   var minProfit = Number.isFinite(c.minProfit) ? c.minProfit : -Infinity;
 
   function scan(visit){
-    for (var wi = 0; wi < L.weapon.length; wi++){ var w = L.weapon[wi];
-    for (var hi = 0; hi < L.helmet.length; hi++){ var h = L.helmet[hi];
-    for (var gi = 0; gi < L.gloves.length; gi++){ var gl = L.gloves[gi];
+    for (var oi = 0; oi < OFF.length; oi++){ var w = OFF[oi].w, h = OFF[oi].h, gl = OFF[oi].gl;
     for (var ci = 0; ci < AP.length; ci++){ var ch = AP[ci].ch;
     for (var pi = 0; pi < 1; pi++){ var pa = AP[ci].pa;
     for (var bi = 0; bi < L.boots.length; bi++){ var bo = L.boots[bi];
@@ -434,7 +449,7 @@ function optimize(c){
         evalSel(w,h,gl,ch,pa,bo,am,fd,c,false);
         visit(loot ? R.hits : R.dmg, R.cost, [w,h,gl,ch,pa,bo,am,fd], R.upLimit, R);
       }}
-    }}}}}}
+    }}}}
   }
 
   /* One pass over every combination finds:
@@ -787,13 +802,15 @@ function skillPlan(c, res){
   [curPick].concat(split ? [split.pick] : []).forEach(function(start){
     var gear = res, plan = climbSkills(setup, start, selOf(res), c);
     for (var round = 0; round < 2; round++){
-      var c2 = Object.assign({}, c, { p:plan.p }), s = selOf(gear);
+      /* wider damage steps keep the page quick; the plan that wins gets the full search below */
+      var c2 = Object.assign({}, c, { p:plan.p, hitStep:0.03 }), s = selOf(gear);
       consider(plan, evalSel(s[0],s[1],s[2],s[3],s[4],s[5],s[6],s[7],c2,true), c2);
       var r2 = optimize(c2); consider(plan, r2, c2);
       if (!r2 || r2.overLimit || !r2.sel) break;
       gear = r2; plan = climbSkills(setup, plan.pick, selOf(r2), c);
     }
   });
+  if (best){ var fine = Object.assign({}, best.c, { hitStep:0 }); consider({ pick:best.pick, p:best.p }, optimize(fine), fine); }
   var out = best || {};
   out.setup = setup; out.base = res; out.changed = !!best; out.now = now;
   return out;
@@ -825,7 +842,7 @@ function renderSkillPlan(plan, r, c){
   });
   t.appendChild(tb); wrap.appendChild(t); box.appendChild(wrap);
   var moves = [];
-  SLOTS.forEach(function(s){ if (s.id === 'ammo') return; var a = r.sel[s.id], b = n.sel[s.id]; if ((a && a.id) !== (b && b.id)) moves.push(s.label + ': ' + (b ? (rarityOf(b.tier) || {label:''}).label + ' (' + STAT_TEXT[s.id](b) + ')' : 'none')); });
+  SLOTS.forEach(function(s){ if (s.id === 'ammo') return; var a = r.sel[s.id], b = n.sel[s.id]; if (a !== b) moves.push(s.label + ': ' + (b ? (rarityOf(b.tier) || {label:''}).label + ' (' + STAT_TEXT[s.id](b) + ')' : 'none')); });
   if (r.ammo !== n.ammo) moves.push('Ammo: ' + (n.ammo ? AMMO_NAME[n.ammo] : 'none'));
   if (r.food !== n.food) moves.push('Food: ' + FOOD_NAME[n.food]);
   box.appendChild(h('p','note', (moves.length ? 'With these skills the planner also changes: ' + moves.join(' · ') + '. ' : 'The gear stays the same. ')
@@ -1061,7 +1078,7 @@ function renderResult(r, c){
   [['Slot',''],['Gear',''],['Buy','r'],['Price','r pc'],['Cost','r']].forEach(function(x){ var th = h('th',x[1],x[0]); th.scope = 'col'; trh.appendChild(th); });
   thead.appendChild(trh); t.appendChild(thead);
   var tb = h('tbody'), upfront = 0;
-  function row(slot, stats, buy, price, cost, tier, url, code){
+  function row(slot, stats, buy, price, cost, tier, url, code, estimated){
     var tr = h('tr'), td = h('td'), sl = h('span','slot');
     var art = code && window.WarEraAssets ? WarEraAssets.itemIcon(code, { size:'sm', rarity: tier && rarityOf(tier) ? rarityOf(tier).id : null, alt:'' }) : null;
     sl.appendChild(art || ico(slot.icon)); sl.appendChild(h('span',null,slot.label)); td.appendChild(sl); tr.appendChild(td);
@@ -1069,7 +1086,7 @@ function renderResult(r, c){
     if (rr){ t2.appendChild(h('span','badge ' + rr.color, rr.label)); t2.appendChild(document.createTextNode(' ')); }
     t2.appendChild(document.createTextNode(stats)); tr.appendChild(t2);
     tr.appendChild(h('td','r', buy));
-    var tp = h('td','r pc'); tp.appendChild(document.createTextNode(eur(price))); var u = url && safeUrl(url); if (u){ var a = h('a','lnk','↗'); a.href = u; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.setAttribute('aria-label','Market'); tp.appendChild(a); }
+    var tp = h('td','r pc'); tp.appendChild(document.createTextNode((estimated ? '≈ ' : '') + eur(price))); var u = url && safeUrl(url); if (u){ var a = h('a','lnk','↗'); a.href = u; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.setAttribute('aria-label','Market'); tp.appendChild(a); }
     tr.appendChild(tp);
     tr.appendChild(h('td','r', eur(cost)));
     tb.appendChild(tr);
@@ -1084,7 +1101,7 @@ function renderResult(r, c){
     var it = r.sel[s.id]; if (!it) return;
     var uses = s.id === 'weapon' ? r.wearW : r.wearO;
     upfront += Math.ceil(uses) * it.price;
-    row(s, STAT_TEXT[s.id](it), String(Math.ceil(uses)), it.price, (it.price - (m.scraps || 0) * scrapOf(it)) * uses, it.tier, it.url, it.id);
+    row(s, STAT_TEXT[s.id](it), String(Math.ceil(uses)), it.price, (it.price - (m.scraps || 0) * scrapOf(it)) * uses, it.tier, it.url, it.id, it.estimated);
   });
   var foodSlot = { label:'Food', icon:'food' }, pillSlot = { label:'Pill', icon:'pill' };
   upfront += Math.ceil(r.foodN) * m.food[r.food];
@@ -1128,7 +1145,7 @@ function renderResult(r, c){
     r.A != null ? stepText('Armor', r.A, r.effA) + ' · ' + stepText('Dodge', r.D, r.effD) + '. Armor and dodge = points ÷ (points + 40), in whole %.' : null,
     'Each hit wears 1% of the weapon, and 1% of the armor when not dodged. Worn-out gear gives back a third of its craft cost in scraps.',
     'War spoils: every 200K damage in a round and 500K in the battle adds an item for the top damage dealers; your rank is estimated from recent battles.',
-    'Prices are live market prices in the game currency; nothing is estimated when a price is missing.'
+    'Gear prices are the median of recent sales with the same stats. ≈ marks stats with fewer than 3 recent sales: the price is estimated from the item\'s other sales.'
   ].filter(Boolean).forEach(function(x){ notes.appendChild(h('li',null,x)); });
   how.appendChild(notes);
   box.appendChild(how);

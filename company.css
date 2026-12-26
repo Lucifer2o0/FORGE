@@ -138,6 +138,10 @@
 .co-factory tbody small{display:block;color:var(--text-muted);font-size:13px;line-height:1.4}
 .co-factory tbody small.co-goes{color:var(--ember-light)}
 
+.co-factory tbody small.co-verdict{color:#E9C37E}
+.co-factory tbody small.co-verdict.is-fire{color:#FF8A75}
+.co-products.co-upgrades{margin-bottom:22px}
+.co-upgrades .co-adds{color:#55D6A0;font-weight:600}
 .co-factory{transition:border-color .2s ease,transform .2s ease}
 .co-factory.is-down{border-color:rgba(224,80,63,.6)!important;background:linear-gradient(160deg,rgba(70,22,16,.5),rgba(14,11,8,.42))}
 .co-factory:not(.is-paused):hover{transform:translateY(-3px)}
@@ -204,7 +208,7 @@
   .co-head .build-change-player{width:auto}
   .co-factory{padding:14px 12px}
   .co-factory :is(th,td),.co-products :is(th,td){padding-left:6px}
-  .co-products :is(th,td):nth-child(4){display:none}
+  .co-products:not(.co-upgrades) :is(th,td):nth-child(4),.co-upgrades :is(th,td):nth-child(2){display:none}
   .co-head{flex-wrap:nowrap}
   .co-head .build-profile-identity{min-width:0}
   .co-head .build-profile-identity strong{font-size:17px;overflow-wrap:anywhere}

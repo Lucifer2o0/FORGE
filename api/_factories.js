@@ -51,7 +51,7 @@ async function loadProducts(api, config) {
       return Object.fromEntries(codes.map((code, i) => [code, rows[i].values]));
     })
   ]);
-  return { products: buildProducts(items, prices ?? {}, trading, Date.now()), concrete: num(prices?.concrete) };
+  return { products: buildProducts(items, prices ?? {}, trading, Date.now()), concrete: num(prices?.concrete), steel: num(prices?.steel) };
 }
 
 // One employee, reduced to what the page shows and calculates with.
@@ -70,7 +70,9 @@ export function readWorker(employee, itemCode) {
     id: employee._id, name: String(employee.name ?? "Worker").slice(0, 60), stat, bonus,
     wage: num(employee?.estimate?.wage) || num(employee?.wage) || 0,
     traits: (employee.traits ?? []).filter(t => typeof t?.code === "string").map(t => ({ code: t.code, arg: t.arg ?? null })),
-    experience, managerBonus: share(/manager/i), male: employee.gender === "male"
+    experience, managerBonus: share(/manager/i),
+    // Output lost to low happiness right now, as a negative percent.
+    moodLoss: Math.min(0, share(/happi/i)), male: employee.gender === "male"
   };
 }
 
@@ -126,6 +128,10 @@ export async function loadFactories(api, userId, token) {
   return {
     player: { id: user._id, username: user.username, avatarUrl: user.avatarUrl ?? null },
     workers, factories, products: market.products,
+    engineLevels: Object.values(upgrades.automatedEngine?.levels ?? {})
+      .map(l => ({ level: num(l?.level), steel: num(l?.steelCost), points: num(l?.stats?.dailyProd) }))
+      .filter(l => l.level !== null && l.steel !== null && l.points !== null).sort((a, b) => a.level - b.level),
+    steelPrice: market.steel,
     changeCost: (num(config?.company?.changeItemCost) ?? 0) * (market.concrete ?? 0)
   };
 }

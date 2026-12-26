@@ -582,7 +582,11 @@ function coWho(worker){
 }
 function coStats(worker){
   const stats=ce('span','co-stats');
-  if(worker.happiness!==null){const mood=worker.happiness>=50?'happy':worker.happiness>=30?'neutral':'sad';stats.append(coStat('co-stat is-'+mood,'emoticon-'+mood,'Happiness',String(Math.round(worker.happiness))));}
+  if(worker.happiness!==null){
+    const mood=worker.happiness>=50?'happy':worker.happiness>=30?'neutral':'sad';
+    const value=Math.round(worker.happiness),happy=coStat('co-stat co-mood is-'+mood,'emoticon-'+mood,'Happiness',ce('b','',String(value))),track=ce('u'),bar=ce('i');
+    bar.style.width=Math.min(100,Math.max(0,value))+'%';track.append(bar);happy.append(track);stats.append(happy);
+  }
   stats.append(coStat('co-stat','pickaxe','Production',coNumber(worker.stat,0)));
   if(worker.luck!==null)stats.append(coStat('co-stat is-luck','clover','Luck',coNumber(worker.luck,0)));
   return stats;
@@ -594,11 +598,11 @@ function coRetires(worker){
 // One worker in a factory card. A press opens everything else about them.
 function coWorkerRow(result,advice,products,factory){
   const {worker,profit:gain}=result,row=coButton('co-worker'+(gain<0?' is-down':''),'',()=>coWorkerCard(result,advice,products,factory));
-  const stats=coStats(worker),warning=worker.mayQuit?'May quit':coRetires(worker);
+  const who=coWho(worker),stats=coStats(worker),warning=worker.mayQuit?'May quit':coRetires(worker);
   row.setAttribute('aria-haspopup','dialog');
-  if(warning){const mark=ce('span','co-alert','!');mark.title=warning;mark.append(ce('span','co-sr',warning));stats.append(mark);}
-  stats.append(ce('b','co-pill is-'+advice.type,advice.label));
-  row.append(coWho(worker),stats);return row;
+  if(warning){const mark=ce('span','co-alert','!');mark.title=warning;mark.append(ce('span','co-sr',warning));who.append(mark);}
+  stats.append(ce('b','co-pill is-'+advice.type,advice.label.replace(/ days?$/,'d')));
+  row.append(who,stats);return row;
 }
 
 function coWorkerCard({worker,points,earns,wage,profit:gain},advice,products,factory){

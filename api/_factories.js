@@ -98,13 +98,18 @@ function upgradeSteps(upgrade, stat) {
     .sort((a, b) => a.level - b.level);
 }
 
-// How many factories the player may run, and what the next place costs in skill points.
+// How many factories the player may run at each Companies level, and the skill points it takes.
 // Factory number n costs n times `buildCost` concrete (seen on the factories of several players).
 function factoryLimit(user, config) {
   const skill = user.skills?.companies, level = num(skill?.level) ?? 0;
+  const levels = Object.entries(config?.skills?.companies?.levels ?? {})
+    .map(([key, l]) => ({ level: Number(key), value: num(l?.value), total: num(l?.totalCost) }))
+    .filter(l => l.value !== null && l.total !== null).sort((a, b) => a.level - b.level);
+  const now = levels.find(l => l.level === level);
   return {
-    total: num(skill?.total) ?? num(skill?.value) ?? 0, level,
-    nextCost: num(config?.skills?.companies?.levels?.[level + 1]?.cost),
+    level, levels, spent: now?.total ?? 0,
+    // Places that do not come from skill points, such as mastery.
+    extra: Math.max(0, (num(skill?.total) ?? now?.value ?? 0) - (now?.value ?? 0)),
     freePoints: num(user.leveling?.availableSkillPoints) ?? 0,
     buildCost: num(config?.company?.constructionCostIncreasePerCompany)
   };

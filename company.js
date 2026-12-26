@@ -152,54 +152,84 @@ function coVerdict(factory,worker,products){
   return {type:'fire'};
 }
 
-// The order in which to grow: engine, storage and break room levels and new factories.
-// It buys the one that pays back soonest, then looks again with that one in place.
-const CO_MAX_UPGRADES=60;
-function coUpgrades(factories,products,data,workers,today){
+// The order in which to grow, from the players' economy guides (links in HANDOFF.md):
+// [factories, engine level], each stage done before the next one.
+const CO_STAGES={
+  start:[
+    {title:'Start with 3 factories, engine 3',steps:[[1,3],[2,3],[3,3]]},
+    {title:'Engine 4 in the first 3',steps:[[3,4]]},
+    {title:'Grow to 6 factories, engine 4',steps:[[4,4],[5,4],[6,4]]},
+    {title:'Engine 5 in all 6',steps:[[6,5]]}
+  ],
+  war:[{title:'Engine 6 in all 6, then go to war',steps:[[6,6]]}],
+  eco:[
+    {title:'Grow to 10 factories, engine 5',steps:[[7,5],[8,5],[9,5],[10,5]]},
+    {title:'Engine 6 in all 10',steps:[[10,6]]},
+    {title:'Factories 11 and 12, engine 6',steps:[[11,6],[12,6]]},
+    {title:'Engine 7 in all 12',steps:[[12,7]]}
+  ]
+};
+// The first four factories feed each other, so growing does not depend on the market.
+const CO_FIRST_PRODUCTS=['limestone','concrete','iron','steel'];
+function coUpgrades(factories,products,data,workers,today,goal){
   const {steelPrice,concretePrice,upgradeLevels,limit}=data,plan=[];
   if(!(steelPrice>0)||!upgradeLevels)return plan;
   const levelOf=(type,level)=>upgradeLevels[type].find(l=>l.level===level);
-  const best=Object.entries(products).sort((a,b)=>b[1].avg-a[1].avg)[0];
-  let owned=data.factories.length;
-  const state=factories.filter(f=>!f.paused).map(f=>({
-    id:f.id,name:f.name||'Factory',itemCode:f.itemCode,levels:{engine:f.engineLevel,storage:f.storageLevel,breakRoom:f.breakRoomLevel},
+  const best=Object.entries(products).sort((a,b)=>b[1].avg-a[1].avg)[0]?.[0];
+  const read=f=>({
+    name:f.name||'Factory',itemCode:f.itemCode,full:f.full,engine:f.engineLevel,storage:f.storageLevel,breakRoom:f.breakRoomLevel,
     workerPoints:f.workers.reduce((sum,w)=>sum+w.stat/4*(1+w.bonus/100)*24,0),
     // More room only helps where every slot has a worker who pays off, and it costs a lone Loner the bonus.
-    canHire:Boolean(workers)&&f.workers.length>=f.slots&&today.get(f.id).workers.every(w=>w.profit>=0)&&!(f.workers.length===1&&f.workers[0].traits.some(t=>t.code==='loner'))
-  }));
-  // Engine money a day when the storage is emptied once a day: a full storage stops the engine.
-  const engineMoney=f=>{
-    const points=levelOf('engine',f.levels.engine)?.value??0,room=levelOf('storage',f.levels.storage)?.value??Infinity,made=points+f.workerPoints;
-    return points*Math.min(1,room/Math.max(made,1))*products[f.itemCode].avg;
+    canHire:Boolean(workers)&&workers.profit>0&&f.workers.length>=f.slots&&today.get(f.id).workers.every(w=>w.profit>=0)&&!(f.workers.length===1&&f.workers[0].traits.some(t=>t.code==='loner'))
+  });
+  const byEngine=(a,b)=>b.engine-a.engine;
+  const state=factories.filter(f=>!f.paused).map(read).sort(byEngine),paused=factories.filter(f=>f.paused).map(read).sort(byEngine);
+  // Factories without a price still take a place, so they count here.
+  let owned=data.factories.length,running=data.factories.filter(f=>!f.paused).length,stage='';
+  // What a factory makes in a day, and what its engine earns when the storage is emptied once a
+  // day: a full storage stops the engine.
+  const made=f=>(levelOf('engine',f.engine)?.value??0)+f.workerPoints,room=f=>levelOf('storage',f.storage)?.value??Infinity;
+  const engineMoney=f=>(levelOf('engine',f.engine)?.value??0)*Math.min(1,room(f)/Math.max(made(f),1))*products[f.itemCode].avg;
+  const add=step=>plan.push({stage,concrete:0,steel:0,...step,cost:(step.concrete||0)*concretePrice+(step.steel||0)*steelPrice});
+  const upgrade=(f,type,extra=0)=>{
+    const next=levelOf(type,f[type]+1),before=engineMoney(f);if(!next)return false;
+    f[type]=next.level;if(type==='breakRoom')f.workerPoints+=workers.points;
+    add({type,name:f.name,itemCode:f.itemCode,level:next.level,steel:next.steel,gain:engineMoney(f)-before+extra});
+    return true;
   };
-  const upgraded=(f,type)=>({...f,levels:{...f.levels,[type]:f.levels[type]+1},workerPoints:f.workerPoints+(type==='breakRoom'?workers.points:0)});
-  while(plan.length<CO_MAX_UPGRADES){
-    let pick=null;
-    const consider=step=>{if(step.gain>.005){step.days=step.cost/step.gain;if(!pick||step.days<pick.days-1e-9)pick=step;}};
-    state.forEach((f,index)=>['engine','storage','breakRoom'].forEach(type=>{
-      const next=levelOf(type,f.levels[type]+1);
-      if(!next||(type==='breakRoom'&&!f.canHire))return;
-      const after=upgraded(f,type);
-      consider({type,index,after,factory:f,level:next.level,amount:next.steel,material:'steel',cost:next.steel*steelPrice,gain:engineMoney(after)-engineMoney(f)+(type==='breakRoom'?workers.profit:0)});
-    }));
-    // A new factory needs a free place, and each one costs more than the one before.
-    const locked=owned>=limit.total,waiting=plan.some(step=>step.locked);
-    if(best&&concretePrice>0&&limit.buildCost>0&&!waiting&&owned<=limit.total&&(!locked||limit.nextCost)){
-      // Its first engine levels are cheap, so they are bought with it as far as that shortens the wait.
-      const amount=limit.buildCost*(owned+1),fresh={id:'new-'+(owned+1),name:'New factory '+(owned+1),itemCode:best[0],levels:{engine:1,storage:1,breakRoom:1},workerPoints:0,canHire:false};
-      let after=fresh,steel=0,cost=amount*concretePrice;
-      for(let next;(next=levelOf('engine',after.levels.engine+1));){
-        const bigger=upgraded(after,'engine'),total=cost+next.steel*steelPrice;
-        if(total/engineMoney(bigger)>=cost/engineMoney(after))break;
-        after=bigger;steel+=next.steel;cost=total;
-      }
-      consider({type:'build',after,factory:after,locked,level:after.levels.engine,amount,material:'concrete',steel,cost,gain:engineMoney(after)});
+  // A storage that fills in less than a day comes before everything else.
+  const checkStorage=f=>{while(made(f)>room(f)&&upgrade(f,'storage'));};
+  // Turns a paused factory back on, or builds one, and brings its engine to `level`.
+  const open=level=>{
+    const need=limit.levels.find(l=>l.value+limit.extra>=running+1),back=paused.length>0;
+    if(!need||(!back&&!(concretePrice>0&&limit.buildCost>0)))return false;
+    const item=(state.length<4&&CO_FIRST_PRODUCTS.find(code=>products[code]&&!state.some(f=>f.itemCode===code)))||best;
+    if(!back&&!item)return false;
+    const f=back?paused.shift():{name:'Factory '+(owned+1),itemCode:item,engine:1,storage:1,breakRoom:1,workerPoints:0,canHire:false};
+    let steel=0;
+    while(f.engine<level&&levelOf('engine',f.engine+1)){f.engine++;steel+=levelOf('engine',f.engine).steel;}
+    if(!back)owned++;
+    running++;state.push(f);
+    add({type:back?'resume':'build',name:f.name,itemCode:f.itemCode,level:f.engine,steel,concrete:back?0:limit.buildCost*owned,gain:engineMoney(f),
+      skill:need.level>limit.level?{level:need.level,points:need.total-limit.spent}:null});
+    checkStorage(f);return true;
+  };
+  const reach=(count,level)=>{
+    while(state.length<count&&open(level));
+    // The lowest engine first: it is the cheapest one to raise.
+    for(;;){
+      const low=state.slice(0,count).filter(f=>f.engine<level&&levelOf('engine',f.engine+1)).sort((a,b)=>a.engine-b.engine)[0];
+      if(!low)break;
+      upgrade(low,'engine');checkStorage(low);
     }
-    if(!pick)break;
-    if(pick.type==='build'){if(!pick.locked){state.push(pick.after);owned++;}}
-    else state[pick.index]=pick.after;
-    plan.push(pick);
-  }
+  };
+  const run=stages=>stages.forEach(({title,steps})=>steps.forEach(([count,level])=>{stage=title;reach(count,level);}));
+  stage='First: storage that is too small';
+  state.forEach(f=>{if(f.full)upgrade(f,'storage');checkStorage(f);});
+  run(CO_STAGES.start);
+  stage='Room for more workers';
+  state.filter(f=>f.canHire).forEach(f=>{while(upgrade(f,'breakRoom',workers.profit))checkStorage(f);});
+  run(CO_STAGES[goal]);
   return plan;
 }
 
@@ -241,14 +271,26 @@ function coSpark(card){
   ring.append(ce('i'));card.prepend(ring,glow);return card;
 }
 const CO_TRAITS={
-  craftsman:['Craftsman','Better at products, worse at raw goods'],laborer:['Laborer','Better at raw goods, worse at products'],
-  specialist:['Specialist','Better at one product'],loner:['Loner','Doubles output when working alone'],
-  sociable:['Sociable','+25% output for each coworker'],modest:['Modest','Asks for a lower wage'],greedy:['Greedy','Asks for a higher wage'],
-  loyal:['Loyal','Loses less happiness'],quickStudy:['Quick study','Learns faster'],trainer:['Trainer','More training sessions'],luckyCharm:['Lucky charm','More luck'],
+  craftsman:['Craftsman','+3 production on products, −1 on raw goods'],laborer:['Laborer','+3 production on raw goods, −1 on products'],
+  specialist:['Specialist','+3 production on one product'],loner:['Loner','+100% output when working alone'],
+  sociable:['Sociable','+25% output for each coworker'],modest:['Modest','Asks for 15% less pay'],greedy:['Greedy','Asks for 20% more pay'],
+  loyal:['Loyal','Loses less happiness'],quickStudy:['Quick study','Gains experience twice as fast'],trainer:['Trainer','Coworkers can train twice a day'],luckyCharm:['Lucky charm','More luck'],
   bandOfBrothers:['Band of brothers','+15% output for each male coworker'],girlPower:['Girl power','+15% output for each female coworker'],
   oldFriends:['Old friends','+15% output next to a certain coworker'],comic:['Comic','Makes a little less with coworkers'],
   veteran:['Veteran','+20% output after 30 days in one factory; a move starts it over'],
-  handy:['Handy','+40% output with a tool'],improviser:['Improviser','+25% output without a tool']
+  handy:['Handy','+40% output with a tool'],improviser:['Improviser','+25% output without a tool'],
+  cosmopolitan:['Cosmopolitan','+2 production for each foreign nationality in the team, up to +4'],
+  lateBloomer:['Late bloomer','+2 production for every 10 years past 40'],
+  rival:['Rival','+3 production when a coworker makes more, −1 when nobody does'],
+  primaDonna:['Prima donna','+20% output when paid more than every coworker, unhappy otherwise'],
+  mentor:['Mentor','+2 production for every weaker coworker, −1 for themselves'],
+  patriot:['Patriot','+2 production and more happiness in their homeland'],expat:['Expat','+2 production abroad'],
+  recruiter:['Recruiter','One more candidate for every factory you own'],foreman:['Foreman','+3 responsibility for every coworker'],
+  bully:['Bully','+2 production with coworkers, who lose 10 happiness'],gambler:['Gambler','−15% output, +3 luck'],
+  scavenger:['Scavenger','−25% output, finds twice the toolboxes'],nationalist:['Nationalist','Happier when half the team shares their nationality'],
+  statist:['Statist','+2 responsibility when income tax is 20% or more'],sweethearts:['Sweethearts','+20% output next to a certain coworker'],
+  homesick:['Homesick','Makes less outside their country'],xenophobe:['Xenophobe','Makes less with a foreign coworker'],
+  misogynist:['Misogynist','Makes less with women in the team']
 };
 function coTraitName(code){return CO_TRAITS[code]?.[0]||String(code).replace(/([A-Z])/g,' $1').replace(/^./,c=>c.toUpperCase()).trim();}
 
@@ -566,34 +608,42 @@ function coUpgradeTable(factories,products,data,today){
   // A new worker is counted as an average one of this player's workers.
   const staff=factories.filter(f=>!f.paused&&!f.full).flatMap(f=>today.get(f.id).workers),average=key=>staff.reduce((sum,w)=>sum+w[key],0)/staff.length;
   const workers=staff.length?{profit:average('profit'),points:average('points')}:null;
-  const section=ce('section','co-panel co-products co-upgrades co-card'),rows=coUpgrades(factories,products,data,workers,today),limit=data.limit;
+  const section=ce('section','co-panel co-products co-upgrades co-card'),limit=data.limit;
   section.append(coTitle('Factory upgrades','gear'));
-  if(!rows.length){section.append(ce('p','co-empty',data.steelPrice>0?'Nothing left to upgrade in the running factories.':'There is no steel price right now, so upgrades cannot be compared. Try again later.'));return section;}
-  const table=ce('table'),thead=ce('thead'),headRow=ce('tr'),body=ce('tbody');
+  if(!(data.steelPrice>0)){section.append(ce('p','co-empty','There is no steel price right now, so upgrades cannot be counted. Try again later.'));return section;}
+  const goals=ce('div','co-toggles'),table=ce('table'),thead=ce('thead'),headRow=ce('tr'),body=ce('tbody'),empty=ce('p','co-empty');
   ['Upgrade','Needs','Cost','Adds per day','Pays back in'].forEach(text=>{const th=ce('th','',text);th.scope='col';headRow.append(th);});
   thead.append(headRow);table.append(thead,body);
-  const names={engine:'Engine',storage:'Storage',breakRoom:'Break room'},icons={engine:'engine',storage:'storage',breakRoom:'worker',build:'build'};
-  const what=u=>u.type==='build'?'Build it for '+products[u.factory.itemCode].name+(u.level>1?', engine to '+u.level:''):names[u.type]+' '+(u.level-1)+' → '+u.level;
-  const first=8;let open=false;
+  const names={engine:'Engine',storage:'Storage',breakRoom:'Break room'},icons={engine:'engine',storage:'storage',breakRoom:'worker',build:'build',resume:'build'};
+  const what=u=>u.type==='build'?'Build it for '+products[u.itemCode].name+', engine to '+u.level:u.type==='resume'?'Turn it back on, engine at '+u.level:names[u.type]+' '+(u.level-1)+' → '+u.level;
+  const needs=u=>[u.concrete&&coNumber(u.concrete,0)+' concrete',u.steel&&coNumber(u.steel,0)+' steel'].filter(Boolean).join(' + ')||'—';
+  const first=8;let open=false,goal='eco';
   const draw=()=>{
-    body.replaceChildren(...rows.slice(0,open?rows.length:first).map((u,i)=>{
-      const tr=ce('tr','is-'+u.type),name=ce('th'),cell=ce('div','co-product-name'),label=ce('div'),kind=ce('small','co-kind'),days=Math.ceil(u.days);name.scope='row';
+    const rows=coUpgrades(factories,products,data,workers,today,goal),lines=[];
+    rows.slice(0,open?rows.length:first).forEach((u,i)=>{
+      if(u.stage!==rows[i-1]?.stage){const tr=ce('tr','co-stage'),th=ce('th','',u.stage);th.colSpan=5;th.scope='colgroup';tr.append(th);lines.push(tr);}
+      const tr=ce('tr'),name=ce('th'),cell=ce('div','co-product-name'),label=ce('div'),kind=ce('small','co-kind'),days=Math.ceil(u.cost/u.gain),pays=u.cost>0&&u.gain>.005;name.scope='row';
       kind.append(coIcon(icons[u.type]),what(u));
-      label.append(ce('b','',u.factory.name),kind);
-      if(u.locked)label.append(ce('small','co-needs','Needs Companies level '+(limit.level+1)+': '+limit.nextCost+' skill points, you have '+limit.freePoints));
-      cell.append(ce('span','co-order',String(i+1)),coItemIcon(u.factory.itemCode,''),label);name.append(cell);
-      tr.append(name,ce('td','',coNumber(u.amount,0)+' '+u.material+(u.type==='build'&&u.steel?' + '+coNumber(u.steel,0)+' steel':'')),ce('td','',coNumber(u.cost,0)),ce('td','co-adds',coSigned(u.gain)),ce('td','co-avg',coNumber(days,0)+(days===1?' day':' days')));
-      return tr;
-    }));
+      label.append(ce('b','',u.name),kind);
+      if(u.skill)label.append(ce('small','co-needs','Needs Companies level '+u.skill.level+': '+u.skill.points+' skill points, you have '+limit.freePoints));
+      cell.append(ce('span','co-order',String(i+1)),coItemIcon(u.itemCode,''),label);name.append(cell);
+      tr.append(name,ce('td','',needs(u)),ce('td','',u.cost>0?coNumber(u.cost,0):'—'),ce('td','co-adds',u.gain>.005?coSigned(u.gain):'—'),ce('td','co-avg',pays?coNumber(days,0)+(days===1?' day':' days'):'—'));
+      lines.push(tr);
+    });
+    body.replaceChildren(...lines);
+    table.hidden=!rows.length;empty.hidden=rows.length>0;more.hidden=rows.length<=first;
+    empty.textContent=goal==='war'?'Your 6 best factories are ready for war.':'Every step of the plan is done.';
     more.textContent=open?'SHOW FEWER':'SHOW ALL '+rows.length+' UPGRADES →';
   };
-  const more=coButton('build-secondary-button','',()=>{open=!open;draw();});draw();
-  section.append(ce('p','co-note','Do them from top to bottom. Each step is the one that pays back soonest at that point.'),table);
-  if(rows.length>first)section.append(more);
-  const paused=factories.filter(f=>f.paused).length;
-  if(paused&&limit.nextCost)section.append(coNote('No new factory while '+paused+(paused===1?' is':' are')+' paused. Companies level '+(limit.level+1)+' turns one back on for '+limit.nextCost+' skill points; you have '+limit.freePoints+'.'));
-  section.append(coNote('Storage counts what the engine loses if you empty the factory once a day.'));
-  section.append(coNote(data.workers!=='ok'?'Break rooms need your API token, to see what your workers earn.':!workers?'Break rooms are left out until you have a worker.':workers.profit<=0?'Break rooms are left out: your average worker does not cover the wage yet.':'Break rooms are for factories with no empty slot, and count a new worker like your average one, '+coSigned(workers.profit)+' per day.'));
+  const more=coButton('build-secondary-button','',()=>{open=!open;draw();});
+  [['eco','Stay in economy'],['war','Go to war']].forEach(([value,text])=>{
+    const label=ce('label'),box=ce('input');box.type='radio';box.name='co-goal';box.checked=value===goal;
+    box.addEventListener('change',()=>{goal=value;draw();});label.append(box,text);goals.append(label);
+  });
+  draw();
+  section.append(ce('p','co-note','Do them from top to bottom.'),goals,table,empty,more);
+  section.append(coNote('The order follows the players’ economy guide. Storage comes first when it fills in less than a day.'));
+  section.append(coNote(data.workers!=='ok'?'Break rooms need your API token, to see what your workers earn.':!workers||workers.profit<=0?'Break rooms are left out until your workers earn more than their wages.':'A new worker is counted like your average one, '+coSigned(workers.profit)+' per day. Buy a break room only for workers with a good trait.'));
   return section;
 }
 

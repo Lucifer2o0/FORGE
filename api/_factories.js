@@ -1,5 +1,5 @@
 import { createAPIClient } from "@wareraprojects/api";
-import { cached, getGameConfig, mapLimit, HOUR, MINUTE } from "./_shared.js";
+import { cached, getAllCountries, getGameConfig, mapLimit, HOUR, MINUTE } from "./_shared.js";
 
 // Data for the Company Optimizer: one player's factories, their workers (only
 // with the player's own API token) and what each product earned this week.
@@ -55,7 +55,7 @@ async function loadProducts(api, config) {
 }
 
 // One employee, reduced to what the page shows and calculates with.
-export function readWorker(employee, itemCode) {
+export function readWorker(employee, itemCode, countryCodes = {}) {
   const stat = num(employee?.breakdown?.production?.total) ?? num(employee?.base?.production) ?? 0;
   const contributions = employee?.productionBonus?.contributions ?? [];
   const share = pattern => contributions.filter(c => pattern.test(String(c?.source))).reduce((sum, c) => sum + (num(c?.percent) ?? 0), 0);
@@ -72,7 +72,16 @@ export function readWorker(employee, itemCode) {
     traits: (employee.traits ?? []).filter(t => typeof t?.code === "string").map(t => ({ code: t.code, arg: t.arg ?? null })),
     experience, managerBonus: share(/manager/i),
     // Output lost to low happiness right now, as a negative percent.
-    moodLoss: Math.min(0, share(/happi/i)), male: employee.gender === "male"
+    moodLoss: Math.min(0, share(/happi/i)), male: employee.gender === "male",
+    country: countryCodes[idOf(employee.nationality)] ?? null,
+    age: num(employee.age), retireInDays: num(employee.retireInDays),
+    happiness: num(employee.happinessBreakdown?.value), mayQuit: employee.happinessBreakdown?.quitChance > 0,
+    luck: num(employee.breakdown?.luck?.total) ?? num(employee.base?.luck),
+    trainingsLeft: Math.max(0, (num(employee.potentialMax) ?? 0) - (num(employee.potential) ?? 0)),
+    tool: employee.toolItem?.code ? {
+      code: String(employee.toolItem.code), bonus: num(employee.toolStatus?.bonusPercent),
+      left: employee.toolItem.maxState > 0 ? Math.min(1, Math.max(0, (num(employee.toolItem.state) ?? 0) / employee.toolItem.maxState)) : null
+    } : null
   };
 }
 
@@ -123,20 +132,23 @@ export async function loadFactories(api, userId, token) {
   if (!user) return null;
   const ids = (Array.isArray(list) ? list : list?.items ?? []).map(idOf).filter(id => /^[a-f0-9]{24}$/i.test(id ?? "")).slice(0, 30);
   let workers = token ? "ok" : null;
-  const [companies, managers, staff, market] = await Promise.all([
+  const [companies, managers, staff, market, countries] = await Promise.all([
     mapLimit(ids, 6, companyId => api.company.getById({ companyId })),
     mapLimit(ids, 6, companyId => api.manager.getByCompanyId({ companyId })),
     own ? own.employee.getMyEmployees().catch(error => {
       workers = Number(error?.data?.httpStatus ?? error?.cause?.status) === 401 ? "rejected" : "unavailable";
       return null;
     }) : null,
-    loadProducts(api, config)
+    loadProducts(api, config),
+    // Only for the workers' flags, so a failure here does not stop the page.
+    own ? getAllCountries(api).catch(() => []) : []
   ]);
   if (companies.some(company => !company)) throw new Error("A factory could not be read.");
   const everyone = Array.isArray(staff) ? staff : staff?.items ?? [];
   const mine = everyone.filter(employee => idOf(employee?.owner) === userId);
   if (everyone.length && !mine.length) workers = "other-player";
 
+  const countryCodes = Object.fromEntries(countries.map(country => [country._id, country.code ?? null]));
   const upgrades = config?.upgradesConfig ?? {};
   const factories = companies.map((company, index) => {
     const engineLevel = Number(company.activeUpgradeLevels?.automatedEngine) || 0;
@@ -148,7 +160,7 @@ export async function loadFactories(api, userId, token) {
       slots: num(upgrades.breakRoom?.levels?.[company.activeUpgradeLevels?.breakRoom]?.stats?.maxWorkers) ?? 1,
       paused: Boolean(company.disabledAt), full: company.isFull === true,
       managerCost: num(manager?.hourlyWage) ?? 0,
-      workers: workers === "ok" ? mine.filter(e => idOf(e.company) === company._id).map(e => readWorker(e, company.itemCode)) : []
+      workers: workers === "ok" ? mine.filter(e => idOf(e.company) === company._id).map(e => readWorker(e, company.itemCode, countryCodes)) : []
     };
   });
   return {

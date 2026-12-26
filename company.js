@@ -7,10 +7,10 @@ const CO_DAYS=30;              // every suggestion is judged over the next 30 da
 const CO_MIN_GAIN=10;          // smallest gain in 30 days worth a suggestion
 const CO_MIN_BETTER_DAYS=5;    // days of the last 7 on which a new product must win
 const CO_FULL_EXPERIENCE=20;   // same product: +1% output a day, up to 20%
-// Trait effects were measured by players (see HANDOFF.md); the game does not document them.
+// Trait effects are the game's own (see HANDOFF.md).
 // These depend on who else is in the team in a way that is not known well enough, so
 // nobody joins or leaves a factory where someone has one of them.
-const CO_TEAM_TRAITS=new Set(['rival','mentor','oldFriends','sweethearts','nemesis','primaDonna','claustrophobe','cosmopolitan','xenophobe','misogynist','manHater','foreman','envious','creatureOfHabit']);
+const CO_TEAM_TRAITS=new Set(['rival','mentor','oldFriends','sweethearts','nemesis','primaDonna','claustrophobe','cosmopolitan','xenophobe','misogynist','manHater','foreman','envious','creatureOfHabit','nationalist','talksToMachines']);
 // These grow with time in one factory and start over after a move (Veteran: +20% after 30 days).
 // How far each worker has come is not in the game's reply, so they always stay where they are.
 const CO_STAY_TRAITS=/^(veteran|diamond)/i;
@@ -32,8 +32,8 @@ function coTeamBonus(worker,coworkers){
   return worker.traits.reduce((sum,trait)=>{
     if(trait.code==='loner')return sum+(coworkers.length?0:100);
     if(trait.code==='sociable')return sum+Math.min(50,25*coworkers.length);
-    if(trait.code==='bandOfBrothers')return sum+15*coworkers.filter(w=>w.male).length;
-    if(trait.code==='girlPower')return sum+15*coworkers.filter(w=>!w.male).length;
+    if(trait.code==='bandOfBrothers')return sum+Math.min(30,15*coworkers.filter(w=>w.male).length);
+    if(trait.code==='girlPower')return sum+Math.min(30,15*coworkers.filter(w=>!w.male).length);
     return sum;
   },0);
 }
@@ -270,27 +270,62 @@ function coSpark(card){
   [ring,glow].forEach(part=>part.setAttribute('aria-hidden','true'));
   ring.append(ce('i'));card.prepend(ring,glow);return card;
 }
+// Every trait of the game: name, badge (good, cond = depends on something, mixed, bad) and effect.
+// Its picture is the symbol with the same code in /img/company/worker-icons.svg.
 const CO_TRAITS={
-  craftsman:['Craftsman','+3 production on products, −1 on raw goods'],laborer:['Laborer','+3 production on raw goods, −1 on products'],
-  specialist:['Specialist','+3 production on one product'],loner:['Loner','+100% output when working alone'],
-  sociable:['Sociable','+25% output for each coworker'],modest:['Modest','Asks for 15% less pay'],greedy:['Greedy','Asks for 20% more pay'],
-  loyal:['Loyal','Loses less happiness'],quickStudy:['Quick study','Gains experience twice as fast'],trainer:['Trainer','Coworkers can train twice a day'],luckyCharm:['Lucky charm','More luck'],
-  bandOfBrothers:['Band of brothers','+15% output for each male coworker'],girlPower:['Girl power','+15% output for each female coworker'],
-  oldFriends:['Old friends','+15% output next to a certain coworker'],comic:['Comic','Makes a little less with coworkers'],
-  veteran:['Veteran','+20% output after 30 days in one factory; a move starts it over'],
-  handy:['Handy','+40% output with a tool'],improviser:['Improviser','+25% output without a tool'],
-  cosmopolitan:['Cosmopolitan','+2 production for each foreign nationality in the team, up to +4'],
-  lateBloomer:['Late bloomer','+2 production for every 10 years past 40'],
-  rival:['Rival','+3 production when a coworker makes more, −1 when nobody does'],
-  primaDonna:['Prima donna','+20% output when paid more than every coworker, unhappy otherwise'],
-  mentor:['Mentor','+2 production for every weaker coworker, −1 for themselves'],
-  patriot:['Patriot','+2 production and more happiness in their homeland'],expat:['Expat','+2 production abroad'],
-  recruiter:['Recruiter','One more candidate for every factory you own'],foreman:['Foreman','+3 responsibility for every coworker'],
-  bully:['Bully','+2 production with coworkers, who lose 10 happiness'],gambler:['Gambler','−15% output, +3 luck'],
-  scavenger:['Scavenger','−25% output, finds twice the toolboxes'],nationalist:['Nationalist','Happier when half the team shares their nationality'],
-  statist:['Statist','+2 responsibility when income tax is 20% or more'],sweethearts:['Sweethearts','+20% output next to a certain coworker'],
-  homesick:['Homesick','Makes less outside their country'],xenophobe:['Xenophobe','Makes less with a foreign coworker'],
-  misogynist:['Misogynist','Makes less with women in the team']
+  handy:['Handy','cond','+40% output with a tool'],
+  improviser:['Improviser','cond','+25% output without a tool'],
+  nationalist:['Nationalist','cond','+10 happiness when coworkers share their nationality'],
+  xenophobe:['Xenophobe','bad','−2 production and −5 happiness with a foreign coworker'],
+  cosmopolitan:['Cosmopolitan','cond','+2 production for each foreign nationality in the team, up to +4'],
+  loner:['Loner','cond','+100% output and +5 happiness when working alone'],
+  sociable:['Sociable','cond','+25% output for each coworker, up to +50%. −10 happiness when alone'],
+  comic:['Comic','mixed','Coworkers get +10 happiness, −1 production for themselves'],
+  mentor:['Mentor','mixed','+2 production for every weaker coworker, −1 for themselves'],
+  foreman:['Foreman','mixed','Coworkers get +9 happiness'],
+  rival:['Rival','cond','+3 production when a coworker makes more, −1 when nobody does'],
+  primaDonna:['Prima donna','cond','+20% output when paid the most, −10 happiness otherwise'],
+  bully:['Bully','bad','+2 production with coworkers, who lose 10 happiness'],
+  envious:['Envious','bad','−5 happiness for each better paid coworker, down to −10'],
+  oldFriends:['Old friends','cond','+15% output next to a certain coworker'],
+  nemesis:['Nemesis','bad','−15% output next to a certain coworker'],
+  sweethearts:['Sweethearts','cond','+20% output next to a certain coworker'],
+  girlPower:['Girl power','cond','+15% output for each female coworker, up to +30%'],
+  bandOfBrothers:['Band of brothers','cond','+15% output for each male coworker, up to +30%'],
+  manHater:['Man hater','bad','−15% output for each male coworker, down to −30%'],
+  misogynist:['Misogynist','bad','−15% output for each female coworker, down to −30%'],
+  specialist:['Specialist','cond','+3 production and +5 happiness on one product'],
+  craftsman:['Craftsman','cond','+3 production on products, −1 on raw goods'],
+  laborer:['Laborer','cond','+3 production on raw goods, −1 on products'],
+  quickStudy:['Quick study','good','Gains experience twice as fast'],
+  stockpiler:['Stockpiler','good','Keeps their happiness when the storage is full'],
+  talksToMachines:['Talks to machines','good','The engine makes twice as much when they work alone'],
+  claustrophobe:['Claustrophobe','bad','−20% output at storage level 1 or 2'],
+  earlyBloomer:['Early bloomer','good','+6 production until age 30, then −2 every 10 years'],
+  veteran:['Veteran','good','+20% output after 30 days in one factory. A move starts it over'],
+  creatureOfHabit:['Creature of habit','bad','−30% output for 3 days after a move'],
+  diamondInTheRough:['Diamond in the rough','good','+1 to one stat every 10 days in one factory, up to +4'],
+  burnout:['Burnout','bad','−1 to every stat for each 20 days in one factory, down to −3'],
+  lateBloomer:['Late bloomer','good','+2 production for every 10 years past 40, up to +6'],
+  wornOut:['Worn out','bad','−2 production for every 10 years past 50, down to −6'],
+  patriot:['Patriot','cond','+2 production and +10 happiness in their homeland'],
+  homesick:['Homesick','bad','−2 production and −10 happiness outside their country'],
+  expat:['Expat','cond','+2 production abroad'],
+  taxShy:['Tax shy','bad','−1% output for each 1% of income tax, down to −30%'],
+  statist:['Statist','cond','+6 happiness when income tax is 20% or more'],
+  greedy:['Greedy','bad','Asks for 20% more pay'],
+  modest:['Modest','good','Asks for 15% less pay'],
+  climber:['Climber','bad','Asks for 2% more pay every week'],
+  loyal:['Loyal','mixed','Loses half as much happiness'],
+  flightRisk:['Flight risk','bad','May quit below 50 happiness instead of 30'],
+  anchor:['Anchor','mixed','Never quits, but −50% output at low happiness'],
+  gambler:['Gambler','mixed','+3 luck, −15% output'],
+  scavenger:['Scavenger','mixed','Twice the chance of toolboxes, −25% output'],
+  salvager:['Salvager','good','Finds toolboxes even when the storage is full'],
+  luckyCharm:['Lucky charm','good','Coworkers get +3 luck'],
+  jinx:['Jinx','bad','Coworkers get −2 luck'],
+  recruiter:['Recruiter','good','One more candidate search a day'],
+  trainer:['Trainer','good','Two more trainings a day for coworkers']
 };
 function coTraitName(code){return CO_TRAITS[code]?.[0]||String(code).replace(/([A-Z])/g,' $1').replace(/^./,c=>c.toUpperCase()).trim();}
 
@@ -492,7 +527,7 @@ function coProfitChart(factories,today){
 
 function coFactoryCard(factory,today,products,hasWorkers,{steps,state}){
   const card=ce('article','co-factory'+(factory.paused?' is-paused':today.profit<0?' co-card is-down':' co-card is-up')),head=ce('header'),name=ce('div','co-factory-name');
-  name.append(ce('strong','',factory.name||'Factory'),ce('span','',products[factory.itemCode].name+' · Engine level '+factory.engineLevel));
+  name.append(ce('strong','',factory.name||'Factory'),ce('span','',products[factory.itemCode].name+' · Engine '+factory.engineLevel+' · Storage '+factory.storageLevel+' · Break room '+factory.breakRoomLevel));
   const profit=ce('div','co-factory-profit');
   if(factory.paused)profit.append(ce('b','co-paused','Paused'));
   else profit.append(ce('b',today.profit<0?'is-loss':'',coSigned(today.profit)),ce('span','','per day'));
@@ -505,24 +540,69 @@ function coFactoryCard(factory,today,products,hasWorkers,{steps,state}){
   ['Source','Points','Earns','Wage','Profit'].forEach(text=>{const th=ce('th','',text);th.scope='col';headRow.append(th);});
   thead.append(headRow);table.append(thead,body);
   const addRow=(icon,first,cells)=>{const tr=ce('tr'),th=ce('th'),row=ce('div','co-source'),text=ce('div');th.scope='row';text.append(...first);row.append(coIcon(icon),text);th.append(row);tr.append(th);cells.forEach(([text,c])=>tr.append(ce('td',c||'',text)));body.append(tr);return tr;};
-  // A small bar under each profit, on one scale for the whole card.
-  const most=Math.max(...[today.engine.earns,today.manager,...today.workers.map(w=>Math.abs(w.profit))],.01);
+  // A small bar under each profit, on one scale for the table.
+  const most=Math.max(today.engine.earns,today.manager,.01);
   const addBar=(tr,value)=>{const bar=ce('i','co-bar '+(value<0?'is-down':'is-up'));bar.style.setProperty('--w',Math.abs(value)/most);tr.lastElementChild.append(bar);};
   addBar(addRow('engine',[ce('b','','Engine')],[[coNumber(today.engine.points,0)],[coNumber(today.engine.earns)],['—'],[coSigned(today.engine.earns)]]),today.engine.earns);
-  today.workers.forEach(({worker,points,earns,wage,profit:gain})=>{
-    const first=[ce('b','',worker.name)];
-    if(worker.traits.length){const traits=ce('small','',worker.traits.map(t=>coTraitName(t.code)).join(' · '));traits.title=worker.traits.map(t=>CO_TRAITS[t.code]?coTraitName(t.code)+': '+CO_TRAITS[t.code][1]:'').filter(Boolean).join('\n');first.push(traits);}
-    const step=steps.find(s=>s.worker?.id===worker.id||s.other?.id===worker.id);
-    const advice=coAdvice(worker,gain,step,state,products),line=ce('small','co-advice is-'+advice.type);
-    line.append(ce('b','',advice.label),advice.text);first.push(line);
-    addBar(addRow('worker',first,[[coNumber(points,0)],[coNumber(earns)],[coNumber(wage)],[coSigned(gain),gain<0?'is-loss':'']]),gain);
-  });
   if(today.manager)addBar(addRow('manager',[ce('b','','Manager')],[['—'],['—'],[coNumber(today.manager)],[coSigned(-today.manager),'is-loss']]),-today.manager);
   card.append(table);
+  if(today.workers.length){
+    const list=ce('div','co-workers');
+    today.workers.forEach(result=>list.append(coWorkerRow(result,coAdvice(result.worker,result.profit,steps.find(s=>s.worker?.id===result.worker.id||s.other?.id===result.worker.id),state,products),products)));
+    card.append(list);
+  }
   const free=factory.slots-factory.workers.length;
   if(!hasWorkers)card.append(ce('p','co-factory-note','Workers are hidden without your API token.'));
   else if(free>0)card.append(ce('p','co-factory-note',free===1?'1 empty worker slot':free+' empty worker slots'));
   return card;
+}
+
+function coGlyph(id){const icon=ce('span','co-glyph');icon.setAttribute('aria-hidden','true');icon.innerHTML='<svg viewBox="0 0 24 24"><use href="/img/company/worker-icons.svg#'+id+'"/></svg>';return icon;}
+// A small number with its picture; `label` is what the number means.
+function coStat(cls,glyph,label,text){const stat=ce('span',cls);stat.title=label;stat.append(coGlyph(glyph),ce('span','co-sr',label+' '),text);return stat;}
+
+// One worker: who they are, how they feel, what they earn, and the advice for them.
+function coWorkerRow({worker,points,earns,wage,profit:gain},advice,products){
+  const row=ce('section','co-worker is-'+advice.type+(gain<0?' is-down':'')),who=ce('div','co-worker-who'),stats=ce('div','co-worker-stats'),foot=ce('div','co-worker-foot');
+  if(worker.country)who.append(cflagNode(worker.country));
+  who.append(ce('strong','',worker.name));
+  if(worker.age!==null)who.append(coStat('co-age',worker.male?'gender-male':'gender-female',(worker.male?'Male':'Female')+', age',String(worker.age)));
+  const profit=ce('span','co-worker-profit'+(gain<0?' is-loss':''),coSigned(gain));profit.append(ce('small','',' per day'));who.append(profit);
+
+  if(worker.happiness!==null){
+    const mood=worker.happiness>=50?'happy':worker.happiness>=30?'neutral':'sad',value=Math.round(worker.happiness),bar=ce('i');
+    bar.style.width=Math.min(100,Math.max(0,value))+'%';
+    const happy=coStat('co-mood is-'+mood,'emoticon-'+mood,'Happiness',ce('b','',String(value))),track=ce('u');track.append(bar);happy.append(track);stats.append(happy);
+  }
+  stats.append(coStat('co-stat','pickaxe','Production',coNumber(worker.stat,0)));
+  if(worker.luck!==null)stats.append(coStat('co-stat is-luck','clover','Luck',coNumber(worker.luck,0)));
+  stats.append(ce('span','co-output',coSigned(worker.bonus,0)+'% output'));
+
+  // A press on a trait opens what it does, one at a time, so it works without a mouse.
+  const badges=ce('span','co-badges'),detail=ce('p','co-trait-text');detail.hidden=true;
+  worker.traits.forEach(trait=>{
+    const known=Object.hasOwn(CO_TRAITS,trait.code)?CO_TRAITS[trait.code]:null,name=coTraitName(trait.code);
+    const effect=known?trait.code==='specialist'&&products[trait.arg]?known[2].replace('one product',products[trait.arg].name):known[2]:'';
+    const badge=coButton('co-trait is-'+(known?known[1]:'plain'),'',()=>{
+      const open=badge.getAttribute('aria-expanded')!=='true';
+      badges.querySelectorAll('button').forEach(b=>b.setAttribute('aria-expanded',String(open&&b===badge)));
+      detail.className='co-trait-text is-'+(known?known[1]:'plain');detail.replaceChildren(ce('b','',name),effect&&' '+effect);detail.hidden=!open;
+    });
+    badge.setAttribute('aria-expanded','false');badge.setAttribute('aria-label',name);badge.title=effect?name+': '+effect:name;
+    badge.append(known?coGlyph(trait.code):ce('span','','?'));badges.append(badge);
+  });
+  const extras=ce('span','co-worker-extras');extras.append(badges);
+  const picture=worker.tool&&window.WarEraAssets?.itemIcon(worker.tool.code,{alt:'Tool',title:'Tool'+(worker.tool.bonus===null?'':' · +'+coNumber(worker.tool.bonus,0)+'% output')+(worker.tool.left===null?'':' · '+Math.round(worker.tool.left*100)+'% left'),className:'co-tool'});
+  if(picture){if(worker.tool.left!==null)picture.style.setProperty('--left',worker.tool.left);extras.append(picture);}
+  else if(!worker.tool)extras.append(ce('span','co-no-tool','No tool'));
+  stats.append(extras);
+
+  const line=ce('span','co-advice is-'+advice.type);line.append(ce('b','',advice.label));if(advice.text)line.append(advice.text);foot.append(line);
+  if(worker.mayQuit)foot.append(ce('span','co-flag is-bad','May quit'));
+  if(worker.retireInDays!==null&&worker.retireInDays<=7)foot.append(ce('span','co-flag is-warn',worker.retireInDays<1?'Retires today':'Retires in '+Math.ceil(worker.retireInDays)+(Math.ceil(worker.retireInDays)===1?' day':' days')));
+  if(worker.trainingsLeft>0)foot.append(ce('span','co-flag',worker.trainingsLeft+(worker.trainingsLeft===1?' training left':' trainings left')));
+  foot.append(ce('span','co-sum','Makes '+coNumber(points,0)+' points, earns '+coNumber(earns)+', wage '+coNumber(wage)));
+  row.append(who,stats,detail,foot);return row;
 }
 
 // The advice under every worker: a short label, and the reason where one helps.

@@ -453,13 +453,15 @@ function renderCompanies(data){
   const work=ce('div','co-work'),main=ce('section','co-panel co-main co-card'),aside=ce('aside','co-panel co-plan co-card'),plans=ce('div','co-plan-body');
   aside.append(plans);
   work.append(main,aside);moduleContent.append(work);
-  const grid=ce('div','co-factories');
+  const grid=ce('div','co-factories'),pack=coPack(grid);
+  if(hasWorkers){const saved=coSaveHistory(player.id,today);factories.forEach(f=>f.workers.forEach(w=>{w.days=saved[w.id];}));}
   main.append(coTitle('Factories','factory'),grid);
+  if(factories.some(f=>f.paused))main.append(coNote('Paused factories make nothing while you own more than your Companies skill allows.'));
 
   function draw(){
     const plan=coOptimize(factories,products,options);
     after.textContent=coNumber(sum('profit')+plan.gain);
-    grid.replaceChildren(...[...factories].sort((a,b)=>a.paused-b.paused).map(f=>coFactoryCard(f,today.get(f.id),products,hasWorkers,plan)));
+    grid.replaceChildren(...[...factories].sort((a,b)=>a.paused-b.paused).map(f=>coFactoryCard(f,today.get(f.id),products,hasWorkers,plan)));pack();
     coDrawPlan(plans,plan,products,options,data,draw);
   }
   draw();
@@ -527,82 +529,136 @@ function coProfitChart(factories,today){
 
 function coFactoryCard(factory,today,products,hasWorkers,{steps,state}){
   const card=ce('article','co-factory'+(factory.paused?' is-paused':today.profit<0?' co-card is-down':' co-card is-up')),head=ce('header'),name=ce('div','co-factory-name');
-  name.append(ce('strong','',factory.name||'Factory'),ce('span','',products[factory.itemCode].name+' · Engine '+factory.engineLevel+' · Storage '+factory.storageLevel+' · Break room '+factory.breakRoomLevel));
+  name.append(ce('strong','',factory.name||'Factory'),ce('span','',products[factory.itemCode].name));
   const profit=ce('div','co-factory-profit');
   if(factory.paused)profit.append(ce('b','co-paused','Paused'));
   else profit.append(ce('b',today.profit<0?'is-loss':'',coSigned(today.profit)),ce('span','','per day'));
   card.id='co-factory-'+factory.id;
   head.append(coItemIcon(factory.itemCode),name,profit);card.append(head);
-  if(factory.paused){card.append(ce('p','co-factory-note','It makes nothing while you own more factories than your Companies skill allows.'));return card;}
-  card.append(coTrend(coLastDays(factory,today,products),factory.name||'Factory'));
+  if(factory.paused)return card;
+  const levels=ce('div','co-levels'),level=(icon,label,value)=>{const n=ce('span','',String(value));n.title=label+' level '+value;n.prepend(coIcon(icon),ce('span','co-sr',label+' level '));levels.append(n);};
+  level('engine','Engine',factory.engineLevel);level('storage','Storage',factory.storageLevel);level('worker','Break room',factory.breakRoomLevel);
+  levels.append(ce('b','','Engine '+coSigned(today.engine.earns)+(today.manager?' · Manager '+coSigned(-today.manager):'')));
+  card.append(coTrend(coLastDays(factory,today,products),factory.name||'Factory'),levels);
   if(factory.full)card.append(ce('p','co-factory-note is-loss','Storage is full, so nothing is made until you empty it.'));
-  const table=ce('table'),body=ce('tbody'),headRow=ce('tr'),thead=ce('thead');
-  ['Source','Points','Earns','Wage','Profit'].forEach(text=>{const th=ce('th','',text);th.scope='col';headRow.append(th);});
-  thead.append(headRow);table.append(thead,body);
-  const addRow=(icon,first,cells)=>{const tr=ce('tr'),th=ce('th'),row=ce('div','co-source'),text=ce('div');th.scope='row';text.append(...first);row.append(coIcon(icon),text);th.append(row);tr.append(th);cells.forEach(([text,c])=>tr.append(ce('td',c||'',text)));body.append(tr);return tr;};
-  // A small bar under each profit, on one scale for the table.
-  const most=Math.max(today.engine.earns,today.manager,.01);
-  const addBar=(tr,value)=>{const bar=ce('i','co-bar '+(value<0?'is-down':'is-up'));bar.style.setProperty('--w',Math.abs(value)/most);tr.lastElementChild.append(bar);};
-  addBar(addRow('engine',[ce('b','','Engine')],[[coNumber(today.engine.points,0)],[coNumber(today.engine.earns)],['—'],[coSigned(today.engine.earns)]]),today.engine.earns);
-  if(today.manager)addBar(addRow('manager',[ce('b','','Manager')],[['—'],['—'],[coNumber(today.manager)],[coSigned(-today.manager),'is-loss']]),-today.manager);
-  card.append(table);
-  if(today.workers.length){
-    const list=ce('div','co-workers');
-    today.workers.forEach(result=>list.append(coWorkerRow(result,coAdvice(result.worker,result.profit,steps.find(s=>s.worker?.id===result.worker.id||s.other?.id===result.worker.id),state,products),products)));
-    card.append(list);
-  }
-  const free=factory.slots-factory.workers.length;
+  const list=ce('div','co-workers');
+  today.workers.forEach(result=>{const {worker,profit:gain}=result;list.append(coWorkerRow(result,coAdvice(worker,gain,steps.find(s=>s.worker?.id===worker.id||s.other?.id===worker.id),state,products),products,factory));});
+  if(hasWorkers)for(let i=factory.workers.length;i<factory.slots;i++)list.append(ce('p','co-slot','Empty worker slot'));
+  if(list.childElementCount)card.append(list);
   if(!hasWorkers)card.append(ce('p','co-factory-note','Workers are hidden without your API token.'));
-  else if(free>0)card.append(ce('p','co-factory-note',free===1?'1 empty worker slot':free+' empty worker slots'));
   return card;
+}
+// Lets every card start right under the one above it, instead of under the tallest of its row.
+function coPack(grid){
+  const fit=()=>[...grid.children].forEach(card=>{card.style.gridRowEnd='span '+Math.ceil(card.offsetHeight+12);});
+  const watch=new ResizeObserver(fit);
+  return ()=>{watch.disconnect();[...grid.children].forEach(card=>watch.observe(card));fit();};
+}
+
+/* The game gives no past output for a worker, so each visit saves today's in this browser. */
+const CO_HISTORY_KEY='sheikhdom.workerdays.';
+const CO_HISTORY_DAYS=30;
+function coDayKey(back=0){return new Date(Date.now()-back*86400000).toISOString().slice(0,10);}
+function coHistory(playerId){try{return JSON.parse(localStorage.getItem(CO_HISTORY_KEY+playerId))||{};}catch{return {};}}
+function coSaveHistory(playerId,today){
+  const old=coHistory(playerId),oldest=coDayKey(CO_HISTORY_DAYS-1),next={};
+  today.forEach(t=>t.workers.forEach(({worker,points})=>{
+    next[worker.id]={...Object.fromEntries(Object.entries(old[worker.id]||{}).filter(([day])=>day>=oldest)),[coDayKey()]:Math.round(points)};
+  }));
+  try{localStorage.setItem(CO_HISTORY_KEY+playerId,JSON.stringify(next));}catch{/* private mode: only today is shown */}
+  return next;
 }
 
 function coGlyph(id){const icon=ce('span','co-glyph');icon.setAttribute('aria-hidden','true');icon.innerHTML='<svg viewBox="0 0 24 24"><use href="/img/company/worker-icons.svg#'+id+'"/></svg>';return icon;}
 // A small number with its picture; `label` is what the number means.
 function coStat(cls,glyph,label,text){const stat=ce('span',cls);stat.title=label;stat.append(coGlyph(glyph),ce('span','co-sr',label+' '),text);return stat;}
 
-// One worker: who they are, how they feel, what they earn, and the advice for them.
-function coWorkerRow({worker,points,earns,wage,profit:gain},advice,products){
-  const row=ce('section','co-worker is-'+advice.type+(gain<0?' is-down':'')),who=ce('div','co-worker-who'),stats=ce('div','co-worker-stats'),foot=ce('div','co-worker-foot');
+function coWho(worker){
+  const who=ce('span','co-who');
   if(worker.country)who.append(cflagNode(worker.country));
   who.append(ce('strong','',worker.name));
   if(worker.age!==null)who.append(coStat('co-age',worker.male?'gender-male':'gender-female',(worker.male?'Male':'Female')+', age',String(worker.age)));
-  const profit=ce('span','co-worker-profit'+(gain<0?' is-loss':''),coSigned(gain));profit.append(ce('small','',' per day'));who.append(profit);
-
-  if(worker.happiness!==null){
-    const mood=worker.happiness>=50?'happy':worker.happiness>=30?'neutral':'sad',value=Math.round(worker.happiness),bar=ce('i');
-    bar.style.width=Math.min(100,Math.max(0,value))+'%';
-    const happy=coStat('co-mood is-'+mood,'emoticon-'+mood,'Happiness',ce('b','',String(value))),track=ce('u');track.append(bar);happy.append(track);stats.append(happy);
-  }
+  return who;
+}
+function coStats(worker){
+  const stats=ce('span','co-stats');
+  if(worker.happiness!==null){const mood=worker.happiness>=50?'happy':worker.happiness>=30?'neutral':'sad';stats.append(coStat('co-stat is-'+mood,'emoticon-'+mood,'Happiness',String(Math.round(worker.happiness))));}
   stats.append(coStat('co-stat','pickaxe','Production',coNumber(worker.stat,0)));
   if(worker.luck!==null)stats.append(coStat('co-stat is-luck','clover','Luck',coNumber(worker.luck,0)));
-  stats.append(ce('span','co-output',coSigned(worker.bonus,0)+'% output'));
+  return stats;
+}
+function coRetires(worker){
+  if(worker.retireInDays===null||worker.retireInDays>7)return '';
+  const days=Math.ceil(worker.retireInDays);return days<1?'Retires today':'Retires in '+days+(days===1?' day':' days');
+}
+// One worker in a factory card. A press opens everything else about them.
+function coWorkerRow(result,advice,products,factory){
+  const {worker,profit:gain}=result,row=coButton('co-worker'+(gain<0?' is-down':''),'',()=>coWorkerCard(result,advice,products,factory));
+  const stats=coStats(worker),warning=worker.mayQuit?'May quit':coRetires(worker);
+  row.setAttribute('aria-haspopup','dialog');
+  if(warning){const mark=ce('span','co-alert','!');mark.title=warning;mark.append(ce('span','co-sr',warning));stats.append(mark);}
+  stats.append(ce('b','co-pill is-'+advice.type,advice.label));
+  row.append(coWho(worker),stats);return row;
+}
 
-  // A press on a trait opens what it does, one at a time, so it works without a mouse.
-  const badges=ce('span','co-badges'),detail=ce('p','co-trait-text');detail.hidden=true;
+function coWorkerCard({worker,points,earns,wage,profit:gain},advice,products,factory){
+  const box=ce('dialog','co-dialog'),head=ce('header'),name=coWho(worker),body=ce('div','co-dialog-body');
+  const close=coButton('co-close','×',()=>box.close());close.setAttribute('aria-label','Close');
+  head.append(name,close);
+  const numbers=ce('div','co-dialog-numbers'),tile=(label,value,cls)=>{const n=ce('div',cls||'');n.append(ce('b','',value),ce('span','',label));numbers.append(n);};
+  tile('Profit per day',coSigned(gain),gain<0?'is-loss':'is-gain');tile('Output bonus',coSigned(worker.bonus,0)+'%');tile('Earns',coNumber(earns));tile('Wage',coNumber(wage));
+  const flags=ce('div','co-flags');
+  flags.append(ce('b','co-pill is-'+advice.type,advice.label));if(advice.text)flags.append(ce('span','',advice.text));
+  if(worker.mayQuit)flags.append(ce('span','co-flag is-bad','May quit'));
+  if(coRetires(worker))flags.append(ce('span','co-flag is-warn',coRetires(worker)));
+  if(worker.trainingsLeft>0)flags.append(ce('span','co-flag',worker.trainingsLeft+(worker.trainingsLeft===1?' training left':' trainings left')));
+  const where=ce('div','co-dialog-where');where.append(ce('span','',(factory.name||'Factory')+' · '+products[factory.itemCode].name),coStats(worker));
+  body.append(where,numbers,flags);
+
+  const traits=ce('ul','co-traits');
   worker.traits.forEach(trait=>{
-    const known=Object.hasOwn(CO_TRAITS,trait.code)?CO_TRAITS[trait.code]:null,name=coTraitName(trait.code);
-    const effect=known?trait.code==='specialist'&&products[trait.arg]?known[2].replace('one product',products[trait.arg].name):known[2]:'';
-    const badge=coButton('co-trait is-'+(known?known[1]:'plain'),'',()=>{
-      const open=badge.getAttribute('aria-expanded')!=='true';
-      badges.querySelectorAll('button').forEach(b=>b.setAttribute('aria-expanded',String(open&&b===badge)));
-      detail.className='co-trait-text is-'+(known?known[1]:'plain');detail.replaceChildren(ce('b','',name),effect&&' '+effect);detail.hidden=!open;
-    });
-    badge.setAttribute('aria-expanded','false');badge.setAttribute('aria-label',name);badge.title=effect?name+': '+effect:name;
-    badge.append(known?coGlyph(trait.code):ce('span','','?'));badges.append(badge);
+    const known=Object.hasOwn(CO_TRAITS,trait.code)?CO_TRAITS[trait.code]:null,li=ce('li'),badge=ce('span','co-trait is-'+(known?known[1]:'plain')),text=ce('div');
+    badge.append(known?coGlyph(trait.code):'?');
+    text.append(ce('b','',coTraitName(trait.code)));
+    if(known)text.append(ce('span','',trait.code==='specialist'&&products[trait.arg]?known[2].replace('one product',products[trait.arg].name):known[2]));
+    li.append(badge,text);traits.append(li);
   });
-  const extras=ce('span','co-worker-extras');extras.append(badges);
-  const picture=worker.tool&&window.WarEraAssets?.itemIcon(worker.tool.code,{alt:'Tool',title:'Tool'+(worker.tool.bonus===null?'':' · +'+coNumber(worker.tool.bonus,0)+'% output')+(worker.tool.left===null?'':' · '+Math.round(worker.tool.left*100)+'% left'),className:'co-tool'});
-  if(picture){if(worker.tool.left!==null)picture.style.setProperty('--left',worker.tool.left);extras.append(picture);}
-  else if(!worker.tool)extras.append(ce('span','co-no-tool','No tool'));
-  stats.append(extras);
+  const tool=ce('li'),toolText=ce('div'),picture=worker.tool&&window.WarEraAssets?.itemIcon(worker.tool.code,{title:false,alt:'',className:'co-tool'});
+  if(picture){
+    if(worker.tool.left!==null)picture.style.setProperty('--left',worker.tool.left);
+    toolText.append(ce('b','','Tool'),ce('span','',[worker.tool.bonus===null?'':'+'+coNumber(worker.tool.bonus,0)+'% output',worker.tool.left===null?'':Math.round(worker.tool.left*100)+'% left'].filter(Boolean).join(', ')));
+    tool.append(picture,toolText);traits.append(tool);
+  }else if(!worker.tool){toolText.append(ce('b','','No tool'));tool.append(ce('span','co-trait is-plain','–'),toolText);traits.append(tool);}
+  body.append(traits,coOutputChart(worker,points));
+  box.append(head,body);document.body.append(box);
+  box.addEventListener('click',event=>{if(event.target===box)box.close();});
+  box.addEventListener('close',()=>box.remove());
+  // The page's own back button must not leave the card open over another page.
+  window.addEventListener('popstate',()=>box.close(),{once:true});
+  box.showModal();
+}
 
-  const line=ce('span','co-advice is-'+advice.type);line.append(ce('b','',advice.label));if(advice.text)line.append(advice.text);foot.append(line);
-  if(worker.mayQuit)foot.append(ce('span','co-flag is-bad','May quit'));
-  if(worker.retireInDays!==null&&worker.retireInDays<=7)foot.append(ce('span','co-flag is-warn',worker.retireInDays<1?'Retires today':'Retires in '+Math.ceil(worker.retireInDays)+(Math.ceil(worker.retireInDays)===1?' day':' days')));
-  if(worker.trainingsLeft>0)foot.append(ce('span','co-flag',worker.trainingsLeft+(worker.trainingsLeft===1?' training left':' trainings left')));
-  foot.append(ce('span','co-sum','Makes '+coNumber(points,0)+' points, earns '+coNumber(earns)+', wage '+coNumber(wage)));
-  row.append(who,stats,detail,foot);return row;
+// Points a day over the last week or month, from the days saved in this browser.
+function coOutputChart(worker,points){
+  const box=ce('section','co-output'),head=ce('div','co-output-head'),switcher=ce('div','co-range'),plot=ce('div','co-days'),note=ce('p','co-factory-note');
+  const saved={...worker.days,[coDayKey()]:Math.round(points)};
+  const draw=count=>{
+    const days=Array.from({length:count},(_,i)=>coDayKey(count-1-i)),values=days.map(day=>saved[day]??null),known=values.filter(v=>v!==null),top=Math.max(...known,1);
+    switcher.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.value)===count)));
+    plot.className='co-days is-'+count;
+    plot.replaceChildren(...days.map((day,i)=>{
+      const value=values[i],col=ce('span',value===null?'is-empty':''),bar=ce('i'),label=new Date(day).toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'});
+      col.title=label+': '+(value===null?'not saved':value+' points');
+      bar.style.height=value===null?'3px':Math.max(3,value/top*100)+'%';col.append(bar);
+      if(count===7){if(value!==null)bar.append(ce('b','',String(value)));col.append(ce('small','',i===count-1?'Today':label));}
+      else if(i%7===1||i===count-1)col.append(ce('small','',i===count-1?'Today':label));
+      return col;
+    }));
+    plot.setAttribute('role','img');plot.setAttribute('aria-label','Points a day: '+days.map((day,i)=>day+' '+(values[i]??'not saved')).join(', '));
+    note.textContent='Average '+coNumber(known.reduce((a,b)=>a+b,0)/known.length,0)+' points a day. '+(known.length<count?known.length+' of '+count+' days saved: one for each day you open this page.':'');
+  };
+  [[7,'Week'],[30,'Month']].forEach(([count,label])=>{const b=coButton('',label,()=>draw(count));b.value=count;switcher.append(b);});
+  head.append(ce('h4','','Output per day'),switcher);box.append(head,plot,note);draw(7);return box;
 }
 
 // The advice under every worker: a short label, and the reason where one helps.

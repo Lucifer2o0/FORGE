@@ -217,6 +217,7 @@ function dayPlan(c){
    The top damage dealers (both sides merged) get one item each; the items are rolled like an elite case
    (uncommon 50%, rare 32%, epic 15%, legendary 2.5%, mythic 0.5%) and the best ones go to the top ranks.
    The rank a build reaches is read off the damage ladders of recently finished battles (/api/war-overview?view=spoils).
+   Your own damage joins the total too, so it adds items of its own.
    All the damage is assumed to land in one round: 75% of players fight in a single round of a battle (60 battles, 2026-12-27). */
 var SPOILS_ODDS = [['red',0.005],['yellow',0.025],['purple',0.15],['blue',0.32],['green',0.5]];   // best first
 function atLeast(n, p, r){   /* P(Binomial(n,p) >= r) */
@@ -252,9 +253,9 @@ function spoilsFor(dmg, c){
   if (!S || !S.samples || !S.samples.length || !(dmg > 0)) return null;
   var value = 0, items = 0, n = 0;
   S.samples.forEach(function(s){
-    var b = spoilsAt(s.battle.items, ladderRank(s.battle.ladder, dmg), c.market.tierValue);
+    var b = spoilsAt(Math.floor((s.battle.total + dmg) / S.battleDamagePerItem), ladderRank(s.battle.ladder, dmg), c.market.tierValue);
     var rv = 0, ri = 0;
-    s.rounds.forEach(function(rd){ var x = spoilsAt(rd.items, ladderRank(rd.ladder, dmg), c.market.tierValue); rv += x.value; ri += x.chance; });
+    s.rounds.forEach(function(rd){ var x = spoilsAt(Math.floor((rd.total + dmg) / S.roundDamagePerItem), ladderRank(rd.ladder, dmg), c.market.tierValue); rv += x.value; ri += x.chance; });
     if (s.rounds.length){ rv /= s.rounds.length; ri /= s.rounds.length; }
     value += b.value + rv; items += b.chance + ri; n++;
   });
@@ -1148,7 +1149,7 @@ function renderResult(r, c){
   [ 'Damage: ' + int(r.startDmg) + ' from full health and food at the start, ' + int(r.dmg - r.startDmg) + ' from regeneration (10%/h).',
     r.A != null ? stepText('Armor', r.A, r.effA) + ' · ' + stepText('Dodge', r.D, r.effD) + '. Armor and dodge = points ÷ (points + 40), in whole %.' : null,
     'Each hit wears 1% of the weapon, and 1% of the armor when not dodged. Worn-out gear gives back a third of its craft cost in scraps.',
-    'War spoils: every 200K damage in a round and 500K in the battle adds an item for the top damage dealers; your rank is estimated from recent battles, with all your damage in one round.',
+    'War spoils: every 200K damage in a round and 500K in the battle adds an item for the top damage dealers; your rank is estimated from recent battles, with your own damage added to them, all in one round.',
     'Gear prices are the median of recent sales with the same stats. ≈ marks stats with fewer than 3 recent sales: the price is estimated from the item\'s other sales.'
   ].filter(Boolean).forEach(function(x){ notes.appendChild(h('li',null,x)); });
   how.appendChild(notes);

@@ -18,7 +18,8 @@
       {key: 'units', tab: 'military-units', name: 'Military Units'},
       {key: 'alliances', tab: 'alliances', name: 'Alliances'}
     ]},
-    war: {title: 'War', line: 'Live battles around the world.', points: ['Who is ahead in every battle', 'Damage, latest hits and contracts', 'An analyzer for any battle']}
+    war: {title: 'War', line: 'Live battles around the world.', points: ['Who is ahead in every battle', 'Damage, latest hits and contracts', 'An analyzer for any battle']},
+    tracker: {title: 'Damage Tracker', line: 'What you did today or during your pill.', points: ['Your damage and the battles you fought in', 'If the pill made or lost you gold', 'Your damage on each of the last days']}
   };
 
   let current = null;

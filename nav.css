@@ -11,6 +11,7 @@
 .ni-build{--ni:url(/img/nav/build.svg)}
 .ni-community{--ni:url(/img/nav/community.svg)}
 .ni-war{--ni:url(/img/nav/war.svg)}
+.ni-tracker{--ni:url(/img/nav/tracker.svg)}
 .ni-units{--ni:url(/img/nav/units.svg)}
 .ni-alliances{--ni:url(/img/nav/alliances.svg)}
 .ni-stats{--ni:url(/img/nav/stats.svg)}
@@ -25,6 +26,20 @@ nav.main .ni{width:20px!important;height:20px}
   nav.main a{flex-direction:column;justify-content:center;gap:4px;min-height:54px}
   .top-nav .nav-dropdown .community-toggle .nav-caret{position:absolute;right:-5px;bottom:18px;margin:0}
 }
+
+/* Keeps six names on one line with the logo and the game link. */
+@media(min-width:1201px) and (max-width:1439px){
+  .topbar{gap:18px}
+  .top-nav{gap:14px}
+  .top-nav .nav-item,.top-nav .nav-item.community-toggle{font-size:15px;gap:7px;letter-spacing:.02em}
+  .topbar .game-link{padding:0 20px;font-size:15px}
+}
+@media(min-width:561px) and (max-width:760px){
+  .top-nav{gap:8px}
+  .top-nav .nav-item,.top-nav .nav-item.community-toggle{font-size:14px;gap:6px;letter-spacing:.02em}
+  nav.main{column-gap:10px;font-size:14px}
+}
+@media(max-width:560px){.top-nav>.nav-item,.top-nav .nav-item.community-toggle{padding-inline:4px;letter-spacing:.02em}}
 
 /* ---------- Section cards: only where there is a mouse ---------- */
 .nav-card{display:none}

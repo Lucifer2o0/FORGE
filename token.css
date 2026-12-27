@@ -5,7 +5,7 @@
 .co-token summary::-webkit-details-marker{display:none}
 .co-token summary:hover{color:var(--gold-hi)}
 .co-token summary:focus-visible{outline:2px solid var(--ember-light);outline-offset:2px}
-.co-chevron{flex:none;width:9px;height:9px;margin-right:4px;border-right:2px solid var(--ember-light);border-bottom:2px solid var(--ember-light);transform:translateY(-2px) rotate(45deg);transition:transform .2s ease}
+.co-chevron{flex:none;width:9px;height:9px;margin-inline-end:4px;border-right:2px solid var(--ember-light);border-bottom:2px solid var(--ember-light);transform:translateY(-2px) rotate(45deg);transition:transform .2s ease}
 .co-token[open] .co-chevron{transform:translateY(2px) rotate(225deg)}
 .co-token-body{display:grid;gap:9px;padding:4px 14px 14px}
 .co-token-row{display:flex;gap:9px}

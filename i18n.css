@@ -1,0 +1,32 @@
+/* The language button, the first-visit question and the right-to-left layout (i18n.js). */
+.lang-switch{
+  position:fixed;z-index:40;left:0;bottom:22px;min-width:44px;min-height:44px;padding:0 10px;
+  border:1px solid #A8834F;border-left:0;border-radius:0 10px 10px 0;background:#17110C;color:#F3DDB0;box-shadow:0 6px 20px rgba(0,0,0,.45);
+  font:600 13px 'IBM Plex Sans Arabic','Segoe UI',Tahoma,sans-serif;letter-spacing:0;cursor:pointer;transition:background .18s ease,color .18s ease;
+}
+.lang-switch:hover{background:#4A2110;color:#FFC48A}
+.lang-switch:focus-visible,.lang-dialog button:focus-visible{outline:2px solid #FF9C52;outline-offset:2px}
+.lang-dialog{
+  box-sizing:border-box;width:min(400px,calc(100vw - 32px));margin:auto;padding:28px 24px;border:1px solid #A8834F;border-radius:16px;
+  background:#17110C;color:#F2E8D5;box-shadow:0 24px 70px rgba(0,0,0,.7);font-family:'IBM Plex Sans Arabic','Segoe UI',Tahoma,sans-serif;letter-spacing:0;
+}
+.lang-dialog::backdrop{background:rgba(6,4,3,.82)}
+.lang-dialog form{display:grid;justify-items:center;gap:18px;margin:0}
+.lang-dialog p{display:grid;gap:4px;margin:0;text-align:center;font-size:18px;font-weight:600;color:#F3DDB0}
+.lang-dialog div{display:grid;grid-template-columns:1fr 1fr;gap:12px;width:100%;direction:ltr}
+.lang-dialog button{min-height:52px;border:1px solid #C8A57A;border-radius:10px;background:#241B13;color:#F2E8D5;font:600 17px 'IBM Plex Sans Arabic','Segoe UI',Tahoma,sans-serif;cursor:pointer}
+.lang-dialog button:hover{background:#4A2110;border-color:#FF9C52}
+
+@media(max-width:620px){.lang-switch{min-width:34px;padding:0 4px;font-size:12px}}
+
+/* ---------- Arabic ---------- */
+/* Letter spacing breaks the joined Arabic letters, and the display font is hard to read when small. */
+[data-ar],[lang=ar] #page-title{letter-spacing:0!important;font-family:'IBM Plex Sans Arabic','Segoe UI',Tahoma,sans-serif!important}
+:is(h1,h2)[data-ar],[lang=ar] #page-title{font-family:'Reem Kufi','IBM Plex Sans Arabic',Tahoma,sans-serif!important}
+[lang=ar] :is(input,select,textarea)::placeholder{letter-spacing:0}
+/* Numbers that count up, and number fields, keep their sign on the left. */
+[dir=rtl] :is(.home-stat b,.home-family-stat b,.community-bonus strong,.co-count,.res-sum b,.pick-card b,.stmt-tile b,input[type=number]){unicode-bidi:plaintext}
+[dir=rtl] .res-sum b{text-align:right}
+[dir=rtl] input[type=number]{text-align:right}
+/* Two sides of a battle, charts over time and the token field read left to right in both languages. */
+[dir=rtl] :is(.home-war-matchup,.home-war-bar,.home-war-percentages,.war-front-card .war-vs,.war-damage-wrap,.bt-hero-top,.bt-tug,.bt-pips,.bt-stage,.bt-picker-row,.co-trend,.co-columns,.co-days,.eco-spark,.co-token-field,.scale-ends,#scale){direction:ltr}

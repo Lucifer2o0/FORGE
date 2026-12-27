@@ -315,7 +315,7 @@ footer::before{opacity:.5}
 
 /* ---------- Unit page (tony, 2026-12-18): rank members by unit damage, bigger icons ---------- */
 .community-sort{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:6px 0 14px}
-.community-sort-label{font:600 11px 'IBM Plex Sans Arabic','Segoe UI',sans-serif;letter-spacing:.14em;color:var(--text-muted);margin-right:6px}
+.community-sort-label{font:600 11px 'IBM Plex Sans Arabic','Segoe UI',sans-serif;letter-spacing:.14em;color:var(--text-muted);margin-inline-end:6px}
 .community-sort-btn{
   min-height:40px;padding:0 20px;cursor:pointer;border:1px solid rgba(200,165,122,.22);background:rgba(20,15,11,.5);
   color:var(--accent-light);font:600 13px 'IBM Plex Sans Arabic','Segoe UI',sans-serif;letter-spacing:.08em;text-transform:uppercase;
@@ -337,7 +337,7 @@ footer::before{opacity:.5}
 .community-rank.top2{background:radial-gradient(circle,#C9C2B6 0 13px,transparent 14px)}
 .community-rank.top3{background:radial-gradient(circle,#D08A52 0 13px,transparent 14px)}
 /* Bigger icons, same style */
-.community-table td .community-cell-icon{flex:0 0 22px!important;width:22px!important;font-size:18px!important;margin-right:4px!important}
+.community-table td .community-cell-icon{flex:0 0 22px!important;width:22px!important;font-size:18px!important;margin-inline-end:4px!important}
 .community-table td>.community-cell-icon{display:inline-flex;vertical-align:-2px}
 .community-member img{width:42px!important;height:42px!important;border:1px solid rgba(200,165,122,.3)}
 .community-member strong{font-size:14px}

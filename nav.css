@@ -24,11 +24,11 @@ nav.main .ni{width:20px!important;height:20px}
   .top-nav .nav-icon.ni,nav.main .ni{display:block;width:20px!important;height:20px}
   .top-nav>.nav-item,.top-nav .nav-item.community-toggle{position:relative;flex-direction:column;justify-content:center;gap:4px;min-height:54px}
   nav.main a{flex-direction:column;justify-content:center;gap:4px;min-height:54px}
-  .top-nav .nav-dropdown .community-toggle .nav-caret{position:absolute;right:-5px;bottom:18px;margin:0}
+  .top-nav .nav-dropdown .community-toggle .nav-caret{position:absolute;inset-inline-end:-5px;bottom:18px;margin:0}
 }
 
 /* The first menu opens to the right, so it stays on the screen. */
-.top-nav #gear-menu .nav-dropdown-menu{left:0;right:auto}
+.top-nav #gear-menu .nav-dropdown-menu{inset-inline-start:0;inset-inline-end:auto}
 /* Keeps the header on one line now that Gear has an arrow too. */
 @media(min-width:1201px) and (max-width:1365px){.top-nav{gap:20px}.topbar .game-link{padding:0 22px}}
 
@@ -42,7 +42,7 @@ nav.main .ni{width:20px!important;height:20px}
     display:block;position:absolute;z-index:60;top:calc(100% + 8px);left:0;width:330px;padding:1px;cursor:pointer;
     background:linear-gradient(120deg,#C8A57A,#5A3A22 35%,#E3672E);
     clip-path:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px);
-    font-family:'IBM Plex Sans Arabic','Segoe UI',Tahoma,sans-serif;letter-spacing:0;text-align:left;
+    font-family:'IBM Plex Sans Arabic','Segoe UI',Tahoma,sans-serif;letter-spacing:0;text-align:start;
     animation:navCard .18s ease-out;
   }
   .nav-card-in{background:#17110C;clip-path:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px)}
@@ -70,8 +70,8 @@ nav.main .ni{width:20px!important;height:20px}
   .nav-card strong{font:700 21px/1.3 'Cinzel',Georgia,serif;color:#F3DDB0}
   .nav-card p{margin:0;font-size:16px;line-height:1.4;color:#F2E8D5}
   .nav-card ul{display:grid;gap:7px;margin:8px 0 0;padding:0;list-style:none}
-  .nav-card li{position:relative;padding-left:18px;font-size:14px;line-height:1.4;color:#CDBFA8}
-  .nav-card li::before{content:"";position:absolute;left:1px;top:7px;width:6px;height:6px;background:#E3672E;transform:rotate(45deg)}
+  .nav-card li{position:relative;padding-inline-start:18px;font-size:14px;line-height:1.4;color:#CDBFA8}
+  .nav-card li::before{content:"";position:absolute;inset-inline-start:1px;top:7px;width:6px;height:6px;background:#E3672E;transform:rotate(45deg)}
 }
 @keyframes navCard{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){.nav-card.is-open{animation:none}.nav-card-hex,.nav-card-name{transition:none}}

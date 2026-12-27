@@ -118,7 +118,8 @@ const assetsCard=document.querySelector('.assets-card');if(assetsCard)assetsCard
 document.querySelector('footer').hidden=false;
 if(home){loadHomeDashboard();return;}
 document.querySelector('#section-name').textContent=m.title.toUpperCase();
-document.querySelector('#page-title').innerHTML=m.title+' <span>'+m.sub+'</span>';
+const name=(m.title+' '+m.sub).trim(),shown=t(name);
+document.querySelector('#page-title').innerHTML=shown===name?m.title+' <span>'+m.sub+'</span>':shown.replace(/ (.*)/,' <span>$1</span>');
 document.querySelector('#page-desc').textContent=m.desc;
 document.querySelector('#module-kicker').textContent=m.kicker;
 document.querySelector('#module-title').textContent=m.module;
@@ -1125,7 +1126,7 @@ function btFlagRace(sides,round,battleId){
     c.textAlign='right';c.textBaseline='middle';
     for(let value=0;value<=top;value+=step){c.strokeStyle=value?'rgba(200,165,122,.09)':'rgba(200,165,122,.28)';c.beginPath();c.moveTo(left,y(value));c.lineTo(right,y(value));c.stroke();c.fillText(formatWarDamage(value),left-8,y(value));}
     c.textAlign='center';c.textBaseline='top';
-    [[180,'3m ago'],[120,'2m'],[60,'1m'],[0,'now']].forEach(([sec,text])=>{c.fillText(text,Math.max(left+14,x(now-sec*1000)),lower+9);});
+    [[180,'3m ago'],[120,'2m'],[60,'1m'],[0,'now']].forEach(([sec,text])=>{c.fillText(t(text),Math.max(left+14,x(now-sec*1000)),lower+9);});
     c.save();c.beginPath();c.rect(left,0,width,height);c.clip();
     [1,0].forEach(index=>{
       const times=[Math.max(from,shown[0].time)];shown.forEach(point=>{if(point.time>times[0]&&point.time<now)times.push(point.time);});times.push(now);

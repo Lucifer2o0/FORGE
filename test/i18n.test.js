@@ -24,6 +24,8 @@ test("a number is not a letter: words that end like a unit stay as they are", ()
   assert.equal(arabic("Golden fish"), null);
   assert.equal(arabic("8h"), "8 ساعة");
   assert.equal(arabic("3.57M"), null);
+  for (const damage of ["1M", "2M", "10M", "2B"]) assert.equal(arabic(damage), null);
+  assert.equal(arabic("1m"), "1 د");
   assert.equal(arabic("Fighting +146, factories −33"), "القتال \u2066+146\u2069، المصانع \u2066−33\u2069");
 });
 

@@ -32,6 +32,9 @@ nav.main .ni{width:20px!important;height:20px}
 /* Keeps the header on one line now that Gear has an arrow too. */
 @media(min-width:1201px) and (max-width:1365px){.top-nav{gap:20px}.topbar .game-link{padding:0 22px}}
 
+/* An open menu covers everything on the page, search suggestions (z-index 1000) included. */
+.topbar,header.top{position:relative;z-index:1001}
+
 /* ---------- Section cards: only where there is a mouse ---------- */
 .nav-card{display:none}
 @media(min-width:761px) and (hover:hover){

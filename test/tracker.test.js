@@ -5,7 +5,7 @@ import vm from "node:vm";
 
 // tracker.js is a plain page script, so it is run here for its calculation only.
 const page = vm.createContext({});
-vm.runInContext(readFileSync(new URL("../tracker.js", import.meta.url), "utf8"), page);
+for (const file of ["../company.js", "../tracker.js"]) vm.runInContext(readFileSync(new URL(file, import.meta.url), "utf8"), page);
 
 const market = {
   items: [
@@ -43,4 +43,18 @@ test("profit is what the hits earned minus what they used", () => {
 test("something without a price is named, not counted as free", () => {
   const result = page.trResult(data, { ...pill, battles: [{ battle, damage: 1000 }] }, { ...market, products: { ...market.products, cocain: undefined } }, "none");
   assert.deepEqual([...result.missing], ["Pill"]);
+});
+
+test("factories add their share of a day, or cost it when wages are higher", () => {
+  const factory = { itemCode: "lead", enginePoints: 240, managerCost: 0, workers: [] };
+  const company = { products: { lead: { avg: 0.1 } }, factories: [factory, { ...factory, paused: true }] };
+  const window = { ...pill, battles: [{ battle, damage: 1000 }] }, alone = page.trResult(data, window, market, "none");
+  const result = page.trResult(data, window, market, "none", company);
+  assert.ok(Math.abs(result.factories - 8) < 1e-9);   // 240 points x 0.1 in a day, 8 of 24 hours
+  assert.ok(Math.abs(result.net - alone.net - 8) < 1e-9);
+  assert.equal(result.fight, alone.net);
+  const losing = page.trResult(data, window, market, "none", { ...company, factories: [{ ...factory, managerCost: 2 }] });
+  assert.ok(Math.abs(losing.factories + 8) < 1e-9);
+  assert.equal(losing.income, alone.income);
+  assert.ok(Math.abs(losing.cost - alone.cost - 8) < 1e-9);
 });

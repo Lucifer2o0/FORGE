@@ -17,7 +17,7 @@ function trPrice(item,market){
 }
 // What the hits of one window earned and what they cost, in gold. A battle that is only partly inside the
 // window counts by its share of the damage. missing: names of what has no price.
-function trResult(data,current,market,food){
+function trResult(data,current,market,food,company=null){
   const missing=new Set(),earned=[],spent=[],gear=data.gear;
   const price=(value,name)=>{if(Number.isFinite(value)&&value>0)return value;missing.add(name);return 0;};
   const share=row=>row.damage/row.battle.total,sum=pick=>current.battles.reduce((total,row)=>total+pick(row.battle)*share(row),0);
@@ -41,8 +41,17 @@ function trResult(data,current,market,food){
       spent.push(['Food, about '+Math.round(count),used(count,food,TR_FOODS[food][0])]);
     }
   }
-  const total=list=>list.reduce((value,line)=>value+line[1],0);
-  return {earned,spent,income:total(earned),cost:total(spent),net:total(earned)-total(spent),missing:[...missing],gearKnown:Boolean(gear)};
+  const total=list=>list.reduce((value,line)=>value+line[1],0),fight=total(earned)-total(spent);
+  // Factories run all day, so the window gets its share of what they make in a day after wages (company.js).
+  let factories=null;
+  if(company){
+    const priced=company.factories.filter(factory=>company.products[factory.itemCode]);
+    if(priced.length<company.factories.length)missing.add('Some factories');
+    factories=priced.reduce((sum,factory)=>sum+coToday(factory,company.products).profit,0)*hours/24;
+    // Wages can be higher than the income: then the factories are a cost.
+    if(factories<0)spent.push(['Factories, after wages',-factories]);else earned.push(['Factories',factories]);
+  }
+  return {fight,factories,earned,spent,income:total(earned),cost:total(spent),net:total(earned)-total(spent),missing:[...missing],gearKnown:Boolean(gear)};
 }
 
 /* ---------- Page ---------- */
@@ -57,10 +66,14 @@ function renderTrackerStart(){
 }
 
 async function loadTracker(id){
-  const view=++viewId;let choice=null,timer=null,market,redraw=()=>{};
+  const view=++viewId;let choice=null,timer=null,market,company,redraw=()=>{};
   moduleContent.replaceChildren(ce('div','empty-state','Counting your damage…'));
   // Prices come on their own: the first time they can take a few seconds.
   getSuggestionData('/api/gear-market').catch(()=>null).then(prices=>{market=prices?.items?prices:null;if(view===viewId)redraw();});
+  // The token saved in this browser (Company Optimizer, Gear planner) adds the workers.
+  const token=savedToken(id);
+  fetch('/api/player-profile?view=factories&id='+encodeURIComponent(id)+(token?'&t=1':''),{headers:{Accept:'application/json',...(token?{'x-warera-token':token}:{})}})
+    .then(response=>response.ok?response.json():null).catch(()=>null).then(reply=>{company=reply?.factories?reply:null;if(view===viewId)redraw();});
   async function load(first){
     if(!first&&document.hidden)return;
     try{
@@ -69,7 +82,7 @@ async function loadTracker(id){
       if(first)savePlayer({id,username:data.player.username});
       // A pill that has ended since the last refresh leaves only the 24 hours.
       if(!data.windows[choice])choice=data.windows.pill?'pill':'day';
-      const draw=key=>{choice=key;renderTracker(data,market,key,draw);};
+      const draw=key=>{choice=key;renderTracker(data,market,company,key,draw);};
       redraw=()=>draw(choice);redraw();
     }catch(error){
       if(view!==viewId||!first)return;   // a failed refresh keeps the last numbers
@@ -80,7 +93,7 @@ async function loadTracker(id){
   await load(true);
 }
 
-function renderTracker(data,market,key,draw){
+function renderTracker(data,market,company,key,draw){
   const {player,windows}=data,current=windows[key],pill=windows.pill,focused=document.activeElement?.dataset?.window,foodFocused=document.activeElement?.id==='tr-food';
   const still=Boolean(moduleContent.querySelector('.tr-tabs'));   // a refresh does not play the bars again
   moduleContent.replaceChildren();
@@ -113,7 +126,7 @@ function renderTracker(data,market,key,draw){
   tile('Damage per hit',hits?formatWarDamage(current.damage/hits):'—');
   tile('Health now',data.health?Math.floor(data.health.now)+' / '+cfmt(data.health.max):'—');
   tile('Food now',data.hunger?Math.floor(data.hunger.now)+' / '+cfmt(data.hunger.max):'—');
-  top.append(head,tabs,trReport(data,market,key,()=>draw(key)),hero,strip);
+  top.append(head,tabs,trReport(data,market,company,key,()=>draw(key)),hero,strip);
   if(current.unsure)top.append(coNote('Up to '+formatWarDamage(current.unsure)+' of this may be from outside this time. You fought in the same round before or after it, and the game only shows the round’s total.'));
   if(data.incomplete)top.append(coNote('Some battles did not load, so the real number may be higher.'));
 
@@ -128,19 +141,21 @@ function renderTracker(data,market,key,draw){
 
 function trTitle(text,icon){const title=ce('h3','co-title'),picture=ce('span','ni ni-'+icon);picture.setAttribute('aria-hidden','true');title.append(picture,text);return title;}
 // Profit or loss of the chosen time, with every part of it.
-function trReport(data,market,key,redraw){
+function trReport(data,market,company,key,redraw){
   const current=data.windows[key],over=key==='pill'&&current.state==='debuff',box=ce('section','tr-report co-card');
   const title=trTitle(over?'Pill report':key==='pill'?'This pill so far':'Profit and loss','war');
-  if(!market){box.append(title,ce('p','tr-empty',market===null?'Prices are unavailable right now, so profit cannot be counted. Try again later.':'Loading prices…'));return box;}
+  if(market===undefined||company===undefined){box.append(title,ce('p','tr-empty','Counting your profit…'));return box;}
+  if(!market){box.append(title,ce('p','tr-empty','Prices are unavailable right now, so profit cannot be counted. Try again later.'));return box;}
   let food='steak';try{food=localStorage.getItem('sheikhdom.food')||food;}catch{/* private mode */}
   if(food!=='none'&&!TR_FOODS[food])food='steak';
-  const result=trResult(data,current,market,food),net=Math.round(result.net),loss=net<0;
+  const result=trResult(data,current,market,food,company),net=Math.round(result.net),loss=net<0;
   // Within 10% the estimated costs can flip the answer.
   const close=Math.abs(net)<=Math.max(result.income,result.cost)*.1;
   if(!close)box.classList.add(loss?'is-loss-card':'is-gain-card');
   const verdict=ce('div','tr-verdict'),lines=ce('div','tr-lines');
   verdict.append(title,ce('p','tr-word',close?'Too close to call, about '+(loss?'down':'up'):loss?'You lost about':'You made a profit of about'),ce('strong','tr-net',cfmt(Math.abs(net))+' gold'),
     ce('p','tr-when','Earned '+cfmt(Math.round(result.income))+', spent '+cfmt(Math.round(result.cost))));
+  if(result.factories!==null)verdict.append(ce('p','tr-when','Fighting '+coSigned(result.fight,0)+', factories '+coSigned(result.factories,0)));
   const live=current.battles.filter(row=>row.battle.isActive).length;
   if(live)verdict.append(ce('p','tr-when',(live===1?'1 battle is':live+' battles are')+' still live, so you may win more items.'));
   [['Earned',result.earned,result.income],['Spent',result.spent,result.cost]].forEach(([name,list,total])=>{
@@ -152,6 +167,12 @@ function trReport(data,market,key,redraw){
   select.addEventListener('change',()=>{try{localStorage.setItem('sheikhdom.food',select.value);}catch{/* private mode */}redraw();});
   pick.append(select);
   box.append(verdict,lines,pick,coNote('An estimate. Earned items and cases are counted at today’s market price. Ammo, gear wear and food are worked out from your hits and the gear you wear now, because the game does not show what you really used.'));
+  if(!company)box.append(coNote('Your factories did not load, so they are not counted.'));
+  else if(company.factories.length&&company.workers!=='ok'){
+    const link=ce('a','','Company Optimizer');link.href='/company-optimizer';
+    link.addEventListener('click',event=>{if(!isPlainClick(event))return;event.preventDefault();cgo('/company-optimizer');});
+    box.append(coNote('Factories: only the engines are counted. To add your workers and their wages, load your factories with your API token in the ',link,', then come back here.'));
+  }
   if(!result.gearKnown)box.append(coNote('Your gear did not load, so its cost is not counted.'));
   if(result.missing.length)box.append(coNote('Not counted, because there is no price: '+result.missing.join(', ')+'.'));
   return box;

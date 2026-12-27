@@ -8,7 +8,10 @@
   const CLOSE_DELAY = 140; // time to move from the name down to its card
   const canShow = window.matchMedia('(min-width:761px) and (hover:hover)');
   const sections = {
-    gear: {title: 'Gear Planner', line: 'The best gear for your fight and budget.', points: ['Starts from your real skills', 'Picks gear at today’s prices', 'Shows what a day costs and earns']},
+    gear: {title: 'Gear', line: 'Plan your fight, then see how it went.', points: ['The best gear for your skills and budget', 'Your damage today or during your pill', 'If the pill made or lost you gold'], links: [
+      {key: 'gear', tab: 'gear/', name: 'Gear Planner'},
+      {key: 'tracker', tab: 'tracker', name: 'Damage Tracker'}
+    ]},
     market: {title: 'Market', line: 'Live prices and factory profit.', points: ['Price of every item, with its change', 'Price history for each item', 'Which product earns the most']},
     build: {title: 'Build', line: 'Optimizers for your skills and factories.', points: ['Where to spend your skill points', 'What every factory and worker earns', 'Worker moves and products that earn more'], links: [
       {key: 'stats', tab: 'build', name: 'Stats Optimizer'},
@@ -18,8 +21,7 @@
       {key: 'units', tab: 'military-units', name: 'Military Units'},
       {key: 'alliances', tab: 'alliances', name: 'Alliances'}
     ]},
-    war: {title: 'War', line: 'Live battles around the world.', points: ['Who is ahead in every battle', 'Damage, latest hits and contracts', 'An analyzer for any battle']},
-    tracker: {title: 'Damage Tracker', line: 'What you did today or during your pill.', points: ['Your damage and the battles you fought in', 'If the pill made or lost you gold', 'Your damage on each of the last days']}
+    war: {title: 'War', line: 'Live battles around the world.', points: ['Who is ahead in every battle', 'Damage, latest hits and contracts', 'An analyzer for any battle']}
   };
 
   let current = null;
@@ -63,7 +65,7 @@
     link.href = '/' + item.tab;
     link.addEventListener('click', event => {
       // Inside the main site, reuse the menu's own link so the page does not reload.
-      const own = nav.querySelector('.nav-subitem[data-tab="' + item.tab + '"]');
+      const own = nav.querySelector('.nav-subitem[href="/' + item.tab + '"]');
       if (own && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
         event.preventDefault();
         own.click();

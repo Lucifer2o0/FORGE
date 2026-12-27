@@ -2,6 +2,7 @@ import { createAPIClient } from "@wareraprojects/api";
 import { getAllCountries, getFinishedRound, mapLimit, refuse } from "./_shared.js";
 import { loadBattleSpoils } from "./_battle-spoils.js";
 import { loadBattleBonus, validBonusQuery } from "./_battle-bonus.js";
+import { loadBattleSession } from "./_battle-session.js";
 import { getTeamFields } from "./_tournament-team.js";
 
 const api = createAPIClient({
@@ -36,7 +37,22 @@ export default async function handler(req, res) {
     res.setHeader("Allow", "GET");
     return send(res, 405, { error: "Method not allowed." });
   }
-  if (refuse(req, res, { params: ["view", "battle", "user"] })) return;
+  if (refuse(req, res, { params: ["view", "battle", "user"], cost: req.query?.view === "session" ? 4 : 1 })) return;
+
+  if (req.query?.view === "session") {
+    const userId = typeof req.query.user === "string" ? req.query.user.trim().toLowerCase() : "";
+    if (!/^[a-f0-9]{24}$/.test(userId)) return send(res, 400, { error: "A valid player ID is required." });
+    try {
+      const body = await loadBattleSession(api, userId);
+      return body ? send(res, 200, body) : send(res, 404, { error: "Player not found." });
+    } catch (error) {
+      const status = Number(error?.data?.httpStatus ?? error?.cause?.status);
+      if (status === 404) return send(res, 404, { error: "Player not found." });
+      if (status === 429) return send(res, 429, { error: "WarEra API rate limit reached. Please wait and try again." });
+      console.error("FORGE battle session failed:", error?.message ?? error);
+      return send(res, 502, { error: "Damage data is temporarily unavailable." });
+    }
+  }
 
   if (req.query?.view === "bonus") {
     const battleId = typeof req.query.battle === "string" ? req.query.battle.trim().toLowerCase() : "";

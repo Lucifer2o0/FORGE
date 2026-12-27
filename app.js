@@ -1,4 +1,4 @@
-const modules={home:{title:'Home',sub:'Sheikhdom',desc:'WarEra community toolkit.',kicker:'SHEIKHDOM',module:'Home',symbol:'✦',empty:'Welcome to Sheikhdom',detail:'Explore the Family tools and live game data.'},gear:{title:'Gear',sub:'Planner',desc:'The best gear for your fight at today\'s prices.',kicker:'GEAR WORKSPACE',module:'Gear planner',symbol:'⬡',empty:'Open the Gear planner',detail:'Use the original Gear Planner workspace.'},market:{title:'Market',sub:'',desc:'Live prices and factory profit.',kicker:'MARKET WORKSPACE',module:'Market overview',symbol:'◈',empty:'Market prices are loading',detail:'Live market prices from the WarEra API.'},build:{title:'Stats',sub:'Optimizer',desc:'Plan your skill points from your real profile.',kicker:'BUILD WORKSPACE',module:'Player build planner',symbol:'⌘',empty:'Look up your WarEra username to start',detail:'Choose War or Eco and analyze your skill allocation.'},'company-optimizer':{title:'Company',sub:'Optimizer',desc:'What every factory earns, and how to earn more.',kicker:'BUILD · COMPANIES',module:'Company optimizer',symbol:'⚙',empty:'Look up your WarEra username to start',detail:'Your factories and workers will appear here.'},player:{title:'Player',sub:'Profile',desc:'Find a public player profile and inspect available stats.',kicker:'PLAYER WORKSPACE',module:'Player profile',symbol:'◎',empty:'Search for a player to load their profile',detail:'Public profile data will appear here.'},'military-units':{title:'Military Units',sub:'',desc:'Units, members and damage.',kicker:'COMMUNITY · MILITARY UNITS',module:'Military unit directory',symbol:'⚑',empty:'Loading military units',detail:'Live military unit data from WarEra.'},alliances:{title:'Alliances',sub:'',desc:'Alliances and their countries.',kicker:'COMMUNITY · ALLIANCES',module:'Alliance directory',symbol:'◈',empty:'Loading alliances',detail:'Live alliance and country data from WarEra.'},country:{title:'Country',sub:'Intelligence',desc:'Live country stats.',kicker:'COMMUNITY · COUNTRY INTELLIGENCE',module:'Country profile',symbol:'🌍',empty:'Loading country data',detail:'Live country statistics from WarEra.'},war:{title:'War',sub:'',desc:'Live battles around the world.',kicker:'WAR WORKSPACE',module:'War overview',symbol:'✳',empty:'War analysis is being prepared',detail:'War and battle data will appear here.'},analyzer:{title:'Analyzer',sub:'Tools',desc:'Bring player and game information together for analysis.',kicker:'ANALYSIS WORKSPACE',module:'Analysis overview',symbol:'⌁',empty:'Choose a player to analyze',detail:'Analysis tools will appear here.'}};
+const modules={home:{title:'Home',sub:'Sheikhdom',desc:'WarEra community toolkit.',kicker:'SHEIKHDOM',module:'Home',symbol:'✦',empty:'Welcome to Sheikhdom',detail:'Explore the Family tools and live game data.'},gear:{title:'Gear',sub:'Planner',desc:'The best gear for your fight at today\'s prices.',kicker:'GEAR WORKSPACE',module:'Gear planner',symbol:'⬡',empty:'Open the Gear planner',detail:'Use the original Gear Planner workspace.'},market:{title:'Market',sub:'',desc:'Live prices and factory profit.',kicker:'MARKET WORKSPACE',module:'Market overview',symbol:'◈',empty:'Market prices are loading',detail:'Live market prices from the WarEra API.'},build:{title:'Stats',sub:'Optimizer',desc:'Plan your skill points from your real profile.',kicker:'BUILD WORKSPACE',module:'Player build planner',symbol:'⌘',empty:'Look up your WarEra username to start',detail:'Choose War or Eco and analyze your skill allocation.'},'company-optimizer':{title:'Company',sub:'Optimizer',desc:'What every factory earns, and how to earn more.',kicker:'BUILD · COMPANIES',module:'Company optimizer',symbol:'⚙',empty:'Look up your WarEra username to start',detail:'Your factories and workers will appear here.'},player:{title:'Player',sub:'Profile',desc:'Find a public player profile and inspect available stats.',kicker:'PLAYER WORKSPACE',module:'Player profile',symbol:'◎',empty:'Search for a player to load their profile',detail:'Public profile data will appear here.'},'military-units':{title:'Military Units',sub:'',desc:'Units, members and damage.',kicker:'COMMUNITY · MILITARY UNITS',module:'Military unit directory',symbol:'⚑',empty:'Loading military units',detail:'Live military unit data from WarEra.'},alliances:{title:'Alliances',sub:'',desc:'Alliances and their countries.',kicker:'COMMUNITY · ALLIANCES',module:'Alliance directory',symbol:'◈',empty:'Loading alliances',detail:'Live alliance and country data from WarEra.'},country:{title:'Country',sub:'Intelligence',desc:'Live country stats.',kicker:'COMMUNITY · COUNTRY INTELLIGENCE',module:'Country profile',symbol:'🌍',empty:'Loading country data',detail:'Live country statistics from WarEra.'},war:{title:'War',sub:'',desc:'Live battles around the world.',kicker:'WAR WORKSPACE',module:'War overview',symbol:'✳',empty:'War analysis is being prepared',detail:'War and battle data will appear here.'},tracker:{title:'Damage',sub:'Tracker',desc:'What you did in the last 24 hours, or during your pill.',kicker:'WAR WORKSPACE',module:'Damage tracker',symbol:'✳',empty:'Choose a player to begin',detail:''},analyzer:{title:'Analyzer',sub:'Tools',desc:'Bring player and game information together for analysis.',kicker:'ANALYSIS WORKSPACE',module:'Analysis overview',symbol:'⌁',empty:'Choose a player to analyze',detail:'Analysis tools will appear here.'}};
 // Goes up whenever the page area gets new content. A loader that finds a newer
 // number after its request belongs to a page the visitor already left, so it stops.
 let viewId=0;
@@ -127,6 +127,7 @@ if(key==='gear'){document.querySelector('#module-content').innerHTML='<iframe cl
 if(key==='gear'){const frame=document.querySelector('#module-content .gear-embedded-frame');window.addEventListener('message',function gearBridge(event){if(event.origin!==window.location.origin||!frame||frame.contentWindow!==event.source)return;if(event.data?.type==='sheikhdom-gear-height'){frame.style.height=Math.max(260,Number(event.data.height)||260)+'px';}else if(event.data?.type==='sheikhdom-gear-scroll'){const bar=document.querySelector('.topbar'),cover=bar&&getComputedStyle(bar).position==='sticky'?bar.offsetHeight:0;window.scrollTo({top:frame.getBoundingClientRect().top+window.scrollY+(Number(event.data.top)||0)-cover-12});}else if(event.data?.type==='sheikhdom-gear-navigate'&&typeof event.data.path==='string'){cgo(event.data.path);}});}
 if(key==='market')loadEcoPrices();
 if(key==='build')renderBuildStart();
+if(key==='tracker'){const trackId=new URLSearchParams(window.location.search).get('id');if(trackId)loadTracker(trackId);else renderTrackerStart();}
 if(key==='company-optimizer')renderCompanyStart();
 if(key==='war'){
 // Links to the old analyzer open the battle with its analysis.
@@ -1696,20 +1697,22 @@ function buildOptimize(mode,pool,locked,availableKeys){
   const e=eco[pool],w=war[pool-e.cost]||{levels:{},cost:0};let rest=pool-e.cost-w.cost;const l=loot[rest]||{levels:{},cost:0};
   return fill({...w.levels,...l.levels,...e.levels},e.cost+w.cost+l.cost);
 }
-function renderBuildStart(){
-  buildProfile=null;moduleContent.replaceChildren();
+function renderBuildStart(){buildProfile=null;renderPlayerGate('Type your WarEra username to load your skills.',loadBuildProfile);}
+// The first step of a player tool: find a player, then load(id). Also used by tracker.js.
+function renderPlayerGate(text,load,username=''){
+  moduleContent.replaceChildren();
   const gate=document.createElement('section');gate.className='build-lookup-gate';
   const copy=document.createElement('div');copy.className='build-gate-copy';
   const eyebrow=document.createElement('span');eyebrow.className='build-eyebrow';eyebrow.textContent='STEP 1';
   const title=document.createElement('h2');title.textContent='Start with a player';
-  const desc=document.createElement('p');desc.textContent='Type your WarEra username to load your skills.';
+  const desc=document.createElement('p');desc.textContent=text;
   copy.append(eyebrow,title,desc);
   const form=document.createElement('form');form.className='build-lookup-form';
   const label=document.createElement('label');label.textContent='WARERA USERNAME';
   const row=document.createElement('div');row.className='build-lookup-row';
-  const input=document.createElement('input');input.id='build-username';input.placeholder='Enter your in-game username';input.autocomplete='off';input.required=true;input.minLength=2;
+  const input=document.createElement('input');input.id='build-username';input.placeholder='Enter your in-game username';input.autocomplete='off';input.required=true;input.minLength=2;input.value=username;
   const button=document.createElement('button');button.type='submit';button.textContent='LOAD PLAYER ↗';
-  row.append(input,button);form.append(label,row);attachAutocomplete(input,{source:suggestPlayers,pick:player=>loadBuildProfile(player.id)});
+  row.append(input,button);form.append(label,row);attachAutocomplete(input,{source:suggestPlayers,pick:player=>load(player.id)});
   const results=document.createElement('div');results.id='build-player-results';results.className='build-player-results';
   form.addEventListener('submit',async e=>{
     e.preventDefault();const query=input.value.trim();if(query.length<2)return;
@@ -1721,13 +1724,13 @@ function renderBuildStart(){
       const matches=Array.isArray(data.results)?data.results:[];
       if(!matches.length){const msg=document.createElement('p');msg.className='build-lookup-message';msg.textContent='No matching player found. Check the username and try again.';results.append(msg);return;}
       const exact=matches.find(p=>(p.username||'').toLowerCase()===query.toLowerCase());
-      if(exact){await loadBuildProfile(exact.id);return;}
+      if(exact){await load(exact.id);return;}
       const hint=document.createElement('p');hint.className='build-lookup-message';hint.textContent='Choose the matching account from the results.';results.append(hint);
       matches.forEach(player=>{
         const pick=document.createElement('button');pick.type='button';pick.className='build-player-pick';
         const name=document.createElement('strong');name.textContent=player.username||'Player';
         const meta=document.createElement('span');meta.textContent='LEVEL '+(player.level??'—')+' · RANK '+(player.militaryRank??'—');
-        pick.append(name,meta);pick.addEventListener('click',()=>loadBuildProfile(player.id));results.append(pick);
+        pick.append(name,meta);pick.addEventListener('click',()=>load(player.id));results.append(pick);
       });
     }catch(error){if(view===viewId)showToast(error.message||'Player search failed.');}
     finally{button.disabled=false;button.textContent='LOAD PLAYER ↗';}

@@ -75,12 +75,8 @@ var STAT_TEXT = {
 /* Player: resolve to { username, avatarUrl, level, militaryRank, rankBonus (percent),
    skills: { attack, precision, criticalChance, criticalDamage, armor, dodge, health, hunger, lootChance } }
    skills must be the SKILL values only (without the gear the player is wearing now). */
-/* the player's own WarEra API token (optional): kept for this tab only, per player. It goes through our
-   server to WarEra to read their workers; the server does not store it and the reply is never cached */
-function tokenKey(id){ return 'sheikhdom.wtoken.' + id; }
-/* tokens saved for good by an older version of this page are removed */
-try { Object.keys(localStorage).forEach(function(k){ if (k.indexOf('sheikhdom.wtoken.') === 0) localStorage.removeItem(k); }); } catch(e){}
-function savedToken(id){ try { return sessionStorage.getItem(tokenKey(id)) || ''; } catch(e){ return ''; } }
+/* the player's own WarEra API token (optional) is kept in this browser, per player: savedToken and saveToken in autocomplete.js */
+var tokenUsed = '';   // the token the loaded companies came with
 function fetchProfile(id){
   var tok = savedToken(id), headers = { accept:'application/json' };
   if (tok) headers['x-warera-token'] = tok;
@@ -94,12 +90,13 @@ function tokenProblem(st){
 /* before a build: save or forget the token typed in the form, and reload the companies with it when it changed */
 function syncToken(){
   if (!PLAYER || !PLAYER.id || !$('wtoken')) return Promise.resolve();
-  var tok = $('wtoken').value.trim(), saved = savedToken(PLAYER.id);
-  if (tok === saved && (!tok || PLAYER.workers)) return Promise.resolve();
-  try { if (tok) sessionStorage.setItem(tokenKey(PLAYER.id), tok); else sessionStorage.removeItem(tokenKey(PLAYER.id)); } catch(e){}
-  return fetchProfile(PLAYER.id).then(function(r){ return r.json(); }).then(function(d){
+  var tok = $('wtoken').value.trim(), id = PLAYER.id;
+  if (tok === tokenUsed && (!tok || PLAYER.workers)) return Promise.resolve();
+  tokenUsed = tok; saveToken(id, tok);
+  return fetchProfile(id).then(function(r){ return r.json(); }).then(function(d){
     var n = d && d.profile ? normPlayer(d.profile) : null;
     if (n){ PLAYER.companies = n.companies; PLAYER.workers = n.workers; PLAYER.production = n.production; }
+    if (PLAYER.workers === 'rejected' || PLAYER.workers === 'other-player') saveToken(id, '');   // a wrong token is not kept
     setErr('wtoken-e', tokenProblem(PLAYER.workers)); showTokenError();
   }).catch(function(){ setErr('wtoken-e', tokenProblem('unavailable')); showTokenError(); });
 }
@@ -595,7 +592,7 @@ function showTokenError(){ if (!$('wtoken-e').hidden) $('tok-f').open = true; }
 
 function showPlayer(p){
   PLAYER = p;
-  if ($('wtoken')){ $('wtoken').value = p.id ? savedToken(p.id) : ''; setErr('wtoken-e', tokenProblem(p.workers)); showTokenError(); }
+  if ($('wtoken')){ $('wtoken').value = tokenUsed = savedToken(p.id); setErr('wtoken-e', tokenProblem(p.workers)); showTokenError(); }
   $('p-name').textContent = p.username;
   $('p-sub').textContent = 'Skills loaded';
   $('a-level').textContent = p.level || '–';
@@ -612,7 +609,7 @@ function showPlayer(p){
 function openPlayer(name){
   var btn = $('gate-btn'); setErr('gate-err',''); btn.disabled = true; btn.textContent = 'Loading…';
   loadPlayer(name).then(function(p){
-    try { localStorage.setItem('sheikhdom.player', name); } catch(e){}
+    savePlayer(p);
     showPlayer(p, false);
   }).catch(function(e){ setErr('gate-err', (e && e.message) || 'Could not load this player.'); })
     .then(function(){ btn.disabled = false; btn.textContent = 'Load player ↗'; });
@@ -1163,6 +1160,7 @@ $('change').addEventListener('click', function(){
   PLAYER = null; $('ws').hidden = true; $('gate').hidden = false; $('result').hidden = true;
   document.title = 'Gear Planner — Sheikhdom'; $('username').focus();
 });
+$('wtoken').addEventListener('input', function(){ if (PLAYER && !this.value.trim()) saveToken(PLAYER.id, ''); });
 $('setup').addEventListener('submit', function(e){
   e.preventDefault();
   if (!PLAYER) return;
@@ -1171,5 +1169,5 @@ $('setup').addEventListener('submit', function(e){
 
 var q = new URLSearchParams(location.search);
 if (q.get('player')){ $('username').value = q.get('player'); openPlayer(q.get('player')); }
-else { try { var last = localStorage.getItem('sheikhdom.player'); if (last) $('username').value = last; } catch(e){} }
+else { $('username').value = savedPlayer().username; }
 })();

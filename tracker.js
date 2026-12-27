@@ -53,8 +53,7 @@ function trLeft(iso){
 function trClock(iso){return new Date(iso).toLocaleString('en-GB',{weekday:'short',hour:'2-digit',minute:'2-digit'});}
 
 function renderTrackerStart(){
-  let name='';try{name=localStorage.getItem('sheikhdom.player')||'';}catch{/* private mode */}
-  renderPlayerGate('Type your WarEra username to see your damage today and during your pill.',id=>cgo('/tracker?id='+encodeURIComponent(id)),name);
+  renderPlayerGate('Type your WarEra username to see your damage today and during your pill.',id=>cgo('/tracker?id='+encodeURIComponent(id)));
 }
 
 async function loadTracker(id){
@@ -67,7 +66,7 @@ async function loadTracker(id){
     try{
       const response=await fetch('/api/war-overview?view=session&user='+encodeURIComponent(id),{headers:{Accept:'application/json'}});
       const data=await response.json();if(view!==viewId)return;if(!response.ok)throw new Error(data.error||'Could not load your damage.');
-      if(first)try{localStorage.setItem('sheikhdom.player',data.player.username||'');}catch{/* private mode */}
+      if(first)savePlayer({id,username:data.player.username});
       // A pill that has ended since the last refresh leaves only the 24 hours.
       if(!data.windows[choice])choice=data.windows.pill?'pill':'day';
       const draw=key=>{choice=key;renderTracker(data,market,key,draw);};

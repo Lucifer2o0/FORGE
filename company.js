@@ -234,16 +234,14 @@ function coUpgrades(factories,products,data,workers,today,goal){
 }
 
 /* ---------- Page ---------- */
-const CO_TOKEN_KEY='sheikhdom.wtoken.'; // same key as the Gear planner, for this tab only
-function coSavedToken(id){try{return sessionStorage.getItem(CO_TOKEN_KEY+id)||'';}catch{return '';}}
-function coSaveToken(id,token){try{if(token)sessionStorage.setItem(CO_TOKEN_KEY+id,token);else sessionStorage.removeItem(CO_TOKEN_KEY+id);}catch{/* private mode: used once */}}
 function coNumber(value,digits=1){return Number(value).toLocaleString(undefined,{minimumFractionDigits:digits,maximumFractionDigits:digits});}
 function coSigned(value,digits=1){return (value>0?'+':value<0?'−':'')+coNumber(Math.abs(value),digits);}
 function coButton(cls,text,onClick){const b=ce('button',cls,text);b.type='button';b.addEventListener('click',onClick);return b;}
 function coItemIcon(code,size='sm'){return window.WarEraAssets?.itemIcon(code,{size,title:false,alt:''})||'';}
-// The last name and token typed here, so they are still there after leaving the page or a refresh.
+// What is typed here but not loaded yet, so it is still there after leaving the page or a refresh. This tab only.
 const CO_ENTRY_KEY='sheikhdom.company';
-function coSavedEntry(){try{return JSON.parse(sessionStorage.getItem(CO_ENTRY_KEY))||{};}catch{return {};}}
+function coSavedEntry(){try{return JSON.parse(sessionStorage.getItem(CO_ENTRY_KEY))||savedPlayer();}catch{return savedPlayer();}}
+function coClearEntry(){try{sessionStorage.removeItem(CO_ENTRY_KEY);}catch{/* private mode */}}
 function coSaveEntry(entry){try{sessionStorage.setItem(CO_ENTRY_KEY,JSON.stringify(entry));}catch{/* private mode: kept until the page changes */}}
 const CO_ICONS={
   eyeOpen:'<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
@@ -330,7 +328,7 @@ const CO_TRAITS={
 function coTraitName(code){return CO_TRAITS[code]?.[0]||String(code).replace(/([A-Z])/g,' $1').replace(/^./,c=>c.toUpperCase()).trim();}
 
 function renderCompanyStart(openToken=false){
-  const saved=coSavedEntry();
+  const saved=coSavedEntry(),kept=savedToken(saved.id);
   moduleContent.replaceChildren();
   const gate=ce('section','build-lookup-gate co-gate co-card'),copy=ce('div','build-gate-copy'),scene=ce('img','co-scene');
   scene.src='/img/company-scene.svg';scene.alt='';scene.width=520;scene.height=260;
@@ -339,32 +337,33 @@ function renderCompanyStart(openToken=false){
   const row=ce('div','build-lookup-row'),input=ce('input');
   input.id='co-username';input.placeholder='Enter your in-game username';input.required=true;input.minLength=2;input.value=saved.username||'';
   row.append(input);
-  const more=ce('details','co-token');more.open=openToken||Boolean(saved.token);
+  const more=ce('details','co-token');more.open=openToken||Boolean(saved.token||kept);
   const summary=ce('summary');summary.append(ce('span','','Add your API token to see workers'),ce('i','co-chevron'));
   const tokenLabel=ce('label');tokenLabel.append(coIcon('key'),'WARERA API TOKEN');tokenLabel.htmlFor='co-token';
   const tokenRow=ce('div','co-token-row'),field=ce('div','co-token-field'),tokenInput=ce('input');
-  tokenInput.id='co-token';tokenInput.type='password';tokenInput.autocomplete='off';tokenInput.spellcheck=false;tokenInput.placeholder='wae_…';tokenInput.value=saved.token||'';
+  tokenInput.id='co-token';tokenInput.type='password';tokenInput.autocomplete='off';tokenInput.spellcheck=false;tokenInput.placeholder='wae_…';tokenInput.value=saved.token||kept;
   const eye=coButton('co-eye','',()=>{tokenInput.type=tokenInput.type==='password'?'text':'password';paintEye();});
   function paintEye(){const shown=tokenInput.type==='text';eye.replaceChildren(coIcon(shown?'eyeOpen':'eyeClosed'));eye.setAttribute('aria-label',shown?'Hide token':'Show token');eye.title=shown?'Hide token':'Show token';}
   paintEye();field.append(tokenInput,eye);
   const check=coButton('co-check','CHECK',checkToken),state=ce('p','co-token-state');state.setAttribute('role','status');
   tokenRow.append(field,check);
   const inner=ce('div','co-token-body');
-  inner.append(tokenLabel,tokenRow,state,ce('p','build-lookup-note','Copy it from the game. It stays here while this tab is open, and our server never stores it.'));
+  inner.append(tokenLabel,tokenRow,state,ce('p','build-lookup-note','Copy it from the game. It is saved in this browser only, never on our server. Clear the field to forget it.'));
   more.append(summary,inner);
   const button=ce('button','co-submit','LOAD FACTORIES ↗');button.type='submit';
   const results=ce('div','build-player-results');
   form.append(label,row,more,button,results);
 
   // Picking a name only fills it in, so there is still time to add the token.
-  let picked=saved.id?{id:saved.id,label:saved.username}:null,linked=saved.linked===true,checks=0;
-  const remember=()=>coSaveEntry({username:input.value.trim(),id:picked&&picked.label===input.value.trim()?picked.id:null,token:tokenInput.value.trim(),linked});
+  let picked=saved.id?{id:saved.id,label:saved.username}:null,linked=saved.token?saved.linked===true:Boolean(kept),checks=0,filled=kept;   // filled: the saved token put in the field, not typed
+  const fillToken=id=>{if(tokenInput.value===filled){tokenInput.value=filled=savedToken(id);linked=Boolean(filled);checks++;check.disabled=false;if(linked)showLinked();else setState('','');}};
+  const remember=()=>coSaveEntry({username:input.value.trim(),id:picked&&picked.label===input.value.trim()?picked.id:null,token:tokenInput.value===filled?'':tokenInput.value.trim(),linked});
   const setState=(kind,text)=>{state.className='co-token-state'+(kind?' is-'+kind:'');state.replaceChildren(...(kind==='ok'?[coIcon('check')]:[]),text);};
   const showLinked=()=>setState('ok','Profile Linked');
   if(linked&&tokenInput.value)showLinked();
-  attachAutocomplete(input,{source:suggestPlayers,delay:120,empty:'No player name starts with these letters.',pick:player=>{picked=player;remember();(more.open?tokenInput:button).focus();}});
+  attachAutocomplete(input,{source:suggestPlayers,delay:120,empty:'No player name starts with these letters.',pick:player=>{picked=player;fillToken(player.id);remember();(more.open?tokenInput:button).focus();}});
   input.addEventListener('input',()=>{remember();});
-  tokenInput.addEventListener('input',()=>{linked=false;checks++;check.disabled=false;setState('','');remember();});
+  tokenInput.addEventListener('input',()=>{if(!tokenInput.value.trim()&&picked){saveToken(picked.id,'');filled='';}linked=false;checks++;check.disabled=false;setState('','');remember();});
   // Enter in the token field checks the token instead of loading the page.
   tokenInput.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();checkToken();}});
 
@@ -379,13 +378,13 @@ function renderCompanyStart(openToken=false){
       const typed=input.value.trim(),owner=data.owner;
       if(data.state==='ok'&&owner&&typed&&!owner.username.toLowerCase().startsWith(typed.toLowerCase()))setState('bad','This token belongs to '+owner.username+', not '+typed+'.');
       else if(data.state==='ok'){
-        if(owner){picked={id:owner.id,label:owner.username};input.value=owner.username;}
+        if(owner){picked={id:owner.id,label:owner.username};input.value=owner.username;savePlayer(owner);saveToken(owner.id,token);filled=tokenInput.value;}
         linked=true;showLinked();remember();
       }else setState('bad',data.state==='rejected'?'The game refused this token. Copy it again from the game.':'The game did not answer. Try again in a moment.');
     }catch(error){if(run===checks)setState('bad',error.message||'The token could not be checked. Try again in a moment.');}
     finally{if(run===checks)check.disabled=false;}
   }
-  const load=player=>{picked={id:player.id,label:player.label||player.username};input.value=picked.label;remember();loadCompanies(player.id,tokenInput.value.trim());};
+  const load=player=>{picked={id:player.id,label:player.label||player.username};input.value=picked.label;fillToken(player.id);remember();loadCompanies(player.id,tokenInput.value.trim());};
   form.addEventListener('submit',async event=>{
     event.preventDefault();
     const query=input.value.trim(),view=viewId;if(query.length<2)return;
@@ -404,14 +403,17 @@ function renderCompanyStart(openToken=false){
   gate.append(copy,form);moduleContent.append(coSpark(gate));
 }
 
-async function loadCompanies(id,typedToken=''){
-  const view=++viewId,token=typedToken||coSavedToken(id);
+async function loadCompanies(id,token){
+  const view=++viewId;
   moduleContent.replaceChildren(ce('div','empty-state','Loading factories…'));
   try{
     const headers={Accept:'application/json'};if(token)headers['x-warera-token']=token;
     const response=await fetch('/api/player-profile?view=factories&id='+encodeURIComponent(id)+(token?'&t=1':''),{headers});
     const data=await response.json();if(view!==viewId)return;if(!response.ok)throw new Error(data.error||'Could not load the factories.');
-    if(data.workers==='ok'){coSaveToken(id,token);coSaveEntry({username:data.player.username,id,token,linked:true});}
+    savePlayer({id,username:data.player.username});
+    if(data.workers==='ok')saveToken(id,token);
+    else if(data.workers!=='unavailable'&&savedToken(id)===token)saveToken(id,'');   // a saved token the game no longer takes
+    if(data.workers==='ok'||!token)coClearEntry();   // a token that did not work stays in the form
     renderCompanies(data);
   }catch(error){if(view!==viewId)return;showToast(error.message||'Could not load the factories.');renderCompanyStart();}
 }
@@ -738,7 +740,7 @@ function coDrawPlan(aside,plan,products,options,data,redraw){
   if(data.workers!=='ok'){
     const messages={rejected:'The game refused this token. Check it and try again.','other-player':'This token belongs to another player.',unavailable:'The game did not answer with your token. Try again in a moment.'};
     const box=ce('div','co-locked');
-    box.append(ce('p','',messages[data.workers]||'Add your API token to see workers and where to move them.'),coButton('build-secondary-button','ADD API TOKEN',()=>{coSaveEntry({...coSavedEntry(),username:data.player.username,id:data.player.id});renderCompanyStart(true);}));
+    box.append(ce('p','',messages[data.workers]||'Add your API token to see workers and where to move them.'),coButton('build-secondary-button','ADD API TOKEN',()=>{renderCompanyStart(true);}));
     aside.append(box);
   }
   if(focused?.startsWith('co-'))document.getElementById(focused)?.focus();

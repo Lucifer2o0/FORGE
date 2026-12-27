@@ -3,6 +3,23 @@
 //   {label, meta, icons:[node], ...anything that pick(item) needs}
 // With `empty`, the list opens at once with "Searching…" and shows `empty` when nothing matches.
 
+// The last player loaded in a tool and each player's own WarEra API token, kept in this browser only
+// (localStorage). The server passes a token on to WarEra and never stores it.
+function savedPlayer(){
+  try{return {id:localStorage.getItem('sheikhdom.playerId')||'',username:localStorage.getItem('sheikhdom.player')||''};}
+  catch{return {id:'',username:''};}   // private mode
+}
+function savePlayer({id,username}){
+  if(!id||!username)return;
+  try{localStorage.setItem('sheikhdom.playerId',id);localStorage.setItem('sheikhdom.player',username);}catch{/* private mode */}
+}
+function savedToken(id){try{return id&&localStorage.getItem('sheikhdom.wtoken.'+id)||'';}catch{return '';}}
+// An empty token forgets the saved one.
+function saveToken(id,token){
+  if(!id)return;
+  try{if(token)localStorage.setItem('sheikhdom.wtoken.'+id,token);else localStorage.removeItem('sheikhdom.wtoken.'+id);}catch{/* private mode: used once */}
+}
+
 const suggestionCache=new Map();
 // The same address asked again within a minute reuses the first reply.
 function getSuggestionData(url){

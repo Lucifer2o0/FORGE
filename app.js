@@ -178,7 +178,7 @@ function renderPlayerPage(){
   const form=document.createElement('form');form.className='combat-search-form';
   const label=document.createElement('label');label.textContent='WARERA USERNAME';
   const row=document.createElement('div');row.className='search-row';
-  const input=document.createElement('input');input.placeholder='Enter player username';input.autocomplete='off';input.required=true;input.minLength=2;
+  const input=document.createElement('input');input.placeholder='Enter player username';input.autocomplete='off';input.required=true;input.minLength=2;input.value=savedPlayer().username;
   const button=document.createElement('button');button.type='submit';button.textContent='SEARCH PLAYER ↗';
   row.append(input,button);form.append(label,row);attachAutocomplete(input,{source:suggestPlayers,pick:player=>loadPlayerProfile(player.id)});
   form.addEventListener('submit',async event=>{
@@ -1699,7 +1699,7 @@ function buildOptimize(mode,pool,locked,availableKeys){
 }
 function renderBuildStart(){buildProfile=null;renderPlayerGate('Type your WarEra username to load your skills.',loadBuildProfile);}
 // The first step of a player tool: find a player, then load(id). Also used by tracker.js.
-function renderPlayerGate(text,load,username=''){
+function renderPlayerGate(text,load){
   moduleContent.replaceChildren();
   const gate=document.createElement('section');gate.className='build-lookup-gate';
   const copy=document.createElement('div');copy.className='build-gate-copy';
@@ -1710,7 +1710,7 @@ function renderPlayerGate(text,load,username=''){
   const form=document.createElement('form');form.className='build-lookup-form';
   const label=document.createElement('label');label.textContent='WARERA USERNAME';
   const row=document.createElement('div');row.className='build-lookup-row';
-  const input=document.createElement('input');input.id='build-username';input.placeholder='Enter your in-game username';input.autocomplete='off';input.required=true;input.minLength=2;input.value=username;
+  const input=document.createElement('input');input.id='build-username';input.placeholder='Enter your in-game username';input.autocomplete='off';input.required=true;input.minLength=2;input.value=savedPlayer().username;
   const button=document.createElement('button');button.type='submit';button.textContent='LOAD PLAYER ↗';
   row.append(input,button);form.append(label,row);attachAutocomplete(input,{source:suggestPlayers,pick:player=>load(player.id)});
   const results=document.createElement('div');results.id='build-player-results';results.className='build-player-results';
@@ -1745,7 +1745,7 @@ async function loadBuildProfile(id){
     const response=await fetch('/api/player-profile?id='+encodeURIComponent(id),{headers:{Accept:'application/json'}});
     const data=await response.json();
     if(view!==viewId)return;if(!response.ok)throw new Error(data.error||'Could not load player skills.');
-    buildProfile=data.profile;renderBuildProfile();
+    buildProfile=data.profile;savePlayer({id,username:data.profile.username});renderBuildProfile();
   }catch(error){if(view!==viewId)return;showToast(error.message||'Could not load player.');renderBuildStart();}
 }
 let buildLocks={};

@@ -244,16 +244,13 @@ function coSavedEntry(){try{return JSON.parse(sessionStorage.getItem(CO_ENTRY_KE
 function coClearEntry(){try{sessionStorage.removeItem(CO_ENTRY_KEY);}catch{/* private mode */}}
 function coSaveEntry(entry){try{sessionStorage.setItem(CO_ENTRY_KEY,JSON.stringify(entry));}catch{/* private mode: kept until the page changes */}}
 const CO_ICONS={
-  eyeOpen:'<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
-  eyeClosed:'<path d="M2.5 9.5c2 3.200 5.4 5.5 9.5 5.5s7.5-2.3 9.5-5.5"/><path d="m4.8 12.6-2 2.6M9.3 14.7l-.8 3.2M14.7 14.7l.8 3.2M19.2 12.6l2 2.6"/>',
+  ...TOKEN_ICONS,
   engine:'<circle cx="12" cy="12" r="3.2"/><path d="M12 3v3.5M12 17.5V21M3 12h3.5M17.5 12H21M5.6 5.6l2.5 2.5M15.9 15.9l2.5 2.5M18.4 5.6l-2.5 2.5M8.1 15.9l-2.5 2.5"/>',
   worker:'<circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c.6-4.200 3.5-6.5 7.5-6.5s6.9 2.300 7.5 6.5"/>',
   manager:'<rect x="3.5" y="8" width="17" height="11.5" rx="1.5"/><path d="M9 8V5h6v3M3.5 13h17"/>',
-  key:'<circle cx="8" cy="15.5" r="4.5"/><path d="M11.5 12.5 20 4M16 8l3 3"/>',
   info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.5v.01"/>',
   storage:'<path d="M3.5 8 12 3.5 20.5 8v8L12 20.5 3.5 16Z"/><path d="M3.5 8 12 12.5 20.5 8M12 12.5v8"/>',
   build:'<path d="M3.5 20.5V10l5.5 3.500V10l5.500 3.500V4h6v16.500ZM11 17h3"/>',
-  check:'<path d="m5 12.5 4.5 4.5L19 7.5"/>',
   move:'<path d="M4 12h15M13 6l6 6-6 6"/>',
   swap:'<path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4"/>',
   change:'<path d="M19.5 9A8 8 0 0 0 5 7.5L3.5 10M4.5 15A8 8 0 0 0 19 16.5l1.5-2.5M3.5 5v5h5M20.5 19v-5h-5"/>'
@@ -328,7 +325,7 @@ const CO_TRAITS={
 function coTraitName(code){return CO_TRAITS[code]?.[0]||String(code).replace(/([A-Z])/g,' $1').replace(/^./,c=>c.toUpperCase()).trim();}
 
 function renderCompanyStart(openToken=false){
-  const saved=coSavedEntry(),kept=savedToken(saved.id);
+  const saved=coSavedEntry();
   moduleContent.replaceChildren();
   const gate=ce('section','build-lookup-gate co-gate co-card'),copy=ce('div','build-gate-copy'),scene=ce('img','co-scene');
   scene.src='/img/company-scene.svg';scene.alt='';scene.width=520;scene.height=260;
@@ -337,54 +334,20 @@ function renderCompanyStart(openToken=false){
   const row=ce('div','build-lookup-row'),input=ce('input');
   input.id='co-username';input.placeholder='Enter your in-game username';input.required=true;input.minLength=2;input.value=saved.username||'';
   row.append(input);
-  const more=ce('details','co-token');more.open=openToken||Boolean(saved.token||kept);
-  const summary=ce('summary');summary.append(ce('span','','Add your API token to see workers'),ce('i','co-chevron'));
-  const tokenLabel=ce('label');tokenLabel.append(coIcon('key'),'WARERA API TOKEN');tokenLabel.htmlFor='co-token';
-  const tokenRow=ce('div','co-token-row'),field=ce('div','co-token-field'),tokenInput=ce('input');
-  tokenInput.id='co-token';tokenInput.type='password';tokenInput.autocomplete='off';tokenInput.spellcheck=false;tokenInput.placeholder='wae_…';tokenInput.value=saved.token||kept;
-  const eye=coButton('co-eye','',()=>{tokenInput.type=tokenInput.type==='password'?'text':'password';paintEye();});
-  function paintEye(){const shown=tokenInput.type==='text';eye.replaceChildren(coIcon(shown?'eyeOpen':'eyeClosed'));eye.setAttribute('aria-label',shown?'Hide token':'Show token');eye.title=shown?'Hide token':'Show token';}
-  paintEye();field.append(tokenInput,eye);
-  const check=coButton('co-check','CHECK',checkToken),state=ce('p','co-token-state');state.setAttribute('role','status');
-  tokenRow.append(field,check);
-  const inner=ce('div','co-token-body');
-  inner.append(tokenLabel,tokenRow,state,ce('p','build-lookup-note','Copy it from the game. It is saved in this browser only, never on our server. Clear the field to forget it.'));
-  more.append(summary,inner);
+  const tokens=tokenBox({title:'Add your API token to see workers',player:()=>({id:picked?.id,username:input.value.trim()}),onInput:()=>remember(),
+    onLinked:owner=>{if(owner){picked={id:owner.id,label:owner.username};input.value=owner.username;}remember();}});
   const button=ce('button','co-submit','LOAD FACTORIES ↗');button.type='submit';
   const results=ce('div','build-player-results');
-  form.append(label,row,more,button,results);
+  form.append(label,row,tokens.node,button,results);
 
   // Picking a name only fills it in, so there is still time to add the token.
-  let picked=saved.id?{id:saved.id,label:saved.username}:null,linked=saved.token?saved.linked===true:Boolean(kept),checks=0,filled=kept;   // filled: the saved token put in the field, not typed
-  const fillToken=id=>{if(tokenInput.value===filled){tokenInput.value=filled=savedToken(id);linked=Boolean(filled);checks++;check.disabled=false;if(linked)showLinked();else setState('','');}};
-  const remember=()=>coSaveEntry({username:input.value.trim(),id:picked&&picked.label===input.value.trim()?picked.id:null,token:tokenInput.value===filled?'':tokenInput.value.trim(),linked});
-  const setState=(kind,text)=>{state.className='co-token-state'+(kind?' is-'+kind:'');state.replaceChildren(...(kind==='ok'?[coIcon('check')]:[]),text);};
-  const showLinked=()=>setState('ok','Profile Linked');
-  if(linked&&tokenInput.value)showLinked();
-  attachAutocomplete(input,{source:suggestPlayers,delay:120,empty:'No player name starts with these letters.',pick:player=>{picked=player;fillToken(player.id);remember();(more.open?tokenInput:button).focus();}});
+  let picked=saved.id?{id:saved.id,label:saved.username}:null;
+  const remember=()=>coSaveEntry({username:input.value.trim(),id:picked&&picked.label===input.value.trim()?picked.id:null,token:tokens.typed,linked:tokens.linked});
+  tokens.fill(saved.id);if(saved.token)tokens.draft(saved.token,saved.linked===true);
+  tokens.node.open=openToken||Boolean(tokens.token);
+  attachAutocomplete(input,{source:suggestPlayers,delay:120,empty:'No player name starts with these letters.',pick:player=>{picked=player;tokens.fill(player.id);remember();(tokens.node.open?tokens.input:button).focus();}});
   input.addEventListener('input',()=>{remember();});
-  tokenInput.addEventListener('input',()=>{if(!tokenInput.value.trim()&&picked){saveToken(picked.id,'');filled='';}linked=false;checks++;check.disabled=false;setState('','');remember();});
-  // Enter in the token field checks the token instead of loading the page.
-  tokenInput.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();checkToken();}});
-
-  async function checkToken(){
-    const token=tokenInput.value.trim(),run=++checks;
-    if(!token){setState('bad','Paste your API token first.');tokenInput.focus();return;}
-    linked=false;check.disabled=true;setState('','Checking…');
-    try{
-      const response=await fetch('/api/player-profile?view=token&t=1',{headers:{Accept:'application/json','x-warera-token':token}});
-      const data=await response.json();if(run!==checks||!form.isConnected)return;
-      if(!response.ok)throw new Error(data.error);
-      const typed=input.value.trim(),owner=data.owner;
-      if(data.state==='ok'&&owner&&typed&&!owner.username.toLowerCase().startsWith(typed.toLowerCase()))setState('bad','This token belongs to '+owner.username+', not '+typed+'.');
-      else if(data.state==='ok'){
-        if(owner){picked={id:owner.id,label:owner.username};input.value=owner.username;savePlayer(owner);saveToken(owner.id,token);filled=tokenInput.value;}
-        linked=true;showLinked();remember();
-      }else setState('bad',data.state==='rejected'?'The game refused this token. Copy it again from the game.':'The game did not answer. Try again in a moment.');
-    }catch(error){if(run===checks)setState('bad',error.message||'The token could not be checked. Try again in a moment.');}
-    finally{if(run===checks)check.disabled=false;}
-  }
-  const load=player=>{picked={id:player.id,label:player.label||player.username};input.value=picked.label;fillToken(player.id);remember();loadCompanies(player.id,tokenInput.value.trim());};
+  const load=player=>{picked={id:player.id,label:player.label||player.username};input.value=picked.label;tokens.fill(player.id);remember();loadCompanies(player.id,tokens.token);};
   form.addEventListener('submit',async event=>{
     event.preventDefault();
     const query=input.value.trim(),view=viewId;if(query.length<2)return;
@@ -738,9 +701,8 @@ function coDrawPlan(aside,plan,products,options,data,redraw){
     if(fixed.size)aside.append(coNote('Teams with '+[...fixed].join(', ')+' stay together: what a move does to that trait is not known.'));
   }
   if(data.workers!=='ok'){
-    const messages={rejected:'The game refused this token. Check it and try again.','other-player':'This token belongs to another player.',unavailable:'The game did not answer with your token. Try again in a moment.'};
     const box=ce('div','co-locked');
-    box.append(ce('p','',messages[data.workers]||'Add your API token to see workers and where to move them.'),coButton('build-secondary-button','ADD API TOKEN',()=>{renderCompanyStart(true);}));
+    box.append(ce('p','',TOKEN_PROBLEMS[data.workers]||'Add your API token to see workers and where to move them.'),coButton('build-secondary-button','ADD API TOKEN',()=>{renderCompanyStart(true);}));
     aside.append(box);
   }
   if(focused?.startsWith('co-'))document.getElementById(focused)?.focus();

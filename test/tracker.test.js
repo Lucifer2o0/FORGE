@@ -5,7 +5,7 @@ import vm from "node:vm";
 
 // tracker.js is a plain page script, so it is run here for its calculation only.
 const page = vm.createContext({});
-for (const file of ["../company.js", "../tracker.js"]) vm.runInContext(readFileSync(new URL(file, import.meta.url), "utf8"), page);
+for (const file of ["../token.js", "../company.js", "../tracker.js"]) vm.runInContext(readFileSync(new URL(file, import.meta.url), "utf8"), page);
 
 const market = {
   items: [

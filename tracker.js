@@ -70,19 +70,36 @@ async function loadTracker(id){
   moduleContent.replaceChildren(ce('div','empty-state','Counting your damage…'));
   // Prices come on their own: the first time they can take a few seconds.
   getSuggestionData('/api/gear-market').catch(()=>null).then(prices=>{market=prices?.items?prices:null;if(view===viewId)redraw();});
-  // The token saved in this browser (Company Optimizer, Gear planner) adds the workers.
-  const token=savedToken(id);
-  fetch('/api/player-profile?view=factories&id='+encodeURIComponent(id)+(token?'&t=1':''),{headers:{Accept:'application/json',...(token?{'x-warera-token':token}:{})}})
-    .then(response=>response.ok?response.json():null).catch(()=>null).then(reply=>{company=reply?.factories?reply:null;if(view===viewId)redraw();});
+  // The token saved in this browser adds the workers to the factories.
+  const tokens=tokenBox({title:'Add your API token to count workers',player:()=>({id,username}),onLinked:loadFactories,onInput:()=>{if(!tokens.token)loadFactories();}});
+  let username='',asked=0;
+  async function loadFactories(){
+    const token=tokens.token,run=++asked;let reply=null;
+    try{
+      const response=await fetch('/api/player-profile?view=factories&id='+encodeURIComponent(id)+(token?'&t=1':''),{headers:{Accept:'application/json',...(token?{'x-warera-token':token}:{})}});
+      if(response.ok)reply=await response.json();
+    }catch{/* said in the report */}
+    if(view!==viewId||run!==asked)return;
+    company=reply?.factories?reply:company??null;
+    if(token&&reply?.factories&&token===tokens.token){
+      if(reply.workers==='ok'){saveToken(id,token);tokens.accept();}
+      else{if(reply.workers!=='unavailable')saveToken(id,'');tokens.reject(TOKEN_PROBLEMS[reply.workers]);}
+    }
+    redraw();
+  }
+  tokens.fill(id);tokens.node.open=Boolean(tokens.token);loadFactories();
   async function load(first){
-    if(!first&&document.hidden)return;
+    if(!first&&(document.hidden||document.activeElement===tokens.input))return;   // not while a token is typed
     try{
       const response=await fetch('/api/war-overview?view=session&user='+encodeURIComponent(id),{headers:{Accept:'application/json'}});
       const data=await response.json();if(view!==viewId)return;if(!response.ok)throw new Error(data.error||'Could not load your damage.');
-      if(first)savePlayer({id,username:data.player.username});
+      username=data.player.username;if(first)savePlayer({id,username});
       // A pill that has ended since the last refresh leaves only the 24 hours.
       if(!data.windows[choice])choice=data.windows.pill?'pill':'day';
-      const draw=key=>{choice=key;renderTracker(data,market,company,key,draw);};
+      const draw=key=>{
+        const focused=document.activeElement;choice=key;renderTracker(data,market,company,tokens.node,key,draw);
+        if(tokens.node.contains(focused))focused.focus({preventScroll:true});
+      };
       redraw=()=>draw(choice);redraw();
     }catch(error){
       if(view!==viewId||!first)return;   // a failed refresh keeps the last numbers
@@ -93,7 +110,7 @@ async function loadTracker(id){
   await load(true);
 }
 
-function renderTracker(data,market,company,key,draw){
+function renderTracker(data,market,company,tokenNode,key,draw){
   const {player,windows}=data,current=windows[key],pill=windows.pill,focused=document.activeElement?.dataset?.window,foodFocused=document.activeElement?.id==='tr-food';
   const still=Boolean(moduleContent.querySelector('.tr-tabs'));   // a refresh does not play the bars again
   moduleContent.replaceChildren();
@@ -126,7 +143,7 @@ function renderTracker(data,market,company,key,draw){
   tile('Damage per hit',hits?formatWarDamage(current.damage/hits):'—');
   tile('Health now',data.health?Math.floor(data.health.now)+' / '+cfmt(data.health.max):'—');
   tile('Food now',data.hunger?Math.floor(data.hunger.now)+' / '+cfmt(data.hunger.max):'—');
-  top.append(head,tabs,trReport(data,market,company,key,()=>draw(key)),hero,strip);
+  top.append(head,tabs,trReport(data,market,company,tokenNode,key,()=>draw(key)),hero,strip);
   if(current.unsure)top.append(coNote('Up to '+formatWarDamage(current.unsure)+' of this may be from outside this time. You fought in the same round before or after it, and the game only shows the round’s total.'));
   if(data.incomplete)top.append(coNote('Some battles did not load, so the real number may be higher.'));
 
@@ -141,7 +158,7 @@ function renderTracker(data,market,company,key,draw){
 
 function trTitle(text,icon){const title=ce('h3','co-title'),picture=ce('span','ni ni-'+icon);picture.setAttribute('aria-hidden','true');title.append(picture,text);return title;}
 // Profit or loss of the chosen time, with every part of it.
-function trReport(data,market,company,key,redraw){
+function trReport(data,market,company,tokenNode,key,redraw){
   const current=data.windows[key],over=key==='pill'&&current.state==='debuff',box=ce('section','tr-report co-card');
   const title=trTitle(over?'Pill report':key==='pill'?'This pill so far':'Profit and loss','war');
   if(market===undefined||company===undefined){box.append(title,ce('p','tr-empty','Counting your profit…'));return box;}
@@ -168,13 +185,10 @@ function trReport(data,market,company,key,redraw){
   pick.append(select);
   box.append(verdict,lines,pick,coNote('An estimate. Earned items and cases are counted at today’s market price. Ammo, gear wear and food are worked out from your hits and the gear you wear now, because the game does not show what you really used.'));
   if(!company)box.append(coNote('Your factories did not load, so they are not counted.'));
-  else if(company.factories.length&&company.workers!=='ok'){
-    const link=ce('a','','Company Optimizer');link.href='/company-optimizer';
-    link.addEventListener('click',event=>{if(!isPlainClick(event))return;event.preventDefault();cgo('/company-optimizer');});
-    box.append(coNote('Factories: only the engines are counted. To add your workers and their wages, load your factories with your API token in the ',link,', then come back here.'));
-  }
+  else if(company.factories.length&&company.workers!=='ok')box.append(coNote('Factories: only the engines are counted. Add your API token to count your workers and their wages.'));
   if(!result.gearKnown)box.append(coNote('Your gear did not load, so its cost is not counted.'));
   if(result.missing.length)box.append(coNote('Not counted, because there is no price: '+result.missing.join(', ')+'.'));
+  if(company?.factories.length)box.append(tokenNode);
   return box;
 }
 

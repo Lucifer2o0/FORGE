@@ -1,7 +1,6 @@
 /* Company Optimizer (/company-optimizer). Builds on the Build planner's gate, buttons and identity. */
 /* Green and red were checked for contrast and colour blindness on the dark panels. */
 #module-content{--co-up:#35B57C;--co-down:#E0503F}
-.co-icon svg{display:block;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 /* Lit cards: an ember edge. The start card also has a spark that runs around it (coSpark in company.js). */
 .main:has(.co-card){overflow-x:clip}
 .main-card:has(.co-card){padding:0!important;border-color:transparent!important;background:none!important;box-shadow:none!important}
@@ -23,29 +22,7 @@
 .co-gate .build-gate-copy p{font-size:15px}
 .co-gate .build-lookup-form label{display:flex;align-items:center;gap:7px;font:600 12px 'IBM Plex Sans Arabic',sans-serif;letter-spacing:.08em;color:var(--text-muted)}
 .co-gate .build-lookup-form{gap:12px}
-.co-token{border:1px solid rgba(200,165,122,.2);background:rgba(13,11,9,.5)}
-.co-token summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;padding:0 14px;cursor:pointer;list-style:none;color:var(--accent-light);font-size:15px}
-.co-token summary::-webkit-details-marker{display:none}
-.co-token summary:hover{color:var(--gold-hi)}
-.co-token summary:focus-visible{outline:2px solid var(--ember-light);outline-offset:2px}
-.co-chevron{flex:none;width:9px;height:9px;margin-right:4px;border-right:2px solid var(--ember-light);border-bottom:2px solid var(--ember-light);transform:translateY(-2px) rotate(45deg);transition:transform .2s ease}
-.co-token[open] .co-chevron{transform:translateY(2px) rotate(225deg)}
-.co-token-body{display:grid;gap:9px;padding:4px 14px 14px}
-.co-token-row{display:flex;gap:9px}
-.co-token-field{position:relative;flex:1;min-width:0}
-.co-token-field input{width:100%;min-height:48px;padding:0 52px 0 14px;border:1px solid #3a2f24;background:#0d0b09;color:#f2e8d5;font:16px 'IBM Plex Sans Arabic',sans-serif}
-.co-token-field input::-ms-reveal{display:none}
-.co-eye{position:absolute;inset:0 2px 0 auto;display:grid;place-items:center;width:46px;padding:0;border:0;background:none;color:var(--accent);cursor:pointer}
-.co-eye:hover{color:var(--gold-hi)}
-.co-eye:focus-visible,.co-check:focus-visible,.co-column:focus-visible,.co-trend:focus-visible{outline:2px solid var(--ember-light);outline-offset:2px}
-.co-check{min-width:92px;min-height:48px;padding:0 18px;border:1px solid var(--co-up);background:rgba(53,181,124,.12);color:#A9E5CA;font:700 13px 'IBM Plex Sans Arabic',sans-serif;letter-spacing:.08em;cursor:pointer;transition:background .2s ease}
-.co-check:hover{background:rgba(53,181,124,.26)}
-.co-check:disabled{opacity:.55;cursor:wait}
-.co-token-state{display:flex;align-items:center;gap:7px;margin:0;color:var(--text-muted);font-size:14px}
-.co-token-state:empty{display:none}
-.co-token-state.is-ok{color:#5FD3A0;font-weight:600}
-.co-token-state.is-bad{color:#F0907F}
-.co-token .build-lookup-note{margin:0;font-size:13px;line-height:1.55}
+.co-column:focus-visible,.co-trend:focus-visible{outline:2px solid var(--ember-light);outline-offset:2px}
 .co-submit{min-height:50px;font:700 14px 'IBM Plex Sans Arabic',sans-serif;letter-spacing:.08em;cursor:pointer}
 
 .co-title{display:flex;align-items:center;gap:10px;margin:0;font:700 20px/1.3 'Cinzel',Georgia,serif;color:var(--gold-hi)}
@@ -256,7 +233,7 @@
 .co-empty{margin:0;font-size:15px;line-height:1.55}
 .co-locked{display:grid;gap:12px;justify-items:start;padding-top:14px;border-top:1px solid rgba(200,165,122,.18)}
 .co-locked p{margin:0;font-size:14px;line-height:1.55}
-.co-plan .build-secondary-button,.co-products .build-secondary-button,.co-token .build-secondary-button,.co-head .build-change-player{min-height:44px;border-color:rgba(240,150,70,.5);border-radius:10px;font-size:13px;color:var(--gold-hi)}
+.co-plan .build-secondary-button,.co-products .build-secondary-button,.co-head .build-change-player{min-height:44px;border-color:rgba(240,150,70,.5);border-radius:10px;font-size:13px;color:var(--gold-hi)}
 
 .co-products{display:grid;gap:14px;justify-items:start;margin-bottom:0}
 .co-products :is(th,td){vertical-align:middle}
@@ -301,10 +278,8 @@
   .co-column-area b{animation:co-appear .4s ease both;animation-delay:calc(var(--i) * 70ms + .45s)}
   .co-trend svg{animation:co-draw .9s ease-out both}
   .co-trend-dot{animation:co-appear .3s ease .8s both}
-  .co-token-state.is-ok .co-icon{animation:co-pop .4s cubic-bezier(.3,1.6,.5,1)}
 }
 @keyframes co-grow{from{transform:scaleY(0)}}
 @keyframes co-appear{from{opacity:0}}
 @keyframes co-draw{from{clip-path:inset(-4px 100% -4px 0)}to{clip-path:inset(-4px)}}
-@keyframes co-pop{from{transform:scale(0)}}
-@media(prefers-reduced-motion:reduce){.co-chevron,.co-factory{transition:none}.co-factory:hover{transform:none!important}}
+@media(prefers-reduced-motion:reduce){.co-factory{transition:none}.co-factory:hover{transform:none!important}}

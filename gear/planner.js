@@ -82,23 +82,21 @@ function fetchProfile(id){
   if (tok) headers['x-warera-token'] = tok;
   return fetch('/api/player-profile?companies=1' + (tok ? '&t=1' : '') + '&id=' + encodeURIComponent(id), { headers:headers, cache: tok ? 'no-store' : 'default' });
 }
-function tokenProblem(st){
-  return st === 'rejected' ? 'The game refused this token, so workers are left out. Check it and build again.'
-       : st === 'other-player' ? 'This token belongs to another player, so workers are left out.'
-       : st === 'unavailable' ? 'The game did not answer with your token right now; workers are left out this time.' : '';
-}
+/* the same box as the Company Optimizer (token.js) */
+var tokens = tokenBox({ title:'Add your API token to count workers', player:function(){ return PLAYER || {}; }, onLinked:syncToken });
+$('tok-f').replaceWith(tokens.node);
 /* before a build: save or forget the token typed in the form, and reload the companies with it when it changed */
 function syncToken(){
-  if (!PLAYER || !PLAYER.id || !$('wtoken')) return Promise.resolve();
-  var tok = $('wtoken').value.trim(), id = PLAYER.id;
+  if (!PLAYER || !PLAYER.id) return Promise.resolve();
+  var tok = tokens.token, id = PLAYER.id;
   if (tok === tokenUsed && (!tok || PLAYER.workers)) return Promise.resolve();
   tokenUsed = tok; saveToken(id, tok);
   return fetchProfile(id).then(function(r){ return r.json(); }).then(function(d){
     var n = d && d.profile ? normPlayer(d.profile) : null;
     if (n){ PLAYER.companies = n.companies; PLAYER.workers = n.workers; PLAYER.production = n.production; }
     if (PLAYER.workers === 'rejected' || PLAYER.workers === 'other-player') saveToken(id, '');   // a wrong token is not kept
-    setErr('wtoken-e', tokenProblem(PLAYER.workers)); showTokenError();
-  }).catch(function(){ setErr('wtoken-e', tokenProblem('unavailable')); showTokenError(); });
+    showTokenResult(PLAYER.workers);
+  }).catch(function(){ showTokenResult('unavailable'); });
 }
 var LAST = null;
 function loadPlayer(name){
@@ -587,12 +585,11 @@ function buildGearList(){
   RARITY.forEach(function(r){ row(r.color, r.label, 'Any piece, all 6 slots', r.id, false, 'r-' + r.id); });
 }
 
-/* a token problem must not stay hidden in the closed part */
-function showTokenError(){ if (!$('wtoken-e').hidden) $('tok-f').open = true; }
+function showTokenResult(st){ if (st === 'ok') tokens.accept(); else if (TOKEN_PROBLEMS[st]) tokens.reject(TOKEN_PROBLEMS[st]); }
 
 function showPlayer(p){
   PLAYER = p;
-  if ($('wtoken')){ $('wtoken').value = tokenUsed = savedToken(p.id); setErr('wtoken-e', tokenProblem(p.workers)); showTokenError(); }
+  tokens.fill(p.id, true); tokenUsed = tokens.token; tokens.node.open = Boolean(tokenUsed); showTokenResult(p.workers);
   $('p-name').textContent = p.username;
   $('p-sub').textContent = 'Skills loaded';
   $('a-level').textContent = p.level || '–';
@@ -1160,7 +1157,6 @@ $('change').addEventListener('click', function(){
   PLAYER = null; $('ws').hidden = true; $('gate').hidden = false; $('result').hidden = true;
   document.title = 'Gear Planner — Sheikhdom'; $('username').focus();
 });
-$('wtoken').addEventListener('input', function(){ if (PLAYER && !this.value.trim()) saveToken(PLAYER.id, ''); });
 $('setup').addEventListener('submit', function(e){
   e.preventDefault();
   if (!PLAYER) return;

@@ -49,7 +49,6 @@
 .tr-table .is-total{border:0}
 .tr-table .is-total :is(dt,dd){color:var(--gold-hi);font-weight:700}
 
-.tr-report .co-note a{color:var(--ember-light)}
 .tr-food{grid-column:1/-1;display:flex;align-items:center;gap:10px;color:#CDBFA8;font-size:14px}
 .tr-food select{min-height:44px;padding:0 12px;border:1px solid rgba(240,150,70,.4);border-radius:10px;background:#0d0b09;color:var(--text);font:15px 'IBM Plex Sans Arabic',sans-serif}
 .tr-food select:focus-visible{outline:2px solid var(--ember-light);outline-offset:2px}

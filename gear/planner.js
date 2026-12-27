@@ -215,7 +215,8 @@ function dayPlan(c){
    both sides adds one item to that round's spoils, each 500K in the whole battle one to the battle's spoils.
    The top damage dealers (both sides merged) get one item each; the items are rolled like an elite case
    (uncommon 50%, rare 32%, epic 15%, legendary 2.5%, mythic 0.5%) and the best ones go to the top ranks.
-   The rank a build reaches is read off the damage ladders of recently finished battles (/api/war-overview?view=spoils). */
+   The rank a build reaches is read off the damage ladders of recently finished battles (/api/war-overview?view=spoils).
+   All the damage is assumed to land in one round: 75% of players fight in a single round of a battle (60 battles, 2026-12-27). */
 var SPOILS_ODDS = [['red',0.005],['yellow',0.025],['purple',0.15],['blue',0.32],['green',0.5]];   // best first
 function atLeast(n, p, r){   /* P(Binomial(n,p) >= r) */
   if (r <= 0) return 1; if (r > n || p <= 0) return 0; if (p >= 1) return 1;
@@ -246,14 +247,14 @@ function spoilsAt(n, rank, values){
   return { value:value, chance:1 };
 }
 function spoilsFor(dmg, c){
-  var S = c.market.spoils, rounds = Math.max(1, c.rounds || 1);
+  var S = c.market.spoils;
   if (!S || !S.samples || !S.samples.length || !(dmg > 0)) return null;
   var value = 0, items = 0, n = 0;
   S.samples.forEach(function(s){
     var b = spoilsAt(s.battle.items, ladderRank(s.battle.ladder, dmg), c.market.tierValue);
     var rv = 0, ri = 0;
-    s.rounds.forEach(function(rd){ var x = spoilsAt(rd.items, ladderRank(rd.ladder, dmg / rounds), c.market.tierValue); rv += x.value; ri += x.chance; });
-    if (s.rounds.length){ rv = rv / s.rounds.length * rounds; ri = ri / s.rounds.length * rounds; }
+    s.rounds.forEach(function(rd){ var x = spoilsAt(rd.items, ladderRank(rd.ladder, dmg), c.market.tierValue); rv += x.value; ri += x.chance; });
+    if (s.rounds.length){ rv /= s.rounds.length; ri /= s.rounds.length; }
     value += b.value + rv; items += b.chance + ri; n++;
   });
   return { value:value / n, items:items / n, battles:n };
@@ -265,7 +266,7 @@ function spoilsFor(dmg, c){
      Score = D × max(0, 1 + λ·R)
    λ = 0 ranks by damage alone; a larger λ rewards builds that pay for themselves and penalises losses in
    proportion to their size. A loss bigger than the user's limit (the minimum-profit field) is rejected before
-   scoring. Every build is scored over the same window, rounds and market prices. */
+   scoring. Every build is scored over the same window and market prices. */
 function scaleOk(pf, c){ return !c.scaleRef || pf >= c.scaleRef.floor - 1e-9; }
 function buildScore(D, N, C, lambda){
   var R = Math.min(GAME.scoreMaxR, N / Math.max(C, GAME.minScoreCost));
@@ -646,7 +647,6 @@ function readSetup(){
     food: $('food').value, use: use, rar: rar,
     objective: document.querySelector('input[name=obj]:checked').value,
     limit: Number($('limit').value) || 0,
-    rounds: Math.max(1, Math.min(5, Math.round(Number($('rounds').value) || 2))),
     limitPill: $('lim-pill').checked, limitAmmo: $('lim-ammo').checked, limitFood: $('lim-food').checked,
     minProfit: NaN,   // replaced by the damage-or-net scale
     scale: Math.max(-10, Math.min(10, Math.round(Number($('scale').value) || 0))),
@@ -1144,7 +1144,7 @@ function renderResult(r, c){
   [ 'Damage: ' + int(r.startDmg) + ' from full health and food at the start, ' + int(r.dmg - r.startDmg) + ' from regeneration (10%/h).',
     r.A != null ? stepText('Armor', r.A, r.effA) + ' · ' + stepText('Dodge', r.D, r.effD) + '. Armor and dodge = points ÷ (points + 40), in whole %.' : null,
     'Each hit wears 1% of the weapon, and 1% of the armor when not dodged. Worn-out gear gives back a third of its craft cost in scraps.',
-    'War spoils: every 200K damage in a round and 500K in the battle adds an item for the top damage dealers; your rank is estimated from recent battles.',
+    'War spoils: every 200K damage in a round and 500K in the battle adds an item for the top damage dealers; your rank is estimated from recent battles, with all your damage in one round.',
     'Gear prices are the median of recent sales with the same stats. ≈ marks stats with fewer than 3 recent sales: the price is estimated from the item\'s other sales.'
   ].filter(Boolean).forEach(function(x){ notes.appendChild(h('li',null,x)); });
   how.appendChild(notes);

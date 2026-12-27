@@ -55,7 +55,7 @@ export default async function handler(req, res) {
   if (req.query?.view === "spoils") {
     try {
       const body = await loadBattleSpoils(api);
-      res.setHeader("Cache-Control", "public, s-maxage=1800, stale-while-revalidate=3600");
+      res.setHeader("Cache-Control", "public, s-maxage=21600, stale-while-revalidate=86400");
       return res.status(200).json(body);
     } catch (error) {
       console.error("FORGE battle spoils failed:", error?.message ?? error);

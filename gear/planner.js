@@ -124,9 +124,19 @@ function normPlayer(p){
     return num(s.value) + num(s.strategic) + num(s.prestige);
   }
   function bar(key){ var s = raw[key] || {}; return num(s.total ?? s.value); }
+  /* the gear worn now, as items the engine can use (price 0: only its damage is compared) */
+  var worn = {}, hasWorn = false;
+  (Array.isArray(p.equipment) ? p.equipment : []).forEach(function(it){
+    var k = it.skills || {}, stat = { helmet:k.criticalDamages, chest:k.armor, pants:k.armor, gloves:k.precision, boots:k.dodge }[it.slot];
+    if (it.slot === 'weapon') worn.weapon = { id:it.code, attack:num(k.attack), crit:num(k.criticalChance), price:0 };
+    else if (Number.isFinite(stat)) worn[it.slot] = { id:it.code, stat:stat, price:0 };
+    else return;
+    hasWorn = true;
+  });
   var levels = {};
   Object.keys(raw).forEach(function(k){ var l = Number(raw[k] && raw[k].level); if (Number.isInteger(l) && l >= 0) levels[k] = l; });
   return {
+    worn: hasWorn ? worn : null,
     skillLevels: levels, skillConfig: p.skillConfig || null,
     companies: Array.isArray(p.companies) ? p.companies : null, production: p.production || null, workers: p.workers || null,
     eco: { energy:bar('energy'), production:bar('production'), companies:bar('companies') },
@@ -975,11 +985,28 @@ function renderPicks(r, c){
    it stays open after a build is picked from it. */
 var OPTIONS_OPEN = false;
 function shortStat(slot, it){ return slot === 'weapon' ? it.attack + '/' + it.crit : it.stat + (slot === 'helmet' || slot === 'gloves' ? '%' : ''); }
+/* what a suggested build is best at; `top` = the only one of its kind. The rest are named by their side of the best value. */
+function buildName(x, P, c){
+  var loot = c.objective === 'loot', F = P.frontier;
+  if (x === P.value) return { name:'Best value', top:true };
+  if (x === P.max) return { name:loot ? 'Max loot' : 'Strongest', top:true };
+  if (x === P.profit) return { name:'Max profit', top:true };
+  if (x === F[0]) return { name:'Cheapest', top:true };
+  var safe = F.filter(function(y){ return profitOf(y, c).profit >= 0; }).sort(function(a, b){ return b.dmg - a.dmg; })[0];
+  if (!loot && x === safe) return { name:'Strongest without a loss', top:true };
+  return { name:x.cost < P.value.cost ? 'Low cost' : 'High damage', top:false };
+}
+/* damage against the gear worn now, with the same food and pill (and ammo, unless the weapon is a knife); null when unknown */
+function vsWorn(x, c){
+  var g = PLAYER && PLAYER.worn; if (!g) return null;
+  var ammo = !g.weapon || isKnife(g.weapon) ? null : x.ammo || 'light';
+  var now = evalSel(g.weapon, g.helmet, g.gloves, g.chest, g.pants, g.boots, ammo, x.food, c, true).dmg;
+  return now > 0 ? Math.round((x.dmg / now - 1) * 100) : null;
+}
 function renderOptions(r, c){
   var P = r.picks, m = c.market, loot = c.objective === 'loot';
   var sc = function(x){ return loot ? x.hits : x.dmg; };
   var perK = function(x){ return sc(x) > 0 ? x.cost / (sc(x) / 1000) : 0; };
-  var sign = function(v){ return (v >= 0 ? '+' : '−') + eur(Math.abs(v)); };
   var wrap = h('details','adv bo'); wrap.open = OPTIONS_OPEN;
   wrap.addEventListener('toggle', function(){ OPTIONS_OPEN = wrap.open; });
   wrap.appendChild(h('summary',null,'Suggested builds (' + P.frontier.length + ')'));
@@ -1003,14 +1030,19 @@ function renderOptions(r, c){
     var li = h('li'); li.appendChild(pic(code, icon)); li.appendChild(h('span',null,name)); li.appendChild(h('b',null,'×' + int(n))); return li;
   }
 
-  var list = h('ul','bo-list'), prev = null;
-  P.frontier.forEach(function(x, i){
-    var tag = x === P.value ? 'Best value' : x === P.max ? (loot ? 'Max loot' : 'Strongest') : x === P.profit ? 'Max profit' : '';
-    var card = h('li','bo-card' + (tag ? ' tagged' : '') + (x === r ? ' on' : ''));
+  var list = h('ul','bo-list');
+  P.frontier.forEach(function(x){
+    var named = buildName(x, P, c);
+    var card = h('li','bo-card' + (named.top ? ' tagged' : '') + (x === r ? ' on' : ''));
 
     var top = h('div','bo-top');
-    top.appendChild(h('span','bo-tag', tag || 'Option ' + (i + 1)));
+    top.appendChild(h('span','bo-tag', named.name));
     var big = h('p','bo-dmg'); big.appendChild(h('b',null,int(sc(x)))); big.appendChild(h('span',null,loot ? 'hits' : 'damage')); top.appendChild(big);
+    var diff = vsWorn(x, c);
+    if (diff !== null){
+      var vs = h('p','bo-vs'); vs.appendChild(h('b', diff >= 0 ? 'pos' : 'neg', (diff >= 0 ? '+' : '−') + int(Math.abs(diff)) + '%'));
+      vs.appendChild(h('span',null,'damage vs the gear you wear now')); top.appendChild(vs);
+    }
     card.appendChild(top);
 
     var gear = h('ul','bo-gear');
@@ -1022,21 +1054,29 @@ function renderOptions(r, c){
     if (c.pill && Number(m.pill) > 0) sup.appendChild(supply('pill', 'pill', 'Pill', 1));
     card.appendChild(sup);
 
-    var profit = profitOf(x, c).profit;
-    var extra = prev && sc(x) > sc(prev) ? (x.cost - prev.cost) / ((sc(x) - sc(prev)) / 1000) : null;
+    /* the profit and the sum behind it; what you pay up front is not part of it, because unused gear stays yours */
+    var pr = profitOf(x, c), whole = x.cost >= 1000 || pr.income >= 1000 || pr.bounty > 0;
+    var money = function(v){ return whole ? '€' + int(v) : eur(v); };
+    var box = h('div','bo-money'), head = h('p','bo-profit');
+    head.appendChild(h('span',null,'Profit')); head.appendChild(h('b', pr.profit >= 0 ? 'pos' : 'neg', (pr.profit >= 0 ? '+' : '−') + money(Math.abs(pr.profit)))); box.appendChild(head);
+    var sum = h('ul','bo-sum');
+    [pr.spoilsKnown && ['Spoils', '~' + money(pr.spoils)], pr.casesKnown && ['Cases', '~' + money(pr.cases)], pr.bounty > 0 && ['Bounty', money(pr.bounty)], ['Cost', money(x.cost), '−']]
+      .filter(Boolean).forEach(function(a, i){
+        var li = h('li'), part = h('div'); if (i) li.appendChild(h('i',null, a[2] || '+'));
+        part.appendChild(h('span',null,a[0])); part.appendChild(h('b',null,a[1])); li.appendChild(part); sum.appendChild(li);
+      });
+    box.appendChild(sum); card.appendChild(box);
     var dl = h('dl','bo-nums');
-    [['Profit', sign(profit), profit >= 0 ? 'pos' : 'neg'], ['Pay', eur(x.upfront)], ['Cost', eur(x.cost)],
-     ['Per 1K', eur(perK(x))], ['Per extra 1K', extra === null ? '—' : eur(extra)], ['Value', x.valueIndex + '/100']]
-      .forEach(function(a){ var d = h('div'); d.appendChild(h('dt',null,a[0])); d.appendChild(h('dd',a[2] || '',a[1])); dl.appendChild(d); });
+    [['Pay now', eur(x.upfront)], [loot ? 'Cost per 1K hits' : 'Cost per 1K damage', eur(perK(x))]]
+      .forEach(function(a){ var d = h('div'); d.appendChild(h('dt',null,a[0])); d.appendChild(h('dd',null,a[1])); dl.appendChild(d); });
     card.appendChild(dl);
 
     var b = h('button','btn btn-ghost', x === r ? 'Shown above' : 'Show this build'); b.type = 'button'; b.disabled = x === r;
     b.addEventListener('click', function(){ renderResult(x, c); scrollToResult(); });
     card.appendChild(b); list.appendChild(card);
-    prev = x;
   });
   wrap.appendChild(list);
-  wrap.appendChild(h('p','hint','Pay = bought up front. Cost = worn out. Per extra 1K = what each added 1K ' + (loot ? 'hits' : 'damage') + ' costs over the card before.'));
+  wrap.appendChild(h('p','hint','Pay now = everything you buy. Cost = the part that wears out. ~ = estimate from recent battles and prices.'));
   return wrap;
 }
 
@@ -1057,7 +1097,7 @@ function renderResult(r, c){
   else if (P && r === P.profit) title = 'Max profit build';
   else if (P && r === P.value && (!loot || r !== P.max)) title = 'Best value build';
   else if (P && r === P.max) title = loot ? 'Max loot build' : c.objective === 'maxdmg' ? 'Max damage build' : 'Strongest build';
-  else title = P ? 'Option ' + (P.frontier.indexOf(r) + 1) : 'Custom build';
+  else title = P ? buildName(r, P, c).name + ' build' : 'Custom build';
   var head = h('div','res-head');
   head.appendChild(h('h2',null, title));
   head.appendChild(h('span','tag' + (m.source === 'live' ? ' live' : ''), m.source === 'live' ? priceLabel(m.updatedAt) : 'Prices unavailable'));

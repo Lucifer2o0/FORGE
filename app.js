@@ -1703,10 +1703,11 @@ function renderBuildProfile(){
   const change=document.createElement('button');change.type='button';change.className='build-change-player';change.textContent='CHANGE PLAYER';change.addEventListener('click',renderBuildStart);
   gate.append(gateCopy,identity,change);moduleContent.append(gate);
   const statStrip=document.createElement('div');statStrip.className='build-stat-strip';
-  [['TOTAL POINTS',currentBudget.toLocaleString()],['POINTS USED',investedBudget.toLocaleString()],['FREE POINTS',Math.max(0,currentBudget-investedBudget).toLocaleString()]].forEach(([k,v])=>{const tile=document.createElement('div');tile.className='build-stat-tile';const val=document.createElement('strong');val.textContent=v;const lab=document.createElement('span');lab.textContent=k;tile.append(val,lab);statStrip.append(tile);});
+  const addTile=(icon,value,label)=>{const tile=ce('div','build-stat-tile is-'+icon),text=ce('div');text.append(ce('strong','',value.toLocaleString()),ce('span','',label));tile.append(buildSkillIcon(icon),text);statStrip.append(tile);};
+  addTile('points',currentBudget,'TOTAL POINTS');addTile('used',investedBudget,'POINTS USED');addTile('free',Math.max(0,currentBudget-investedBudget),'FREE POINTS');
   moduleContent.append(statStrip);
   const masteryPoints=bpMasteryPoints(p),buildOriginalMastery=Object.fromEntries(available.map(([key])=>[key,p.skills[key].mastery||0]));
-  if(masteryPoints){const tile=ce('div','build-stat-tile');tile.append(ce('strong','',String(masteryPoints)),ce('span','','MASTERY POINTS'));statStrip.append(tile);}
+  if(masteryPoints)addTile('mastery',masteryPoints,'MASTERY POINTS');
   function investedNow(){return available.reduce((sum,[key])=>sum+buildSkillPoints(p.skills[key].level,key),0);}
   const refreshSkillMeters=[];
   function refreshBudget(){

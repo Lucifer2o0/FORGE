@@ -635,9 +635,9 @@ button:disabled{opacity:.55;cursor:wait;transform:none!important}
 .build-change-player:hover,.build-secondary-button:hover{border-color:#c8a57a;color:#e6d3b3}
 .build-stat-strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:20px}
 .build-stat-tile{padding:14px 16px;background:#1a1612;border:1px solid #3a2f24;border-radius:11px;min-width:0}
-.build-stat-tile strong,.build-stat-tile span{display:block}
+.build-stat-tile strong,.build-stat-tile div>span{display:block}
 .build-stat-tile strong{font:700 24px 'Cinzel',Georgia,serif;color:#e6d3b3;font-variant-numeric:tabular-nums}
-.build-stat-tile span{font-size:10px;color:#a89c88;letter-spacing:.1em;margin-top:4px}
+.build-stat-tile div>span{font-size:10px;color:#a89c88;letter-spacing:.1em;margin-top:4px}
 .build-workspace{display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:18px;align-items:start}
 .build-skill-area{display:flex;flex-direction:column;gap:24px;min-width:0}
 .build-group-heading{display:flex;align-items:baseline;gap:8px 14px;flex-wrap:wrap;margin-bottom:12px}
@@ -1279,6 +1279,10 @@ footer{flex-wrap:wrap}
 [data-skill=hunger]{--sk:#ecada2;--sk-top:#6b3129;--sk-end:#843c32}
 .build-skill-icon{display:inline-flex;flex:none;width:1em;height:1em}
 .build-skill-icon svg{width:100%;height:100%;fill:currentColor}
+.build-stat-tile{display:flex;align-items:center;gap:13px}
+.build-stat-tile .build-skill-icon{font-size:30px;color:#c9affd}
+.build-stat-tile.is-used .build-skill-icon{color:#d1bd97}
+.build-stat-tile.is-free .build-skill-icon{color:#98ceb1}
 .build-skill-label{display:inline-flex;align-items:center;gap:7px}
 .build-skill-label .build-skill-icon{font-size:16px;color:var(--sk)}
 .build-skill-card{display:grid;grid-template-columns:38px auto minmax(0,1fr) 38px;grid-template-areas:'icon value name lock' 'minus meter meter plus' 'progress progress progress progress';align-items:center;gap:9px 10px;padding:12px 13px;border:1px solid #3a2f24;min-width:0;transition:border-color .18s,box-shadow .18s}

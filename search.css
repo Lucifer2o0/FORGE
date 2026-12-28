@@ -1,0 +1,68 @@
+/* The search in the header (search.js). Shared by index.html and the Gear pages. */
+.ni-search{--ni:url(/img/nav/search.svg)}
+.head-end{display:flex;align-items:center;gap:14px;flex:none}
+.head-end>a{margin:0!important}
+.site-search-open{
+  display:grid;place-items:center;flex:none;width:48px;height:48px;padding:0;border:1px solid #A8834F;border-radius:12px;
+  background:rgba(36,27,19,.7);color:#F3DDB0;cursor:pointer;transition:background .18s ease,color .18s ease,border-color .18s ease;
+}
+.site-search-open:hover{background:#4A2110;border-color:#FF9C52;color:#FFC48A}
+.site-search-open:focus-visible,.ss-close:focus-visible{outline:2px solid #FF9C52;outline-offset:2px}
+
+.site-search{
+  box-sizing:border-box;width:min(620px,calc(100vw - 24px));max-width:none;max-height:none;margin:min(12vh,110px) auto auto;padding:1px;border:0;overflow:visible;
+  background:linear-gradient(120deg,#C8A57A,#5A3A22 35%,#E3672E);color:#F2E8D5;
+  clip-path:polygon(16px 0,100% 0,100% calc(100% - 16px),calc(100% - 16px) 100%,0 100%,0 16px);
+  font-family:'IBM Plex Sans Arabic','Segoe UI',Tahoma,sans-serif;letter-spacing:0;text-align:start;
+}
+.site-search[open]{animation:siteSearch .18s ease-out}
+.site-search::backdrop{background:rgba(6,4,3,.74)}
+.ss-in{display:flex;flex-direction:column;max-height:min(var(--ss-room,100vh) - min(12vh,110px) - 24px,760px);background:#17110C;clip-path:polygon(16px 0,100% 0,100% calc(100% - 16px),calc(100% - 16px) 100%,0 100%,0 16px)}
+.ss-bar{display:flex;align-items:center;gap:12px;flex:none;padding:10px 12px 10px 20px;color:#E8B271}
+[dir=rtl] .ss-bar{padding:10px 20px 10px 12px}
+.site-search .ss-input,.site-search .ss-input:is(:focus,:focus-visible){
+  flex:1;min-width:0;width:auto;height:48px;margin:0;padding:0;border:0;border-radius:0;outline:0!important;box-shadow:none!important;background:none;
+  color:#F2E8D5;font:500 18px 'IBM Plex Sans Arabic','Segoe UI',Tahoma,sans-serif;letter-spacing:0;text-align:start;
+}
+.ss-input::placeholder{color:#A89C88;opacity:1}
+.ss-close{display:grid;place-items:center;flex:none;width:44px;height:44px;padding:0;border:0;border-radius:10px;background:none;color:#CDBFA8;font-size:16px;cursor:pointer}
+.ss-close:hover{background:rgba(200,165,122,.16);color:#FFC48A}
+.ss-list{overflow:auto;overscroll-behavior:contain;padding:0 10px 14px;scrollbar-width:thin;scrollbar-color:#A8834F transparent}
+.ss-list:empty{display:none}
+.ss-list:not(:empty){border-top:1px solid rgba(200,165,122,.28)}
+.ss-group h3{margin:0;padding:12px 10px 4px;font:600 14px/1.4 'IBM Plex Sans Arabic','Segoe UI',Tahoma,sans-serif!important;letter-spacing:0;color:#FF9C52}
+.ss-option{display:flex;align-items:center;gap:12px;min-height:48px;padding:4px 10px;border-radius:8px;color:#F2E8D5;text-decoration:none}
+.ss-option:hover{background:rgba(200,165,122,.12);color:#F2E8D5}
+.ss-option[aria-selected=true]{background:rgba(227,103,46,.24)}
+.ss-picture{display:grid;place-items:center;flex:none;width:40px;height:40px}
+.ss-picture img:not(.ss-flag){display:block;width:40px;height:40px;border-radius:9px;object-fit:cover;background:#0F0B08}
+.ss-flag{display:block;width:38px;height:26px;border-radius:4px;object-fit:cover}
+.ss-flag-text{display:grid;place-items:center;background:#33261A;color:#E6D3B3;font-size:12px;font-weight:600}
+.ss-words{display:grid;justify-items:start;gap:2px;flex:1;min-width:0}
+.ss-name{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:16px;font-weight:500;line-height:1.4}
+.ss-name b{font-weight:700;color:#F0BC7C}
+.ss-option small{flex:none;font-size:13px;color:#B9AC96}
+.ss-more{min-height:44px;padding:0 10px;border:0;border-radius:8px;background:none;color:#E8B271;font:600 14px 'IBM Plex Sans Arabic','Segoe UI',Tahoma,sans-serif;letter-spacing:0;cursor:pointer}
+.ss-more:hover{background:rgba(200,165,122,.12);color:#FFC48A}
+.ss-more:focus-visible{outline:2px solid #FF9C52;outline-offset:-2px}
+.ss-note{margin:0;padding:10px;font-size:15px;color:#B9AC96}
+.ss-list>.ss-note{padding:18px 10px 8px}
+@keyframes siteSearch{from{opacity:0;transform:translateY(-10px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.site-search[open]{animation:none}}
+
+/* Room for the button beside the menu. */
+@media(min-width:1201px) and (max-width:1365px){.topbar{gap:16px}.top-nav{gap:14px}.topbar .game-link{padding:0 14px;font-size:15px}.site-search-open{width:44px;height:44px}}
+/* Too narrow for one line: the button stays beside the logo and the menu goes under them. */
+@media(max-width:1235px){.topbar .head-end{order:2;margin-inline-start:auto}.topbar .top-nav{order:3;width:100%;justify-content:flex-start}}
+@media(max-width:560px){.topbar .top-nav{justify-content:space-between}}
+@media(max-width:860px){.top-in .head-end{order:2;margin-inline-start:auto}.top-in nav.main{order:3;width:100%}}
+@media(max-width:620px){
+  .ss-in{max-height:calc(var(--ss-room,100vh) - 24px)}
+  .head-end{gap:8px}
+  .site-search-open{width:44px;height:44px;border-radius:10px}
+  .site-search{margin-top:12px}
+}
+@media(max-width:480px){.top-in .brand{gap:8px}.top-in .brand .logo{width:38px;height:38px}.top-in .brand-t b{font-size:18px}.top-in .open-link{padding:0 10px;font-size:11px;letter-spacing:.04em}}
+@media(max-width:360px){.topbar{gap:8px}.topbar .logo{gap:8px}.site-search-open{width:40px;height:40px}.topbar .game-link{padding:0 8px;font-size:10px;letter-spacing:.02em}.top-in{column-gap:6px}.top-in .open-link{padding:0 8px;font-size:10px}.head-end{gap:6px}}
+@media(max-width:380px){.top-in{column-gap:6px}.top-in .head-end{gap:6px}.top-in .site-search-open{width:40px;height:40px}.top-in .open-link{padding:0 8px;font-size:10px}}
+@media(max-width:340px){.logo-mark,.top-in .brand .logo{width:32px;height:32px;flex-basis:32px}.brand-lockup strong,.top-in .brand-t b{font-size:15px}.topbar .game-link,.top-in .open-link{padding:0 7px;font-size:9px;letter-spacing:0}}

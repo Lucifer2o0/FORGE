@@ -10,6 +10,7 @@ globalThis.FORGE_AR={
   'SEARCH PLAYER':'ابحث عن اللاعب','SEARCH PLAYER ↗':'ابحث عن اللاعب ↖','LOAD PLAYER ↗':'تحميل اللاعب ↖','CHANGE PLAYER':'تغيير اللاعب',
   'SEARCHING…':'جاري البحث…','LOADING…':'جاري التحميل…','Loading':'جاري التحميل','Checking…':'جاري التحقق…','Calculating…':'جاري الحساب…',
   'Public profile lookup':'بحث في الملفات العامة','Never enter your game password':'لا تكتب كلمة سر اللعبة أبدًا','Never enter your game password.':'لا تكتب كلمة سر اللعبة أبدًا.',
+  'Search':'بحث','Show all {#}':'عرض الكل ({})','Players':'اللاعبون','Search players, countries and alliances':'ابحث عن لاعب أو دولة أو تحالف','Player, country or alliance':'لاعب أو دولة أو تحالف','Nothing matches this search.':'لا توجد نتائج مطابقة.','Type one more letter to search players.':'اكتب حرفًا آخر للبحث عن اللاعبين.','{#} citizens':'{} مواطن','{#} citizen':'{} مواطن',
   'Close':'إغلاق','Open':'افتح','OPEN ↗':'افتح ↖','REFRESH':'تحديث','↻ REFRESH':'↻ تحديث','← BACK':'→ رجوع','Suggestions':'اقتراحات','Suggestions are unavailable.':'الاقتراحات غير متاحة.',
   'Player':'اللاعب','LEVEL':'المستوى','LEVEL {}':'المستوى {}','Lv {}':'مستوى {}','RANK {}':'الرتبة {}','MILITARY RANK':'الرتبة العسكرية','MILITARY RANK {}':'الرتبة العسكرية {}',
   '{} avatar':'صورة {}','Player avatar':'صورة اللاعب','{} flag':'علم {}','Unknown':'غير معروف','Unknown player':'لاعب غير معروف','Unavailable':'غير متاح','Available':'متاح','Live':'مباشر','● LIVE':'● مباشر','Live · {}':'مباشر · {}','UPDATED {}':'آخر تحديث {}',

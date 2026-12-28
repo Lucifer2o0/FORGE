@@ -17,7 +17,12 @@ export const HOUR = 60 * MINUTE;
 export function cached(key, ttlMs, loader) {
   const now = Date.now();
   const entry = store.get(key);
-  if (entry && entry.expiresAt > now) return entry.promise;
+  if (entry && entry.expiresAt > now) {
+    // Moved to the end, so entries in use (game config, countries) are dropped last.
+    store.delete(key);
+    store.set(key, entry);
+    return entry.promise;
+  }
 
   const promise = Promise.resolve().then(loader);
   store.set(key, { promise, expiresAt: now + ttlMs });
@@ -25,7 +30,7 @@ export function cached(key, ttlMs, loader) {
     if (store.get(key)?.promise === promise) store.delete(key);
   });
 
-  // Map keeps insertion order, so this drops the oldest entries first.
+  // Map keeps insertion order, so this drops the entries unused for longest.
   for (const storedKey of store.keys()) {
     if (store.size <= MAX_ENTRIES) break;
     if (storedKey !== key) store.delete(storedKey);
@@ -50,6 +55,26 @@ export function getGameConfig(api) {
 // kept for several hours. Do not use this for the active round.
 export function getFinishedRound(api, roundId) {
   return cached("round:" + roundId, 6 * HOUR, () => api.round.getById({ roundId }));
+}
+
+// WarEra counts a batch of calls as one request, and calls made in the same tick
+// become one batch. Awaiting this before a group of calls lets different visitors
+// share a batch: a quiet instance goes at once, a busy one every BATCH_GAP.
+const BATCH_GAP = 250;
+let lastBatchAt = 0;
+let pendingBatch = null;
+export function nextBatch() {
+  const wait = lastBatchAt + BATCH_GAP - Date.now();
+  if (!pendingBatch && wait <= 0) {
+    lastBatchAt = Date.now();
+    return Promise.resolve();
+  }
+  pendingBatch ??= new Promise(resolve => setTimeout(() => {
+    pendingBatch = null;
+    lastBatchAt = Date.now();
+    resolve();
+  }, wait));
+  return pendingBatch;
 }
 
 // Runs `fn` over `items` with at most `limit` requests in flight. A failed item

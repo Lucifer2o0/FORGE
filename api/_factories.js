@@ -135,8 +135,9 @@ export async function loadFactories(api, userId, token) {
   const ids = (Array.isArray(list) ? list : list?.items ?? []).map(idOf).filter(id => /^[a-f0-9]{24}$/i.test(id ?? "")).slice(0, 30);
   let workers = token ? "ok" : null;
   const [companies, managers, staff, market, countries] = await Promise.all([
-    mapLimit(ids, 6, companyId => api.company.getById({ companyId })),
-    mapLimit(ids, 6, companyId => api.manager.getByCompanyId({ companyId })),
+    // All at once: they travel as one batch, which WarEra counts as one request.
+    mapLimit(ids, 30, companyId => api.company.getById({ companyId })),
+    mapLimit(ids, 30, companyId => api.manager.getByCompanyId({ companyId })),
     own ? own.employee.getMyEmployees().catch(error => {
       workers = Number(error?.data?.httpStatus ?? error?.cause?.status) === 401 ? "rejected" : "unavailable";
       return null;

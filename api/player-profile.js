@@ -1,5 +1,5 @@
 import { createAPIClient } from "@wareraprojects/api";
-import { cached, getGameConfig, MINUTE, refuse } from "./_shared.js";
+import { cached, getAllCountries, getGameConfig, MINUTE, nextBatch, refuse } from "./_shared.js";
 import { checkToken, loadFactories } from "./_factories.js";
 
 const api = createAPIClient({
@@ -16,9 +16,9 @@ const SKILLS = [
 // The player's companies with their automated-engine level, plus what the engine and each good need, from the
 // game config: an engine makes dailyProd production points a day (24 per level), a good takes productionPoints
 // per unit and consumes productionNeeds.
-async function loadCompanies(userId, config, token) {
+async function loadCompanies(userId, token) {
   try {
-    const list = await api.company.getCompanies({ userId });
+    const [list, config] = await Promise.all([api.company.getCompanies({ userId }), getGameConfig(api)]);
     const ids = (Array.isArray(list) ? list : list?.items ?? [])
       .map(entry => typeof entry === "string" ? entry : entry?._id)
       .filter(id => typeof id === "string" && /^[a-f0-9]{24}$/i.test(id))
@@ -29,6 +29,7 @@ async function loadCompanies(userId, config, token) {
     const num = v => typeof v === "number" && Number.isFinite(v) ? v : null;
     const own = token ? createAPIClient({ apiKey: token, timeoutMs: 15000 }) : null;
     let tokenError = null;
+    await nextBatch();
     const [rows, staffAll, workStats] = await Promise.all([
       Promise.all(ids.map(companyId => api.company.getById({ companyId }).catch(() => null))),
       own ? own.employee.getMyEmployees().catch(error => { tokenError = Number(error?.data?.httpStatus ?? error?.cause?.status) === 401 ? "rejected" : "unavailable"; return null; }) : Promise.resolve(null),
@@ -73,6 +74,10 @@ async function loadCompanies(userId, config, token) {
 }
 
 async function loadProfile(userId, withCompanies, token) {
+  await nextBatch();
+  // Companies are only loaded when asked for (?companies=1, the gear planner's daily income).
+  // Started with the rest, so both steps share their requests.
+  const companiesPromise = withCompanies ? loadCompanies(userId, token) : Promise.resolve(null);
   const [user, equipment, config, weeklyHistory, monthlyHistory] = await Promise.all([
     api.user.getUserById({ userId }),
     api.inventory.fetchCurrentEquipment({ userId }),
@@ -86,14 +91,13 @@ async function loadProfile(userId, withCompanies, token) {
   ]);
 
   if (!user) return null;
-  // Companies are only loaded when asked for (?companies=1, the gear planner's daily income).
-  const companiesPromise = withCompanies ? loadCompanies(userId, config, token) : Promise.resolve(null);
   const countryId = typeof user.country === "string" ? user.country : user.country?._id;
   const muId = typeof user.mu === "string" ? user.mu : user.mu?._id;
+  await nextBatch();
   const [countryInfo, muInfo, memberRows] = await Promise.all([
-    countryId ? api.country.getCountryById({ countryId }).catch(() => null) : Promise.resolve(user.country && typeof user.country === "object" ? user.country : null),
-    muId ? api.mu.getById({ muId }).catch(() => null) : Promise.resolve(user.mu && typeof user.mu === "object" ? user.mu : null),
-    muId ? api.muMember.getByMu({ muId }).catch(() => []) : Promise.resolve([])
+    countryId ? getAllCountries(api).then(list => list.find(country => country?._id === countryId) ?? null).catch(() => null) : Promise.resolve(user.country && typeof user.country === "object" ? user.country : null),
+    muId ? cached("mu:" + muId, 30 * MINUTE, () => api.mu.getById({ muId })).catch(() => null) : Promise.resolve(user.mu && typeof user.mu === "object" ? user.mu : null),
+    muId ? cached("muMembers:" + muId, 5 * MINUTE, () => api.muMember.getByMu({ muId })).catch(() => []) : Promise.resolve([])
   ]);
   const memberList = Array.isArray(memberRows) ? memberRows : Array.isArray(memberRows?.items) ? memberRows.items : [];
   const memberStats = memberList.find(row => (typeof row?.user === "string" ? row.user : row?.user?._id) === userId) ?? null;
@@ -242,7 +246,7 @@ export default async function handler(req, res) {
       ? await loadProfile(userId, withCompanies, token)
       : await cached("profile:" + userId + ":" + withCompanies, MINUTE, () => loadProfile(userId, withCompanies, null));
     if (!body) return res.status(404).json({ error: "Player profile not found." });
-    res.setHeader("Cache-Control", isPrivate ? "private, no-store" : "public, s-maxage=120, stale-while-revalidate=600");
+    res.setHeader("Cache-Control", isPrivate ? "private, no-store" : "public, s-maxage=300, stale-while-revalidate=600");
     return res.status(200).json(body);
   } catch (error) {
     const status = Number(error?.data?.httpStatus ?? error?.cause?.status ?? 502);

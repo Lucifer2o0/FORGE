@@ -1812,7 +1812,7 @@ function renderBuildProfile(){
       buildLastPlan=result;
       available.forEach(([key])=>{p.skills[key].level=result.target[key]??0;p.skills[key].mastery=result.mastery[key]??0;});
       refreshBudget();
-      renderBuildRecommendation(mode,result,buildOriginalLevels,buildOriginalMastery);
+      renderBuildRecommendation(mode,result);
       summary();
       sayBuildStatus('Build calculated. Skill cards now show the recommended levels; increases and decreases are highlighted.');
     }catch(error){if(view===viewId)sayBuildStatus(error.message);}
@@ -1823,9 +1823,8 @@ function renderBuildProfile(){
   function sayBuildStatus(message){let status=plan.querySelector('.build-status');if(!status){status=document.createElement('p');status.className='build-status';plan.append(status);}status.textContent=message;}
   summary();
 }
-function renderBuildRecommendation(mode,result,buildOriginalLevels,buildOriginalMastery){
-  const {target,mastery}=result;
-  const p=buildProfile;const rows=buildSkillMeta.filter(([key])=>Number.isFinite(p.skills?.[key]?.level));
+function renderBuildRecommendation(mode,result){
+  const {mastery}=result,p=buildProfile;
   moduleContent.querySelector('.build-recommendation')?.remove();
   const section=document.createElement('section');section.className='build-recommendation';
   const heading=document.createElement('div');heading.className='build-result-heading';
@@ -1838,21 +1837,6 @@ function renderBuildRecommendation(mode,result,buildOriginalLevels,buildOriginal
     const line=ce('div','build-goal-line'+(main?' is-main':'')),pct=main&&now>0?Math.round((plan/now-1)*100):null;
     line.append(ce('span','',label),ce('b','',cfmt(Math.round(now)||0)+' → '+cfmt(Math.round(plan)||0)+(pct===null?'':' ('+(pct>=0?'+':'')+pct+'%)')));section.append(line);
   });
-  if(result.fight)section.append(buildGearList(result.fight.plan));
-  const table=document.createElement('div');table.className='build-skill-table';
-  const header=document.createElement('div');header.className='build-skill-row build-skill-header';
-  ['SKILL','CURRENT','BUILD','LOCKED','SKILL VALUE'].forEach(t=>{const cell=document.createElement('span');cell.textContent=t;header.append(cell);});table.append(header);
-  rows.forEach(([key,label])=>{
-    const row=document.createElement('div');row.className='build-skill-row';
-    const skill=buildSkillLabel('strong',key,label);
-    const cur=document.createElement('span');cur.textContent=buildLevelText(buildOriginalLevels[key],buildOriginalMastery[key]);
-    const build=document.createElement('b');build.textContent=buildLevelText(target[key]??'—',mastery[key]);
-    const lock=document.createElement('span');lock.textContent=buildLocks[key]?'LOCKED':'—';
-    const known=buildSkillConfig(key),from=known?bpValue(p,key,buildOriginalLevels[key],buildOriginalMastery[key]):NaN,to=known?bpValue(p,key,target[key],mastery[key]):NaN;
-    const total=document.createElement('span');total.textContent=Number.isFinite(from)&&Number.isFinite(to)?(from===to?cfmtSkill(to):cfmtSkill(from)+' → '+cfmtSkill(to)):(p.skills[key].total??'—');
-    row.append(skill,cur,build,lock,total);table.append(row);
-  });
-  section.append(table);
   const masteryPoints=bpMasteryPoints(p);
   if(masteryPoints)section.append(ce('p','build-note','The + after a level is mastery. This build uses '+bpMasterySpent(mastery)+' of '+masteryPoints+' mastery points. The first mastery level on a skill costs 1 point, the next ones 2, 4 and 8.'));
   const foot=document.createElement('p');foot.className='build-note';
@@ -1875,17 +1859,6 @@ function buildResultLines(mode,{fight,eco}){
   }
   const line=(label,key,main)=>[label,fight.now[key],fight.plan[key],main],damage=line('Damage per day','damage',mode==='war'),profit=line('Profit from wars per day','profit',mode==='looter');
   return [...(mode==='war'?[damage,profit]:[profit,damage]),line('Cases and war spoils','income'),line('Gear, ammo and food','cost')];
-}
-function buildGearList({sel,ammo,food}){
-  const box=ce('div','build-gear'),add=(code,name,stat,price)=>{
-    const item=ce('div','build-gear-item'),icon=window.WarEraAssets?.itemIcon(code,{size:'sm',title:false,alt:''}),text=ce('div');
-    if(icon)item.append(icon);
-    text.append(ce('strong','',name),ce('span','',stat));if(price)text.append(ce('span','',cfmt(price)+' gold'));item.append(text);box.append(item);
-  };
-  GearEngine.SLOTS.forEach(({id,label})=>{const item=sel[id];if(item)add(item.id,id==='weapon'?item.name:label,GearEngine.rarityOf(item.tier).label+' · '+GearEngine.STAT_TEXT[id](item),item.price);});
-  if(ammo)add({light:'lightAmmo',ammo:'ammo',heavy:'heavyAmmo'}[ammo],GearEngine.AMMO_NAME[ammo],'Ammo');
-  add(food,GearEngine.FOOD_NAME[food],'Food');
-  return box;
 }
 const form=document.querySelector('#player-search');
 const toast=document.querySelector('#toast');

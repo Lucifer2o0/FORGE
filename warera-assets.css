@@ -16,7 +16,40 @@
 .combat-gear-slot>span.wa-slot-preview.is-empty{opacity:.45}
 td.wa-cell{display:flex;align-items:center;gap:9px}
 /* Player profile */
-.public-player-rank,.community-unit-rank{display:flex;align-items:center}
+/* Level and military rank under a player's name (WarEraAssets.playerRank): the Gear banner's boxes, smaller */
+.pl{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px;font-family:'IBM Plex Sans Arabic','Segoe UI',sans-serif;letter-spacing:0;text-align:start}
+.pl-box{display:flex;align-items:center;gap:8px;min-height:46px;padding:4px 11px 4px 7px;border:1px solid rgba(200,165,122,.28);border-radius:9px;background:rgba(13,11,9,.7)}
+[dir=rtl] .pl-box{padding:4px 7px 4px 11px}
+.pl-hex{display:grid;place-items:center;flex:none;width:36px;height:36px;background:var(--fire);clip-path:polygon(50% 0,95% 25%,95% 75%,50% 100%,5% 75%,5% 25%)}
+.pl-hex b{display:grid;place-items:center;width:32px;height:32px;clip-path:inherit;background:#15100c;color:var(--gold-hi);font:700 15px 'Cinzel',Georgia,serif}
+.pl-art{display:grid;place-items:center;flex:none;width:34px;height:34px;background:radial-gradient(circle,rgba(232,178,113,.28),transparent 72%)}
+.pl-art:empty{display:none}
+/* The game's rank art is plain black. */
+.pl .pl-art img{width:30px!important;height:30px!important;margin:0;border:0!important;border-radius:0;transform:none!important;filter:invert(83%) sepia(28%) saturate(720%) hue-rotate(338deg) drop-shadow(0 0 4px rgba(227,103,46,.55))}
+.pl-words{display:flex;flex-direction:column;min-width:0;line-height:1.25}
+.pl .pl-words small{margin:0;color:var(--text);font-size:12px;font-weight:600;white-space:nowrap}
+.pl-line{display:flex;align-items:baseline;gap:6px}
+.pl-num{color:var(--accent-light);font:700 16px/1.15 'Cinzel',Georgia,serif;font-variant-numeric:tabular-nums}
+.pl em{color:#a9c46c;font-size:12px;font-style:normal;font-weight:700}
+.pl-mini{align-items:center;flex-wrap:nowrap;gap:4px;margin-top:4px}
+.pl-mini .pl-hex{width:27px;height:27px}
+.pl-mini .pl-hex b{width:24px;height:24px;font-size:12px}
+.pl-mini .pl-art{width:24px;height:24px;margin-inline-start:5px}
+.pl-mini .pl-art img{width:22px!important;height:22px!important}
+.pl-mini .pl-num{font-size:14px}
+@media(max-width:480px){
+  .pl:not(.pl-mini){gap:4px}
+  .pl-box,[dir=rtl] .pl-box{gap:4px;min-height:42px;padding:3px 5px 3px 4px}
+  .pl-box .pl-hex{width:28px;height:28px}
+  .pl-box .pl-hex b{width:25px;height:25px;font-size:12px}
+  .pl-box .pl-art{width:24px;height:24px}
+  .pl .pl-box .pl-art img{width:23px!important;height:23px!important}
+  .pl .pl-words small{font-size:10.5px}
+  .pl-box .pl-num{font-size:14px}
+  .pl-line{gap:4px}
+  .pl em{font-size:11px}
+  .public-player-identity{gap:12px}
+}
 .public-player-gear{margin:18px 0}
 .public-player-gear h3{margin:0 0 12px}
 .public-player-gear-row{display:flex;flex-wrap:wrap;gap:12px}

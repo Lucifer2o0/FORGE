@@ -115,7 +115,7 @@ function renderTracker(data,market,company,tokenNode,key,draw){
   const still=Boolean(moduleContent.querySelector('.tr-tabs'));   // a refresh does not play the bars again
   moduleContent.replaceChildren();
   const top=ce('section','co-panel co-top co-card'+(still?' tr-still':'')),head=ce('div','co-head'),identity=ce('div','build-profile-identity'),who=ce('div');
-  who.append(ce('strong','',player.username||'Player'),ce('span','','Level '+(player.level??'—')));
+  who.append(ce('strong','',player.username||'Player'),WarEraAssets.playerRank(player.level,player.militaryRank,{bonus:player.rankBonusPercent}));
   identity.append(avatarImg(player.avatarUrl,'build-avatar'),who);
   head.append(identity,coButton('build-change-player','CHANGE PLAYER',()=>cgo('/tracker')));
 

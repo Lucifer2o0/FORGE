@@ -166,7 +166,7 @@ export async function loadBattleSession(api, userId) {
 
   const bar = skill => (skill ? { now: num(skill.currentBarValue), max: num(skill.total), perHour: num(skill.hourlyBarRegen) } : null);
   return {
-    player: { id: user._id, username: user.username ?? null, avatarUrl: user.avatarUrl ?? null, level: user.leveling?.level ?? null },
+    player: { id: user._id, username: user.username ?? null, avatarUrl: user.avatarUrl ?? null, level: user.leveling?.level ?? null, militaryRank: user.militaryRank ?? null, rankBonusPercent: skills?.skills?.attack?.militaryRankPercent ?? null },
     windows: Object.fromEntries(Object.entries(windows).map(([key, window]) => [key, {
       ...sumWindow(fights, window, damageCeiling(total, days, window.from)),
       from: iso(window.from), to: iso(window.to),

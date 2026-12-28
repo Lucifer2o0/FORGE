@@ -98,10 +98,35 @@
     if (img) img.title = 'Military rank ' + rank;
     return img;
   }
+  // Level and military rank under a player's name: the Gear banner's two boxes, smaller. `bonus` is the rank's damage
+  // bonus in percent, where the page knows it. `mini` is for rows of a list: the two badges without words.
+  function playerRank(level, rank, opts){
+    opts = opts || {};
+    function el(tag, className, text){ var n = document.createElement(tag); if (className) n.className = className; if (text != null) n.textContent = text; return n; }
+    function box(badge, words){ var n = el('div','pl-box'); n.append(badge, words); return n; }
+    var lv = level == null ? '–' : String(level), rk = rank == null ? '–' : String(rank);
+    var root = el('div','pl' + (opts.mini ? ' pl-mini' : '')), hex = el('div','pl-hex'), art = el('div','pl-art');
+    var icon = rank == null ? null : rankIcon(rank, { alt:' ' });
+    hex.append(el('b', '', lv)); if (icon) art.append(icon);
+    if (opts.mini){
+      root.title = 'Level ' + lv + ' · Military rank ' + rk;
+      root.setAttribute('role','img'); root.setAttribute('aria-label', root.title);
+      if (icon) icon.title = '';
+      root.append(hex, art, el('b','pl-num',rk));
+      return root;
+    }
+    var levelWords = el('div','pl-words'), rankWords = el('div','pl-words'), line = el('div','pl-line');
+    levelWords.append(el('small','','Level'));
+    line.append(el('b','pl-num',rk));
+    if (opts.bonus != null){ var bonus = el('em','','+' + opts.bonus + '%'); bonus.title = 'Damage bonus'; line.append(bonus); }
+    rankWords.append(el('small','','Military rank'), line);
+    root.append(box(hex, levelWords), box(art, rankWords));
+    return root;
+  }
 
   window.WarEraAssets = {
     MEDIA: MEDIA, RARITIES: RARITIES,
     normalize: normalize, itemSrc: itemSrc, rarityOf: rarityOf, label: label,
-    rankSrc: rankSrc, itemIcon: itemIcon, rankIcon: rankIcon
+    rankSrc: rankSrc, itemIcon: itemIcon, rankIcon: rankIcon, playerRank: playerRank
   };
 })();

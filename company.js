@@ -359,7 +359,7 @@ function renderCompanyStart(openToken=false){
       const matches=Array.isArray(data.results)?data.results:[],exact=matches.find(p=>(p.username||'').toLowerCase()===query.toLowerCase());
       if(exact){load(exact);return;}
       results.append(ce('p','build-lookup-message',matches.length?'Choose your account.':'No matching player found. Check the username and try again.'));
-      matches.forEach(player=>{const pick=coButton('build-player-pick','',()=>load(player));pick.append(ce('strong','',player.username||'Player'),ce('span','','LEVEL '+(player.level??'—')));results.append(pick);});
+      matches.forEach(player=>{const pick=coButton('build-player-pick','',()=>load(player));const who=ce('div');who.append(ce('strong','',player.username||'Player'),WarEraAssets.playerRank(player.level,player.militaryRank,{mini:true}));pick.append(who);results.append(pick);});
     }catch(error){if(view===viewId)showToast(error.message||'Player search failed.');}
     finally{button.disabled=false;}
   });
@@ -391,7 +391,7 @@ function renderCompanies(data){
   moduleContent.replaceChildren();
 
   const head=ce('div','co-head'),identity=ce('div','build-profile-identity'),who=ce('div');
-  who.append(ce('strong','',player.username),ce('span','',active.length+' of '+data.factories.length+' factories running'));
+  who.append(ce('strong','',player.username),WarEraAssets.playerRank(player.level,player.militaryRank,{bonus:player.rankBonusPercent}),ce('span','',active.length+' of '+data.factories.length+' factories running'));
   identity.append(avatarImg(player.avatarUrl,'build-avatar'),who);
   head.append(identity,coButton('build-change-player','CHANGE PLAYER',()=>renderCompanyStart()));
   const top=ce('section','co-panel co-top co-card');top.append(head);moduleContent.append(top);

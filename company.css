@@ -272,6 +272,7 @@
   .co-head .build-profile-identity strong{font-size:17px;overflow-wrap:anywhere}
   .co-head .build-avatar{width:44px;height:44px;flex-basis:44px}
 }
+@media(max-width:480px){.co-head{flex-wrap:wrap}.co-head .build-change-player{width:100%}}   /* room for the level and rank */
 @keyframes co-found{to{outline-color:transparent}}
 @media(prefers-reduced-motion:no-preference){
   .co-column-area i{animation:co-grow .7s cubic-bezier(.2,.8,.3,1) both;animation-delay:calc(var(--i) * 70ms)}

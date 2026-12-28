@@ -343,5 +343,4 @@ footer::before{opacity:.5}
 .community-member strong{font-size:14px}
 .community-stat-icon{font-size:22px!important;margin-bottom:9px!important;opacity:.95!important}
 .community-unit-profile-head .community-owner-avatar{box-shadow:0 0 0 2px rgba(227,103,46,.45),0 0 26px rgba(227,103,46,.25)}
-.community-unit-rank img{width:28px!important;height:28px!important}
 @media(max-width:620px){.community-sort-label{flex-basis:100%;margin:0 0 2px}.community-sort-btn{flex:1 1 0;padding:0 8px}}

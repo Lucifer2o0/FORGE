@@ -164,7 +164,7 @@ export async function loadFactories(api, userId, token) {
     };
   });
   return {
-    player: { id: user._id, username: user.username, avatarUrl: user.avatarUrl ?? null },
+    player: { id: user._id, username: user.username, avatarUrl: user.avatarUrl ?? null, level: num(user.leveling?.level), militaryRank: num(user.militaryRank), rankBonusPercent: num(user.skills?.attack?.militaryRankPercent) },
     workers, factories, products: market.products,
     upgradeLevels: {
       engine: upgradeSteps(upgrades.automatedEngine, "dailyProd"),

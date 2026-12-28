@@ -59,7 +59,7 @@ async function loadUnit(muId){
     const combat=["attack","precision","criticalChance","criticalDamages","armor","dodge"].reduce((sum,key)=>sum+(finite(skills?.[key]?.level)??0),0);
     const eco=["energy","production","companies","management"].reduce((sum,key)=>sum+(finite(skills?.[key]?.level)??0),0);
     return {
-      id:userId,username:user.username??"Unknown player",avatar:user.avatarUrl??null,level:finite(user.leveling?.level),
+      id:userId,username:user.username??"Unknown player",avatar:user.avatarUrl??null,level:finite(user.leveling?.level),militaryRank:finite(user.militaryRank),rankBonusPercent:finite(skills?.attack?.militaryRankPercent),
       // Max bars are the player's own totals (base + skills + strategic bonus), as the game's profile shows them.
       health:{current:finite(skills?.health?.currentBarValue),max:finite(skills?.health?.total??skills?.health?.value??gameSettings?.maxHealth)},
       hunger:{current:finite(skills?.hunger?.currentBarValue),max:finite(skills?.hunger?.total??skills?.hunger?.value??gameSettings?.maxHunger)},
@@ -75,7 +75,7 @@ async function loadUnit(muId){
   return {
     unit:{id:unit._id,name:unit.name??"Military Unit",image:unit.avatarUrl??unit.image??null,description:unit.description??"",
       country:country?{id:country._id,name:country.name,code:country.code??country.countryCode??country.isoCode??null}:null,
-      ownerId,owner:owner?{id:owner._id,username:owner.username??null,avatar:owner.avatarUrl??null,level:finite(owner.leveling?.level),militaryRank:finite(owner.militaryRank)}:null,
+      ownerId,owner:owner?{id:owner._id,username:owner.username??null,avatar:owner.avatarUrl??null,level:finite(owner.leveling?.level),militaryRank:finite(owner.militaryRank),rankBonusPercent:validMembers.find(member=>member.id===owner._id)?.rankBonusPercent??null}:null,
       memberCount:Array.isArray(unit.members)?unit.members.length:validMembers.length,
       damage:finite(unit?.rankings?.muDamages?.value??unit.damage),
       weeklyDamage:finite(unit?.rankings?.muWeeklyDamages?.value),

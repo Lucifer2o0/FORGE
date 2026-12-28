@@ -134,7 +134,7 @@ function coBetterDays(from,to,products){return products[to].days.filter((v,i)=>v
 
 // Takes the best single step, applies it, and looks again until nothing is worth it.
 function coOptimize(factories,products,{switches=true,moves=true,changes=true,changeCost=0}={}){
-  let state=factories.map(f=>({...f,managerBonus:Math.max(0,...f.workers.map(w=>w.managerBonus||0)),workers:f.workers.map(w=>coBaseline(f,w,products))}));
+  let state=factories.map(f=>({...f,managerBonus:f.workers.length?Math.max(0,...f.workers.map(w=>w.managerBonus||0)):f.managerPercent||0,workers:f.workers.map(w=>coBaseline(f,w,products))}));
   const values=state.map(f=>coFactoryValue(f,products));
   const steps=[],movedWorkers=new Set(),changedFactories=new Set(),switched=new Set();
   const withWorkers=(factory,workers)=>({...factory,workers}),arrive=worker=>({...worker,moved:true});
@@ -204,6 +204,103 @@ function coVerdict(factory,worker,products){
   if(worker.traits.some(t=>CO_HELPER_TRAITS.has(t.code))||coUnknownTraits(factory.workers).length)return {type:'team'};
   if(coFactoryValue({...factory,workers:coCoworkers(factory,worker)},products)<coFactoryValue(factory,products))return {type:'team'};
   return {type:'fire'};
+}
+
+/* Team: who to replace, who gets the next tool, who to train and where a manager pays off.
+   `state` is coOptimize's, so everything here already counts the suggested moves. */
+const CO_HAPPY_PER_POINT=3;        // each Responsibility point
+const CO_MANAGER_POINT=2;          // output % of each Management point
+const CO_TOOL_BONUS=12;            // an average tool, by its drop odds
+const CO_TRAINING_POINTS=1.5;      // what an average training adds to the best stat
+const CO_FRESH_POINTS=3,CO_FRESH_TRAININGS=7;   // each stat and the trainings of the best of 3 candidates
+const CO_ACTION_ENERGY=10,CO_FRESH_ENERGY=20;   // one training; one search and one hire
+const CO_RETIRES_SOON=7;
+const CO_WAGE_FLOOR=.7;            // training cards cannot push the wage expectation lower
+const coHas=(worker,code)=>worker.traits.some(t=>t.code===code);
+const coWorthIt=gain=>gain*CO_DAYS>=CO_MIN_GAIN;
+const coRuns=factory=>!factory.paused&&!factory.full;
+function coWith(factory,worker,changes){return {...factory,workers:factory.workers.map(w=>w.id===worker.id?{...w,...changes}:w)};}
+function coGain(factory,worker,changes,products){return coFactoryValue(coWith(factory,worker,changes),products)-coFactoryValue(factory,products);}
+// More Production also raises the wage; Responsibility only raises happiness.
+function coAddPoints(worker,stat,points){
+  if(stat==='Responsibility')return {ownHappiness:worker.ownHappiness+CO_HAPPY_PER_POINT*points};
+  return {ownStat:worker.ownStat+points,base:worker.base+points,wage:worker.wage*(worker.base>0?1+points/worker.base:1)};
+}
+function coBestStat(factory,worker,products){
+  return ['Production','Responsibility'].map(stat=>({stat,gain:coGain(factory,worker,coAddPoints(worker,stat,1),products)})).sort((a,b)=>b.gain-a.gain)[0];
+}
+// The factory's daily profit when this worker gets one training a day, if that beats no training.
+function coTrainedValue(factory,worker,sessions,energyValue,products){
+  let done=0;for(let day=1;day<=CO_DAYS;day++)done+=Math.min(day,sessions);
+  const points=done/CO_DAYS*CO_TRAINING_POINTS,cost=sessions*CO_ACTION_ENERGY*energyValue/CO_DAYS;
+  return Math.max(coFactoryValue(coWith(factory,worker,{}),products),...['Production','Responsibility'].map(stat=>coFactoryValue(coWith(factory,worker,coAddPoints(worker,stat,points)),products)-cost));
+}
+// Workers whose place earns more with an average new hire, both sides trained as far as it pays.
+function coReplacements(state,products,energyValue){
+  const all=state.flatMap(f=>f.workers),wage=all.reduce((sum,w)=>sum+w.wage,0)/Math.max(1,all.reduce((sum,w)=>sum+w.base,0));
+  return state.filter(f=>coRuns(f)&&!coUnknownTraits(f.workers).length).flatMap(factory=>{
+    // Bad moods pass, so both sides count with the best mood seen in this factory, before Responsibility.
+    const mood=Math.min(50,Math.max(...factory.workers.map(w=>w.ownHappiness-CO_HAPPY_PER_POINT*(w.responsibility||0))));
+    return factory.workers.filter(w=>!w.moved&&!w.traits.some(t=>CO_HELPER_TRAITS.has(t.code))&&(w.retireInDays??CO_DAYS)>CO_RETIRES_SOON).map(worker=>{
+      const old={...worker,ownHappiness:Math.max(worker.ownHappiness,mood+CO_HAPPY_PER_POINT*(worker.responsibility||0))};
+      const fresh={...worker,traits:[],experience:{},moved:false,ownStat:CO_FRESH_POINTS,base:CO_FRESH_POINTS,wage:wage*CO_FRESH_POINTS,
+        ownHappiness:mood+CO_HAPPY_PER_POINT*CO_FRESH_POINTS,ownBonus:(worker.placeBonus||0)+(worker.toolBonus||0)-50};
+      const gain=coTrainedValue(coWith(factory,worker,fresh),fresh,CO_FRESH_TRAININGS,energyValue,products)-CO_FRESH_ENERGY*energyValue/CO_DAYS
+        -coTrainedValue(coWith(factory,worker,old),old,worker.trainingsLeft||0,energyValue,products);
+      return {worker,factory,gain};
+    });
+  }).filter(r=>coWorthIt(r.gain)).sort((a,b)=>b.gain-a.gain);
+}
+function coHasTool(worker){return Boolean(worker.tool)&&worker.tool.left!==0;}
+// What the next tool earns with each worker who has none.
+function coToolPlan(state,products){
+  return state.filter(coRuns).flatMap(factory=>factory.workers.filter(w=>!coHasTool(w)).map(worker=>({
+    worker,factory,gain:coGain(factory,worker,{ownBonus:worker.ownBonus+CO_TOOL_BONUS+(coHas(worker,'handy')?40:0)-(coHas(worker,'improviser')?25:0)},products)
+  }))).filter(r=>r.gain>.005).sort((a,b)=>b.gain-a.gain);
+}
+// Who gains most from the next training. A training that earns less than the player's own work is left out.
+function coTrainingPlan(state,products,energyValue){
+  return state.filter(coRuns).flatMap(factory=>factory.workers.filter(w=>w.trainingsLeft>0&&(w.retireInDays??CO_DAYS)>1).map(worker=>{
+    const best=coBestStat(factory,worker,products),gain=best.gain*CO_TRAINING_POINTS;
+    return {worker,factory,stat:best.stat,gain,total:gain*(worker.retireInDays??CO_DAYS)-CO_ACTION_ENERGY*energyValue};
+  })).filter(r=>r.total>0).sort((a,b)=>b.total-a.total);
+}
+// The best cards of each rarity for one worker: a hand holds one rarity only.
+// Cards that change a trait are left out, because their worth depends on the trait.
+function coTrainingCards(factory,worker,products){
+  const {stat,gain:one}=coBestStat(factory,worker,products),points=n=>coGain(factory,worker,coAddPoints(worker,stat,n),products),session=one*CO_TRAINING_POINTS;
+  const luck=worker.luck||0,expects=worker.wageExpectation||1,cut=drop=>expects-drop>=CO_WAGE_FLOOR-1e-9?worker.wage*drop/expects*24:0;
+  const mates=coCoworkers(factory,worker),mate=mates.length?mates.reduce((sum,w)=>sum+coBestStat(factory,w,products).gain,0)/mates.length:-Infinity;
+  const cards={
+    Common:{Drill:one,Cram:worker.trainingsLeft>1?points(3)-session:0,'Long shot':Math.min(.4,.3+luck*.01)*points(3),Retrain:luck>=3?points(2):0,Negotiation:cut(.05)},
+    Uncommon:{Drill:points(2),'Study buddy':one+mate,'Long contract':cut(.15),Negotiation:cut(.1)},
+    Rare:{'Second wind':session,Negotiation:cut(.2)},
+    Epic:{Drill:points(3),'Second wind':session*2},
+    Legendary:{Drill:points(4),'Second wind':session*3}
+  };
+  return {stat,gain:one,cards:Object.entries(cards).map(([rarity,list])=>({rarity,names:Object.entries(list).filter(([,gain])=>gain>.005).sort((a,b)=>b[1]-a[1]).map(([name])=>name)})).filter(c=>c.names.length)};
+}
+// Keep, move or let go of every manager, and the best free place for a new one.
+function coManagerPlan(factories,products){
+  const state=factories.map(f=>({...f})),rows=[],done=new Set();
+  const value=(f,{managerBonus,managerCost})=>coFactoryValue({...f,managerBonus,managerCost},products),none={managerBonus:0,managerCost:0};
+  state.forEach((from,i)=>{
+    if(!from.managerCost||done.has(i))return;
+    const worth=value(from,from)-value(from,none);
+    let best=worth<0&&coWorthIt(-worth)?{type:'fire',from,gain:-worth}:{type:'keep',from,gain:worth};
+    let target=-1;
+    state.forEach((to,j)=>{
+      if(i===j||!coRuns(to)||done.has(j))return;
+      const gain=value(to,from)+value(from,to)-value(to,to)-value(from,from);
+      if(coWorthIt(gain)&&(best.type==='keep'||gain>best.gain)){best={type:to.managerCost?'swap':'move',from,to,gain};target=j;}
+    });
+    rows.push({...best,from:factories[i],to:factories[target]});done.add(i);
+    const {managerBonus,managerCost}=from;
+    if(target>=0){Object.assign(from,{managerBonus:state[target].managerBonus,managerCost:state[target].managerCost});Object.assign(state[target],{managerBonus,managerCost});done.add(target);}
+    else if(best.type==='fire')Object.assign(from,none);
+  });
+  const free=state.map((f,i)=>({factory:factories[i],pay:!coRuns(f)||f.managerCost?0:(value(f,{managerBonus:CO_MANAGER_POINT,managerCost:0})-value(f,none))/24})).sort((a,b)=>b.pay-a.pay)[0];
+  return {rows,free:free?.pay>=.001?free:null};
 }
 
 // The order in which to grow, from the players' economy guides (links in HANDOFF.md):
@@ -478,12 +575,18 @@ function renderCompanies(data){
   main.append(coTitle('Factories','factory'),grid);
   if(factories.some(f=>f.paused))main.append(coNote('Paused factories make nothing while you own more than your Companies skill allows.'));
 
+  const team=ce('section','co-panel co-team co-card');
+  // What 1 energy earns as the player's own work, so a training or a hire has to beat it.
+  const energyValue=(player.production||0)/CO_ACTION_ENERGY*Math.max(0,...active.map(f=>products[f.itemCode].avg));
   function draw(){
-    const plan=coOptimize(factories,products,options);
+    const plan={...coOptimize(factories,products,options),replace:new Map()};
+    if(hasWorkers)coReplacements(plan.state,products,energyValue).forEach(r=>plan.replace.set(r.worker.id,r));
     after.textContent=coNumber(sum('profit')+plan.gain);
     grid.replaceChildren(...[...factories].sort((a,b)=>a.paused-b.paused).map(f=>coFactoryCard(f,today.get(f.id),products,hasWorkers,plan)));pack();
     coDrawPlan(plans,plan,products,options,data,draw);
+    if(hasWorkers)coDrawTeam(team,plan,products,energyValue);
   }
+  if(hasWorkers&&factories.some(f=>f.workers.length))moduleContent.append(team);
   draw();
   moduleContent.append(coUpgradeTable(factories,products,data,today));
   const best=coProductTable(products,factories);moduleContent.append(best);
@@ -547,7 +650,7 @@ function coProfitChart(factories,today){
   box.append(head,plot);return box;
 }
 
-function coFactoryCard(factory,today,products,hasWorkers,{steps,state}){
+function coFactoryCard(factory,today,products,hasWorkers,{steps,state,replace}){
   const card=ce('article','co-factory'+(factory.paused?' is-paused':today.profit<0?' co-card is-down':' co-card is-up')),head=ce('header'),name=ce('div','co-factory-name');
   name.append(ce('strong','',factory.name||'Factory'),ce('span','',products[factory.itemCode].name));
   const profit=ce('div','co-factory-profit');
@@ -562,7 +665,7 @@ function coFactoryCard(factory,today,products,hasWorkers,{steps,state}){
   card.append(coTrend(coLastDays(factory,today,products),factory.name||'Factory'),levels);
   if(factory.full)card.append(ce('p','co-factory-note is-loss','Storage is full, so nothing is made until you empty it.'));
   const list=ce('div','co-workers');
-  today.workers.forEach(result=>{const {worker,profit:gain}=result;list.append(coWorkerRow(result,coAdvice(worker,gain,steps.find(s=>[s.worker,s.other,...(s.carried||[])].some(w=>w?.id===worker.id)),state,products),products,factory));});
+  today.workers.forEach(result=>{const {worker,profit:gain}=result;list.append(coWorkerRow(result,coAdvice(worker,gain,steps.find(s=>[s.worker,s.other,...(s.carried||[])].some(w=>w?.id===worker.id)),state,products,replace),products,factory,state));});
   if(hasWorkers)for(let i=factory.workers.length;i<factory.slots;i++)list.append(ce('p','co-slot','Empty worker slot'));
   if(list.childElementCount)card.append(list);
   if(!hasWorkers)card.append(ce('p','co-factory-note','Workers are hidden without your API token.'));
@@ -616,8 +719,8 @@ function coRetires(worker){
   const days=Math.ceil(worker.retireInDays);return days<1?'Retires today':'Retires in '+days+(days===1?' day':' days');
 }
 // One worker in a factory card. A press opens everything else about them.
-function coWorkerRow(result,advice,products,factory){
-  const {worker,profit:gain}=result,row=coButton('co-worker'+(gain<0?' is-down':''),'',()=>coWorkerCard(result,advice,products,factory));
+function coWorkerRow(result,advice,products,factory,state){
+  const {worker,profit:gain}=result,row=coButton('co-worker'+(gain<0?' is-down':''),'',()=>coWorkerCard(result,advice,products,factory,state));
   const who=coWho(worker),stats=coStats(worker),warning=worker.mayQuit?'May quit':coRetires(worker);
   row.setAttribute('aria-haspopup','dialog');
   if(warning){const mark=ce('span','co-alert','!');mark.title=warning;mark.append(ce('span','co-sr',warning));who.append(mark);}
@@ -625,7 +728,7 @@ function coWorkerRow(result,advice,products,factory){
   row.append(who,stats);return row;
 }
 
-function coWorkerCard({worker,points,earns,wage,profit:gain},advice,products,factory){
+function coWorkerCard({worker,points,earns,wage,profit:gain},advice,products,factory,state){
   const box=ce('dialog','co-dialog'),head=ce('header'),name=coWho(worker),body=ce('div','co-dialog-body');
   const close=coButton('co-close','×',()=>box.close());close.setAttribute('aria-label','Close');
   head.append(name,close);
@@ -653,13 +756,27 @@ function coWorkerCard({worker,points,earns,wage,profit:gain},advice,products,fac
     toolText.append(ce('b','','Tool'),ce('span','',[worker.tool.bonus===null?'':'+'+coNumber(worker.tool.bonus,0)+'% output',worker.tool.left===null?'':Math.round(worker.tool.left*100)+'% left'].filter(Boolean).join(', ')));
     tool.append(picture,toolText);traits.append(tool);
   }else if(!worker.tool){toolText.append(ce('b','','No tool'));tool.append(ce('span','co-trait is-plain','–'),toolText);traits.append(tool);}
-  body.append(traits,coOutputChart(worker,points));
+  body.append(traits);
+  const place=state.find(f=>f.workers.some(w=>w.id===worker.id));
+  if(worker.trainingsLeft>0&&place&&coRuns(place))body.append(coTrainingBox(place,place.workers.find(w=>w.id===worker.id),products));
+  body.append(coOutputChart(worker,points));
   box.append(head,body);document.body.append(box);
   box.addEventListener('click',event=>{if(event.target===box)box.close();});
   box.addEventListener('close',()=>box.remove());
   // The page's own back button must not leave the card open over another page.
   window.addEventListener('popstate',()=>box.close(),{once:true});
   box.showModal();
+}
+
+function coTrainingBox(factory,worker,products){
+  const box=ce('section','co-training'),{stat,gain,cards}=coTrainingCards(factory,worker,products);
+  box.append(ce('h4','','Training cards'));
+  if(!cards.length){box.append(ce('p','co-factory-note','No training pays off for this worker.'));return box;}
+  if(gain>.005)box.append(ce('p','',stat+' first: '+coSigned(gain,2)+' per day for each point.'));
+  const list=ce('dl');
+  cards.forEach(({rarity,names})=>{const value=ce('dd');names.forEach((name,i)=>value.append(...(i?[' › ']:[]),ce('span','',name)));list.append(ce('dt','is-'+rarity.toLowerCase(),rarity),value);});
+  box.append(list,ce('p','co-factory-note','Best card first. Cards that change a trait are not ranked: it depends on the trait.'));
+  return box;
 }
 
 // Points a day over the last week or month, from the days saved in this browser.
@@ -686,9 +803,10 @@ function coOutputChart(worker,points){
 }
 
 // The advice under every worker: a short label, and the reason where one helps.
-function coAdvice(worker,gain,step,state,products){
+function coAdvice(worker,gain,step,state,products,replace){
   if(step)return {type:'move',label:'Move',text:'→ '+(step.type==='switch'?step.on:step.worker.id===worker.id?step.to:step.from).name};
   const factory=state.find(f=>f.workers.some(w=>w.id===worker.id)),verdict=factory&&(gain<0||factory.full)?coVerdict(factory,factory.workers.find(w=>w.id===worker.id),products):null;
+  if(verdict?.type!=='full'&&replace?.has(worker.id))return {type:'fire',label:'Replace',text:'A new worker would earn about '+coNumber(replace.get(worker.id).gain)+' more per day'};
   if(verdict)return {type:verdict.type,...{
     wait:{label:'Wait '+verdict.days+(verdict.days===1?' day':' days'),text:'Then they cover their wage'},
     mood:{label:'Wait',text:'Raise their happiness first'},
@@ -742,7 +860,7 @@ function coReasons(step,products,hasWorkers){
   if(!step.other)step.to.workers.filter(w=>w.traits.some(t=>t.code==='sociable')&&step.to.workers.length<3).forEach(w=>out.push(w.name+' there is sociable and makes more with another coworker.'));
   const better=coBetterTraits(step);
   if(better.length)out.push('These traits do more in the new teams: '+better.join(', ')+'.');
-  if(!out.length)out.push(name(step.to.itemCode)+' earns more for each point than '+name(step.from.itemCode)+'.');
+  if(!out.length)out.push(step.from.itemCode===step.to.itemCode?'The stronger worker makes more next to the better manager.':name(step.to.itemCode)+' earns more for each point than '+name(step.from.itemCode)+'.');
   if(losing.length)out.push(losing.join(' and ')+(losing.length>1?' lose their experience and earn':' loses experience and earns')+' it back by 1% a day. Already counted.');
   return out;
 }
@@ -783,6 +901,33 @@ function coDrawPlan(aside,plan,products,options,data,redraw){
     aside.append(box);
   }
   if(focused?.startsWith('co-'))document.getElementById(focused)?.focus();
+}
+
+// Four small cards: replace, next tool, training and managers. Three lines each at most.
+function coDrawTeam(section,{state,replace},products,energyValue){
+  const cards=ce('div','co-team-cards');
+  const place=f=>f.name||'Factory';
+  const card=(icon,title,rows,empty,...notes)=>{
+    const box=ce('article','co-team-card'),list=ce('ul'),head=ce('h4');head.append(coIcon(icon),title);box.append(head);
+    rows.slice(0,3).forEach(({name,text,gain})=>{const li=ce('li'),who=ce('div');who.append(ce('strong','',name),ce('span','',text));li.append(who);if(gain!==undefined)li.append(ce('b','',coSigned(gain)));list.append(li);});
+    if(rows.length)box.append(list);else box.append(ce('p','co-empty',empty));
+    notes.filter(Boolean).forEach(note=>box.append(ce('p','co-factory-note',note)));cards.append(box);
+  };
+  const row=r=>({name:r.worker.name,text:place(r.factory),gain:r.gain}),swaps=[...replace.values()].map(row);
+  card('swap','Replace',swaps,'No worker is worth replacing.',swaps.length&&'With an average new worker, trained '+CO_FRESH_TRAININGS+' times. The energy is already taken off.');
+
+  const empty=state.flatMap(f=>f.workers).filter(w=>coHas(w,'improviser')&&(!coHasTool(w)||(w.toolBonus||0)<25)).map(w=>w.name);
+  card('build','Next tool',coToolPlan(state,products).map(row),'No worker needs a tool now.',empty.length&&'Better without a tool: '+empty.join(', ')+'.');
+
+  const training=coTrainingPlan(state,products,energyValue),now=training.filter(r=>!r.worker.trainedToday);
+  card('worker','Train first',now.map(r=>({...row(r),text:place(r.factory)+' · '+r.stat})),training.length?'Everyone worth training is done for today.':'No training pays off now.',now.length&&'Gain of one training. Press a worker above to see the best cards.');
+
+  const managers=coManagerPlan(state,products),rows=managers.rows.map(({type,from,to,gain})=>({gain,
+    name:type==='keep'?'Keep the manager':type==='fire'?'Let the manager go':type==='swap'?'Swap two managers':'Move the manager',
+    text:type==='swap'?place(from)+' ⇄ '+place(to):to?'From '+place(from)+' to '+place(to):place(from)}));
+  if(managers.free)rows.splice(2,0,{name:'Best place for a new one',text:place(managers.free.factory)});
+  card('manager','Manager',rows,'A manager would not pay off now.',managers.free&&'Pay a new one up to '+coNumber(Math.floor(managers.free.pay*1000)/1000,3)+' an hour for each Management point.');
+  section.replaceChildren(coTitle('Your team','factory'),cards,coNote('Counted per day, after the suggestions above. Luck is not counted.'));
 }
 
 function coUpgradeTable(factories,products,data,today){

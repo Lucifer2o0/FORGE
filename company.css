@@ -187,6 +187,17 @@
 .co-tool{position:relative;overflow:hidden;width:38px;height:38px}
 .co-tool::after{content:'';position:absolute;inset-inline-start:0;bottom:0;width:calc(var(--left,0) * 100%);height:4px;background:var(--wa-rc)}
 .co-output{padding-top:13px;border-top:1px solid rgba(200,165,122,.18)}
+.co-training{display:grid;gap:8px}
+.co-training p{margin:0}
+.co-training h4,.co-team-card h4{margin:0;color:var(--gold-hi);font:700 15px 'Cinzel',Georgia,serif}
+.co-training dl{display:grid;grid-template-columns:auto 1fr;gap:5px 14px;margin:0;font-size:14px}
+.co-training dd{margin:0}
+.co-training dd span{white-space:nowrap;unicode-bidi:isolate}
+.co-training dt{color:#CDBFA8}
+.co-training .is-uncommon{color:#6FE0AE}
+.co-training .is-rare{color:#8DB6FF}
+.co-training .is-epic{color:#C9A0FF}
+.co-training .is-legendary{color:#E6C388}
 .co-output-head{display:flex;align-items:center;justify-content:space-between}
 .co-output h4{margin:0;color:var(--gold-hi);font:700 15px 'Cinzel',Georgia,serif}
 .co-range{display:flex;overflow:hidden;border:1px solid rgba(240,150,70,.45);border-radius:9px}
@@ -234,6 +245,21 @@
 .co-locked{display:grid;gap:12px;justify-items:start;padding-top:14px;border-top:1px solid rgba(200,165,122,.18)}
 .co-locked p{margin:0;font-size:14px;line-height:1.55}
 .co-plan .build-secondary-button,.co-products .build-secondary-button,.co-head .build-change-player{min-height:44px;border-color:rgba(240,150,70,.5);border-radius:10px;font-size:13px;color:var(--gold-hi)}
+
+.co-team{display:grid;gap:14px}
+.co-team-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:12px}
+.co-team-card{padding:14px;border:1px solid rgba(200,165,122,.18);border-radius:12px;background:rgba(10,8,6,.5)}
+.co-team-card h4{display:flex;align-items:center;gap:8px}
+.co-team-card h4 .co-icon{color:var(--ember-light)}
+.co-team-card ul{margin:8px 0 0;padding:0;list-style:none}
+.co-team-card li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid rgba(200,165,122,.18)}
+.co-team-card li:first-child{border-top:0}
+.co-team-card li div{min-width:0}
+.co-team-card strong{display:block;color:var(--text);overflow-wrap:anywhere}
+.co-team-card span{color:var(--accent);font-size:14px}
+.co-team-card li>b{color:#55D6A0;font:700 17px/1.2 'Cinzel',Georgia,serif}
+.co-team-card .co-empty{margin-top:10px}
+.co-team-card .co-factory-note{font-size:13px}
 
 .co-products{display:grid;gap:14px;justify-items:start;margin-bottom:0}
 .co-products :is(th,td){vertical-align:middle}

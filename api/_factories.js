@@ -73,6 +73,11 @@ export function readWorker(employee, itemCode, countryCodes = {}) {
     wage: num(employee?.estimate?.wage) || num(employee?.wage) || 0,
     traits: (employee.traits ?? []).filter(t => typeof t?.code === "string").map(t => ({ code: t.code, arg: t.arg ?? null })),
     experience, managerBonus: share(/manager/i),
+    // Bonuses that any worker in this place would get, and the one of the tool.
+    placeBonus: share(/management|region|strategic/i), toolBonus: share(/^tool$/i),
+    responsibility: num(employee.base?.responsibility) ?? 0, wageExpectation: num(employee.wageExpectation),
+    // Trainings start over at 00:00 UTC.
+    trainedToday: employee.trainingsToday >= employee.trainingsPerDay && String(employee.lastTrainedAt ?? "").slice(0, 10) === new Date().toISOString().slice(0, 10),
     // Output lost to low happiness right now, as a negative percent.
     moodLoss: Math.min(0, share(/happi/i)), male: employee.gender === "male",
     country: countryCodes[idOf(employee.nationality)] ?? null,
@@ -162,12 +167,12 @@ export async function loadFactories(api, userId, token) {
       enginePoints: num(upgrades.automatedEngine?.levels?.[engineLevel]?.stats?.dailyProd) ?? 0,
       slots: num(upgrades.breakRoom?.levels?.[company.activeUpgradeLevels?.breakRoom]?.stats?.maxWorkers) ?? 1,
       paused: Boolean(company.disabledAt), full: company.isFull === true,
-      managerCost: num(manager?.hourlyWage) ?? 0,
+      managerCost: num(manager?.hourlyWage) ?? 0, managerPercent: manager?.isInactive ? 0 : num(manager?.productionBonusPercent) ?? 0,
       workers: workers === "ok" ? mine.filter(e => idOf(e.company) === company._id).map(e => readWorker(e, company.itemCode, countryCodes)) : []
     };
   });
   return {
-    player: { id: user._id, username: user.username, avatarUrl: user.avatarUrl ?? null, level: num(user.leveling?.level), militaryRank: num(user.militaryRank), rankBonusPercent: num(user.skills?.attack?.militaryRankPercent) },
+    player: { id: user._id, username: user.username, avatarUrl: user.avatarUrl ?? null, level: num(user.leveling?.level), militaryRank: num(user.militaryRank), production: num(user.skills?.production?.total) ?? num(user.skills?.production?.value), rankBonusPercent: num(user.skills?.attack?.militaryRankPercent) },
     workers, factories, products: market.products,
     upgradeLevels: {
       engine: upgradeSteps(upgrades.automatedEngine, "dailyProd"),

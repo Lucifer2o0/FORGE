@@ -1287,7 +1287,13 @@ footer{flex-wrap:wrap}
 .build-skill-value{grid-area:value;font:700 19px 'Cinzel',Georgia,serif;color:var(--sk);font-variant-numeric:tabular-nums;white-space:nowrap}
 .build-skill-name{grid-area:name;min-width:0}
 .build-skill-name strong,.build-skill-name span{display:block}
-.build-skill-name strong{font-size:14px;color:#f2e8d5}
+.build-skill-name strong{display:flex;align-items:center;gap:6px;font-size:14px;color:#f2e8d5}
+/* The game's mastery mark and the mastery points spent on the skill. */
+.build-skill-name .build-skill-mastery{display:inline-flex;align-items:center;flex:none;gap:4px;height:24px;margin:-3px 0;padding:0 9px 0 7px;border:1px solid #6f55a8;border-radius:12px;background:linear-gradient(180deg,#452b70,#2b1b48);color:#c9affd}
+.build-skill-name .build-skill-mastery[hidden]{display:none}
+.build-skill-mastery .build-skill-icon{display:inline-flex;margin:0;font-size:15px;color:inherit}
+.build-skill-mastery b{font-size:13px;line-height:1;color:#fff;font-variant-numeric:tabular-nums}
+.build-skill-area{scroll-margin-top:90px}
 .build-skill-name span{font-size:10px;color:#a89c88;margin-top:2px}
 .build-skill-meter{grid-area:meter;display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:3px}
 .build-meter-segment{display:grid;place-items:center;height:30px;min-width:0;border-radius:4px;background:rgba(200,165,122,.08)}

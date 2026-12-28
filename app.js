@@ -1750,7 +1750,7 @@ function renderBuildProfile(){
     const grid=document.createElement('div');grid.className='build-skill-grid';
     subset.forEach(([key,label])=>{
       const skill=p.skills[key],card=document.createElement('article');card.className='build-skill-card';card.dataset.skill=key;
-      const value=ce('b','build-skill-value'),name=ce('div','build-skill-name');name.append(ce('strong','',label),ce('span','','PROFILE TOTAL '+(skill.total??'—')));
+      const value=ce('b','build-skill-value'),name=ce('div','build-skill-name'),title=ce('strong','',label),mastery=ce('span','build-skill-mastery'),spent=ce('b');mastery.setAttribute('role','img');mastery.append(buildSkillIcon('mastery'),spent);title.append(mastery);name.append(title,ce('span','','PROFILE TOTAL '+(skill.total??'—')));
       const lock=ce('button','build-lock');lock.type='button';lock.setAttribute('aria-label','Lock '+label);
       lock.addEventListener('click',()=>{buildLocks[key]=!buildLocks[key];paintSkill();summary();});
       const meter=ce('div','build-skill-meter'),segments=[];meter.setAttribute('role','img');
@@ -1761,7 +1761,8 @@ function renderBuildProfile(){
       function paintSkill(){
         const current=p.skills[key].level,change=current-(buildOriginalLevels[key]??current);
         value.textContent=(buildSkillConfig(key)?cfmtSkill(bpValue(p,key,current,p.skills[key].mastery)):skill.value??'—')+(BUILD_PERCENT.includes(key)?'%':'');
-        level.textContent=current+'/'+buildSkillMax(key);cost.textContent=buildSkillPoints(current,key)+' PTS USED'+(p.skills[key].mastery?' · MASTERY +'+p.skills[key].mastery:'');
+        level.textContent=current+'/'+buildSkillMax(key);cost.textContent=buildSkillPoints(current,key)+' PTS USED';
+        const masterySpent=bpMasteryCost(p.skills[key].mastery||0);mastery.hidden=!masterySpent;spent.textContent=masterySpent;mastery.setAttribute('aria-label',masterySpent+' mastery points');
         meter.setAttribute('aria-label',label+' level '+current+' of '+buildSkillMax(key));
         segments.forEach((segment,index)=>{const base=buildOriginalLevels[key]??current;segment.classList.toggle('is-filled',index<current);segment.classList.toggle('is-up',change>0&&index>=base&&index<current);segment.classList.toggle('is-down',change<0&&index>=current&&index<base);});
         delta.hidden=change===0;delta.textContent=change>0?'+'+change:String(change);delta.classList.toggle('is-positive',change>0);delta.classList.toggle('is-negative',change<0);
@@ -1813,6 +1814,7 @@ function renderBuildProfile(){
       refreshBudget();
       renderBuildRecommendation(mode,result);
       summary();
+      skillArea.scrollIntoView({behavior:'smooth',block:'start'});
       sayBuildStatus('Build calculated. Skill cards now show the recommended levels; increases and decreases are highlighted.');
     }catch(error){if(view===viewId)sayBuildStatus(error.message);}
     finally{analyze.disabled=false;workspace.inert=false;analyze.textContent='ANALYZE BUILD ↗';}
@@ -1846,7 +1848,6 @@ foot.textContent=mode==='eco'
   if(mode==='eco'&&result.hasFactories&&!result.workersKnown)section.append(ce('p','build-note','Your workers are not counted. Add your API token above to count them and their wages.'));
   if(mode!=='eco'&&!result.fight.plan.spoilsKnown)section.append(ce('p','build-note','War spoils did not load, so they are not counted.'));
   moduleContent.append(section);
-  section.scrollIntoView({behavior:'smooth',block:'start'});
 }
 // A level with the mastery levels on top of it, like "8 +1".
 function buildLevelText(level,mastery){return level+(mastery?' +'+mastery:'');}

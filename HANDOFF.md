@@ -1,6 +1,6 @@
 # تسليم مشروع FORGE / Sheikhdom
 
-آخر تحديث: 28 ديسمبر 2026، بعد أيقونات وبارات المهارات في Stats Optimizer.
+آخر تحديث: 28 ديسمبر 2026، بعد نقل لينك الموقع لـ sheikhdom-analyzer.
 **أي تعديل في الموقع لازم يتحدّث معاه الملف ده في نفس الـ commit أو الـ PR.**
 
 الملف ده مكتوب لنموذج Claude هيكمل الشغل ومعندوش المحادثات القديمة. لو فيه اختلاف بينه وبين الكود، الكود هو الصح.
@@ -13,7 +13,7 @@
 ## 1. المشروع في سطور
 
 - موقع أدوات للعبة WarEra، اسمه للناس **Sheikhdom (شيخدوم)**، والريبو اسمه FORGE.
-- الموقع: https://forge-blue-three.vercel.app
+- الموقع: https://sheikhdom-analyzer.vercel.app (اللينك القديم: https://forge-blue-three.vercel.app)
 - الريبو: https://github.com/Lucifer2o0/FORGE (public). صاحبه Lucifer2o0، والشغل بيتعمل مع tony ‏(`Tonyy107`).
 - HTML وCSS وJavaScript عادي من غير framework ولا build step، ومعاه Vercel serverless functions في `api/`. التخزين Vercel Blob بس.
 - مفيش تسجيل دخول ولا أدمن ولا database.
@@ -103,7 +103,7 @@
 ### المتغيرات السرية (أسماء بس)
 
 - Vercel: ‏`WARERA_API_KEY`، ‏`CRON_SECRET`، وربط Blob.
-- GitHub secrets: ‏`SITE_URL` و`CRON_SECRET` (نفس القيمة اللي في Vercel).
+- GitHub secrets: ‏`CRON_SECRET` (نفس القيمة اللي في Vercel). لينك الموقع مكتوب في `refresh-data.yml` نفسه: لو الدومين اتغير غيّره هناك، لأن الـ redirect مابيشغّلش التحديث والـ job بيفشل.
 
 ## 5. الحسبة
 

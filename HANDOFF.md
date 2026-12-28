@@ -1,6 +1,6 @@
 # تسليم مشروع FORGE / Sheikhdom
 
-آخر تحديث: 28 ديسمبر 2026، بعد نقل لينك الموقع لـ sheikhdom-analyzer.
+آخر تحديث: 28 ديسمبر 2026، بعد شيل قايمة الاقتراحات من بحث الوحدات.
 **أي تعديل في الموقع لازم يتحدّث معاه الملف ده في نفس الـ commit أو الـ PR.**
 
 الملف ده مكتوب لنموذج Claude هيكمل الشغل ومعندوش المحادثات القديمة. لو فيه اختلاف بينه وبين الكود، الكود هو الصح.
@@ -48,7 +48,7 @@
 | `styles.css` ← `brand.css` ← `warera-assets.css` ← `motion.css` ← `theme.css` | ترتيب التحميل، والأخير بيكسب |
 | `gear/setup.css` | شكل فورم الـ Gear والـ 4 أرقام فوق النتيجة. مشترك بين الصفحات الـ 3 وبيتحمل بعد `gear/motion.css` |
 | `gear/motion.css` و`gear/motion.js` | الحركة وشكل النار في صفحات Gear |
-| `autocomplete.js` و`autocomplete.css` | الاقتراحات تحت خانات البحث (لاعب، وحدة، تحالف). خانات المعارك من غير اقتراحات بطلب tony. مشتركين بين `index.html` وصفحات الـ Gear الـ 3. أي خانة جديدة: `attachAutocomplete(input,{source,pick})`. اختياري: `empty` بيظهر Searching… على طول ورسالة لو مفيش نتيجة |
+| `autocomplete.js` و`autocomplete.css` | الاقتراحات تحت خانات البحث (لاعب، تحالف). خانات المعارك من غير اقتراحات بطلب tony، وخانة الوحدات كمان لأن الكروت نفسها بتتفلتر مع الكتابة. مشتركين بين `index.html` وصفحات الـ Gear الـ 3. أي خانة جديدة: `attachAutocomplete(input,{source,pick})`. اختياري: `empty` بيظهر Searching… على طول ورسالة لو مفيش نتيجة |
 | `token.js` و`token.css` | خانة الـ API token، واحدة في كل الموقع (`tokenBox`): Company Optimizer والـ Damage Tracker والـ Gear planner (الصفحات الـ 3). أي مكان جديد يستخدمها هي، ورسايل الرفض في `TOKEN_PROBLEMS` |
 | `wolf.js` و`wolf.css` | الديب الدليل في الصفحة الرئيسية، وصوره في `img/wolf/` |
 | `nav.css` و`nav.js` | أيقونات القايمة وكروت الشرح. مشتركين بين `index.html` وصفحتي الـ Gear، و`nav.css` بيتحمل بعدهم كلهم، وبعده `wolf.css` في الرئيسية |

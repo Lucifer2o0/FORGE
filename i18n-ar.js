@@ -42,9 +42,9 @@ globalThis.FORGE_AR={
   'Watch live prices here, and see what your factories really earn.':'هنا الأسعار لحظة بلحظة، وتعرف مصانعك بتكسب كام فعلًا.',
   'The price of every item, with its change':'سعر كل منتج وطالع ولا نازل','The price history of each item':'تاريخ سعر كل منتج','The products that earn the most':'أكتر المنتجات اللي بتكسب',
   'Don’t waste a single point. Plan your skills here first.':'متضيعش ولا نقطة. خطط لمهاراتك هنا الأول.',
-  'Type your name and choose War or Eco':'اكتب اسمك واختار حرب أو اقتصاد','See where to spend your points':'هتعرف تصرف نقطك فين','For your factories: Company Optimizer, in the Build menu':'لمصانعك: محسّن الشركات من قايمة Build',
+  'Type your name and choose War or Eco':'اكتب اسمك واختار حرب أو اقتصاد','See where to spend your points':'هتعرف تصرف نقطك فين','For your factories: Company Optimizer, in the Build menu':'لمصانعك: محسّن الشركات من قايمة البناء',
   'This is the pack: our units and our alliances.':'دي العيلة: وحداتنا وتحالفاتنا كلها هنا.',
-  'Search for a unit and open its page':'دوّر على أي وحدة وافتح صفحتها','See its members ranked by damage':'هتشوف أعضاءها بترتيب الضرر','For countries: Alliances, in the Community menu':'للدول: التحالفات من قايمة Community',
+  'Search for a unit and open its page':'دوّر على أي وحدة وافتح صفحتها','See its members ranked by damage':'هتشوف أعضاءها بترتيب الضرر','For countries: Alliances, in the Community menu':'للدول: التحالفات من قايمة المجتمع',
   'Follow the live battles and see who deals the most damage.':'تابع المعارك وهي شغالة، وشوف مين أعلى ضرر.',
   'Press any battle to see its details':'دوس على أي معركة تشوف تفاصيلها','Follow its damage, hits and contracts':'تابع الضرر والضربات والعقود','Analyze the hits of any battle':'حلل ضربات أي معركة',
   'Track your damage and profit, all day or just during your pill.':'تابع ضررك وأرباحك، طول اليوم أو وقت الحباية بس.',
@@ -182,7 +182,7 @@ globalThis.FORGE_AR={
 
   // Titles
   'Combat':'القتال','Explorer':'المستكشف','Combat Explorer':'مستكشف القتال','Player lookup':'البحث عن لاعب',
-  'Start with a player':'ابدأ بلاعب','What we offer':'ماذا نقدم','Our tools':'أدواتنا','Gear':'العتاد',
+  'Start with a player':'ابدأ بلاعب','What we offer':'ماذا نقدم','Our tools':'أدواتنا','Gear':'العتاد','Build':'البناء',
   'Gear Planner':'مخطط العتاد','Stats Optimizer':'محسّن المهارات','Company Optimizer':'محسّن الشركات','Community':'المجتمع',
   'Damage Tracker':'متتبع الضرر','Military Units':'الوحدات العسكرية','Alliances':'التحالفات','War':'الحرب',
   'War analysis':'تحليل الحرب','Market':'السوق','The game right now':'اللعبة الآن',

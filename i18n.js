@@ -1,7 +1,7 @@
 // Site language: English or Arabic. Loaded first in <head>, after its dictionary (i18n-ar.js).
 // The pages and scripts stay written in English. In Arabic every text that reaches the page is looked up in the
 // dictionary, so a new English text shows up in English until its line is added there.
-// The nav bar, the site name beside the logo and the home page slogan stay English on purpose (KEEP).
+// The site name beside the logo, the button that opens the game and the home page slogan stay English on purpose (KEEP).
 (root=>{
   const LRM='\u200E';
   // In a right-to-left line the signs of a number, or a number before an English word, would change places.
@@ -50,7 +50,7 @@
 
   if(lang==='ar'){
     page.lang='ar';page.dir='rtl';
-    const KEEP='.logo,.brand,.nav-item,nav.main,.game-link,.open-link,.nav-card strong,.nav-card-name,.family-hero-name,.family-hero-title';
+    const KEEP='.logo,.brand,.game-link,.open-link,.family-hero-name,.family-hero-title';
     const COUNTED='.home-stat b,.home-family-stat b,.community-bonus strong,.co-count,.res-sum b,.pick-card b,.stmt-tile b';   // motion.js and gear/motion.js count these up
     const translate=makeTranslator(root.FORGE_AR);
     root.t=text=>translate(text)??text;

@@ -1,4 +1,4 @@
-// The cards of the Military Units list (/military-units). Loaded after country.js and before app.js, and uses the helpers of both.
+// The Military Units list (/military-units) and one unit's page (/military-units?id=…). Loaded after country.js and before app.js, and uses the helpers of both.
 // A card takes its colour from the tier the game gives the unit for its lifetime damage.
 
 const MU_TIERS=['bronze','silver','gold','platinum','diamond','master'];
@@ -37,7 +37,7 @@ function muCard(unit){
   const card=ce('a','mu-card tier-'+muTier(unit)),path='/military-units?id='+encodeURIComponent(unit.id);card.href=path;
   card.addEventListener('click',event=>{if(event.metaKey||event.ctrlKey||event.shiftKey||event.button)return;event.preventDefault();cgo(path);});
   const head=ce('div','mu-head'),info=ce('div','mu-info'),name=ce('h3','',unit.name),chips=ce('div','mu-chips');name.dir='auto';name.title=unit.name;
-  if(unit.rank){const rank=ce('span','mu-chip mu-rank'),number=ce('b','','#'+cfmt(unit.rank));number.dir='ltr';rank.append(buildSkillIcon('trophy'),number,ce('span','','world'));rank.title=MU_TIER_NAMES[unit.tier]||'';chips.append(rank);}
+  if(unit.rank)chips.append(muRankChip(unit.rank,unit.tier));
   if(unit.country){const country=ce('span','mu-chip mu-country');country.append(cflagNode(unit.country.code),ce('span','',unit.country.name));chips.append(country);}
   if(unit.recruiting)chips.append(ce('span','mu-chip mu-open','Recruiting'));
   info.append(name,chips);head.append(muEmblem(unit,card),info);
@@ -64,4 +64,50 @@ function muCards(units,searching){
   const cards=units.map(muCard),from=searching?-1:units.findIndex(unit=>unit.newest);
   if(from>0)cards.splice(from,0,ce('h2','mu-divider','Newest units'));
   return cards;
+}
+
+// ---- One unit's page ----
+function muRankChip(rank,tier){
+  const chip=ce('span','mu-chip mu-rank'),number=ce('b','','#'+cfmt(rank));number.dir='ltr';
+  chip.append(buildSkillIcon('trophy'),number,ce('span','','world'));chip.title=MU_TIER_NAMES[tier]||'';return chip;
+}
+
+// The unit's banner, with its leader on the other side.
+function muHero(unit){
+  const hero=ce('div','mu-hero'),side=ce('div','mu-hero-unit'),info=ce('div','mu-info'),name=ce('h2','',unit.name),chips=ce('div','mu-chips');name.dir='auto';
+  if(MU_TIER_NAMES[unit.tier]){const tier=ce('span','mu-chip mu-rank');tier.append(buildSkillIcon('trophy'),ce('span','',MU_TIER_NAMES[unit.tier]));tier.title='The unit\'s damage tier';chips.append(tier);}
+  if(unit.country?.id){const country=alLink('/country?id='+encodeURIComponent(unit.country.id),'mu-chip mu-country');country.append(cflagNode(unit.country.code),ce('span','',unit.country.name));chips.append(country);}
+  chips.append(ce('span','mu-chip'+(unit.recruiting?' mu-open':''),unit.recruiting?'Recruiting':'Not recruiting'));
+  for(const [icon,level,label] of [['shield',unit.headquarters,'Headquarters level '],['development',unit.dormitories,'Dormitories level ']])if(level){const chip=ce('span','mu-chip');chip.append(buildSkillIcon(icon),ce('span','',label+level));chips.append(chip);}
+  info.append(name,chips);side.append(muEmblem(unit,hero),info);hero.append(side);
+  const owner=unit.owner;
+  if(owner?.id){
+    const leader=alLink('/player?id='+encodeURIComponent(owner.id),'mu-leader'),face=ce('span','mu-leader-face'),who=ce('div');
+    face.append(avatarImg(owner.avatar),buildSkillIcon('crown'));
+    who.append(ce('small','','UNIT LEADER'),ce('strong','',owner.username||'Unknown player'),WarEraAssets.playerRank(owner.level,owner.militaryRank,{bonus:owner.rankBonusPercent}));
+    leader.append(face,who);hero.append(leader);
+  }
+  return hero;
+}
+
+function muTiles(unit){
+  const host=ce('div','mu-tiles');
+  for(const [icon,tone,value,label,rank] of [['people','leaf',unit.memberCount,'Members'],['swords','fire',unit.damage,'Lifetime damage',unit.rank],['fire','rose',unit.weeklyDamage,'Weekly damage',unit.weeklyRank]]){
+    const tile=ce('article','mu-tile is-'+tone),text=ce('div'),number=ce('strong','',cnNumber(value));number.dir='ltr';if(value)number.title=cfmt(value);
+    text.append(number,ce('span','',label));tile.append(cnIcon(icon,tone),text);if(rank)tile.append(muRankChip(rank));host.append(tile);
+  }
+  return host;
+}
+
+// The members table keeps its columns, and each sign in it is a coloured icon.
+function muGlyph(icon,tone){const cell=ce('span','community-cell-icon mu-glyph is-'+tone);cell.append(buildSkillIcon(icon));return cell;}
+function muPill(active){
+  const cell=ce('span','community-cell-icon mu-glyph mu-pill'+(active?' is-active':'')),img=ce('img');
+  img.src='https://media.warera.io/images/itemsv2/cocain.webp?v=4';img.alt='';img.referrerPolicy='no-referrer';img.onerror=()=>img.replaceWith(buildSkillIcon('pill'));
+  cell.append(img);return cell;
+}
+// The dictionary knows these headings with the sign they once had in front.
+function muHeadCell(text,icon,tone){
+  const cell=ce('th'),glyph=ce('span','mu-head-icon is-'+tone);glyph.append(buildSkillIcon(icon));
+  cell.append(glyph,t(text).replace(/^\S+\s/,''));return cell;
 }

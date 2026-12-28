@@ -79,6 +79,7 @@ async function loadUnit(muId){
       memberCount:Array.isArray(unit.members)?unit.members.length:validMembers.length,
       damage:finite(unit?.rankings?.muDamages?.value??unit.damage),
       weeklyDamage:finite(unit?.rankings?.muWeeklyDamages?.value),
+      rank:finite(unit?.rankings?.muDamages?.rank),tier:unit?.rankings?.muDamages?.tier??null,weeklyRank:finite(unit?.rankings?.muWeeklyDamages?.rank),
       wealth:finite(unit?.rankings?.muWealth?.value??unit.wealth),
       terrain:finite(unit?.rankings?.muTerrain?.value??unit.terrain),
       level:finite(unit?.leveling?.level),recruiting:unit?.isRecruiting===true,

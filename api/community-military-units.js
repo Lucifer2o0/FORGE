@@ -95,13 +95,15 @@ export default async function handler(req,res){
       const limit=Math.min(100,Math.max(1,Number(req.query?.limit)||60));
       const cursor=typeof req.query?.cursor==="string"?req.query.cursor:undefined;
       const search=typeof req.query?.search==="string"?req.query.search.trim().slice(0,60):undefined;
-      const page=await api.mu.getManyPaginated({limit,cursor,...(search?{search}:{})});
+      const [page,countries]=await Promise.all([api.mu.getManyPaginated({limit,cursor,...(search?{search}:{})}),getAllCountries(api).catch(()=>[])]);
+      const countryOf=new Map(countries.map(country=>[country._id,{name:country.name,code:country.code??null}]));
       const items=list(page).map(unit=>({
         id:unit?._id??null,name:unit?.name??"Unknown unit",
         image:unit?.avatarUrl??unit?.image??null,description:unit?.description??"",
-        countryId:unit?.countryId??null,memberCount:Array.isArray(unit?.members)?unit.members.length:null,
+        country:countryOf.get(unit?.country)??null,memberCount:Array.isArray(unit?.members)?unit.members.length:null,
         damage:finite(unit?.rankings?.muDamages?.value??unit?.damage),
         weeklyDamage:finite(unit?.rankings?.muWeeklyDamages?.value),
+        rank:finite(unit?.rankings?.muDamages?.rank),tier:unit?.rankings?.muDamages?.tier??null,
         wealth:finite(unit?.wealth??unit?.rankings?.muWealth?.value),
         terrain:finite(unit?.terrain??unit?.rankings?.muTerrain?.value),
         level:finite(unit?.leveling?.level),recruiting:unit?.isRecruiting===true

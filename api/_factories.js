@@ -68,6 +68,8 @@ export function readWorker(employee, itemCode, countryCodes = {}) {
   if (current > 0) experience[itemCode] = Math.min(20, current);
   return {
     id: employee._id, name: String(employee.name ?? "Worker").slice(0, 60), stat, bonus,
+    // Without coworkers' effects: decides who is the stronger one in a team.
+    base: num(employee?.base?.production) ?? stat,
     wage: num(employee?.estimate?.wage) || num(employee?.wage) || 0,
     traits: (employee.traits ?? []).filter(t => typeof t?.code === "string").map(t => ({ code: t.code, arg: t.arg ?? null })),
     experience, managerBonus: share(/manager/i),

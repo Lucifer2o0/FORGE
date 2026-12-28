@@ -646,21 +646,6 @@ button:disabled{opacity:.55;cursor:wait;transform:none!important}
 .build-group-heading h3,.build-plan-panel>h3{font:700 17px 'Cinzel',Georgia,serif;color:#e6d3b3;letter-spacing:.04em}
 .build-group-heading p{font-size:11px;color:#a89c88}
 .build-skill-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.build-skill-card{padding:14px;background:#1a1612;border:1px solid #3a2f24;border-radius:12px;display:flex;flex-direction:column;gap:12px;min-width:0;transition:border-color .18s,box-shadow .18s}
-.build-skill-card:hover{border-color:#8c6a3f}
-.build-skill-card.is-locked{border-color:#c8a57a;box-shadow:inset 0 0 0 1px rgba(200,165,122,.25)}
-.build-skill-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.build-skill-name{min-width:0}
-.build-skill-name strong,.build-skill-name span{display:block}
-.build-skill-name strong{font-size:13px;color:#f2e8d5}
-.build-skill-name span{font-size:9px;color:#a89c88;margin-top:3px;letter-spacing:.04em}
-.build-lock{width:36px;height:36px;flex:0 0 36px;border-radius:9px;border:1px solid #3a2f24;background:#0d0b09;color:#a89c88;font-size:17px;cursor:pointer}
-.build-lock:hover{border-color:#c8a57a;color:#e6d3b3}
-.build-lock[aria-pressed=true]{background:#c8a57a;border-color:#c8a57a;color:#0d0b09}
-.build-skill-level{font:700 30px 'Cinzel',Georgia,serif;color:#e6d3b3;line-height:1}
-.build-skill-meter{height:7px;background:#0d0b09;border:1px solid #3a2f24;border-radius:20px;overflow:hidden}
-.build-skill-meter i{display:block;height:100%;background:linear-gradient(90deg,#8c6a3f,#e6d3b3);border-radius:20px}
-.build-skill-bottom{font-size:10px;color:#a89c88}
 .build-plan-panel{position:sticky;top:18px;padding:18px;background:#1a1612;border:1px solid #3a2f24;border-radius:13px;display:flex;flex-direction:column;gap:14px}
 .build-mode-options{display:flex;flex-direction:column;gap:8px}
 .build-mode-option{display:flex;align-items:center;gap:11px;padding:12px;border:1px solid #3a2f24;background:#0d0b09;border-radius:10px;cursor:pointer}
@@ -724,27 +709,6 @@ button:disabled{opacity:.55;cursor:wait;transform:none!important}
 .build-group-heading h3{font-size:16px;text-transform:none;letter-spacing:0}
 .build-group-heading p{font-size:10px}
 .build-skill-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
-.build-skill-card{padding:12px 13px;gap:9px;min-height:137px}
-.build-skill-top{align-items:center}
-.build-skill-name strong{font-size:12px}
-.build-skill-name span{font-size:9px}
-.build-lock{width:32px;height:32px;flex-basis:32px;font-size:15px}
-.build-lock[aria-pressed=true]{background:#c8a57a;color:#17110b;border-color:#c8a57a}
-.build-skill-level{font-size:25px;display:inline-block}
-.build-skill-delta{display:inline-flex;align-items:center;justify-content:center;margin-inline-start:8px;min-width:25px;height:18px;padding:0 5px;border-radius:10px;font-size:10px;font-weight:700;font-variant-numeric:tabular-nums;vertical-align:middle}
-.build-skill-delta.is-positive{background:rgba(77,160,103,.14);color:#63bd7d}
-.build-skill-delta.is-negative{background:rgba(194,76,65,.14);color:#e36a5d}
-.build-skill-meter{height:7px;display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:3px;background:transparent;border:0;border-radius:0;overflow:visible}
-.build-skill-meter .build-meter-segment{display:block;height:7px;min-width:0;border:1px solid #3b3025;border-radius:2px;background:#0b0907}
-.build-skill-meter .build-meter-segment.is-filled{background:#c8a57a;border-color:#c8a57a}
-.build-skill-meter .build-meter-segment.is-filled.is-up{background:#58a96c;border-color:#58a96c}
-.build-skill-meter .build-meter-segment.is-filled.is-down{background:#c65349;border-color:#c65349}
-.build-skill-bottom{display:grid;grid-template-columns:30px minmax(0,1fr) 30px;align-items:center;gap:8px;font-size:9px}
-.build-skill-cost{text-align:center;color:#a89c88;font-size:9px;white-space:nowrap}
-.build-step-button{height:30px;width:30px;border:1px solid #3a2f24;border-radius:8px;background:#0d0b09;color:#e6d3b3;font-size:18px;line-height:1;cursor:pointer}
-.build-step-button:hover:not(:disabled){border-color:#c8a57a;background:rgba(200,165,122,.12)}
-.build-step-button:disabled{opacity:.28;cursor:not-allowed}
-.build-skill-card.is-locked .build-step-button{opacity:.28;cursor:not-allowed}
 .build-plan-panel{top:16px;padding:16px;gap:12px}
 .build-plan-panel>h3{font-size:15px}
 .build-mode-option{padding:10px}
@@ -755,11 +719,9 @@ button:disabled{opacity:.55;cursor:wait;transform:none!important}
 .build-change-list{max-height:210px}
 .build-recommendation{margin-top:18px}
 @media(max-width:900px){.build-workspace{grid-template-columns:1fr}.build-plan-panel{order:-1;position:static}.build-skill-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:620px){.build-gate{grid-template-columns:1fr;padding:17px}.build-profile-identity{min-width:0}.build-stat-strip{grid-template-columns:repeat(2,minmax(0,1fr))}.build-skill-grid{grid-template-columns:1fr}.build-skill-card{min-height:132px}}
+@media(max-width:620px){.build-gate{grid-template-columns:1fr;padding:17px}.build-profile-identity{min-width:0}.build-stat-strip{grid-template-columns:repeat(2,minmax(0,1fr))}.build-skill-grid{grid-template-columns:1fr}}
 
 
-.build-skill-meter .build-meter-segment.is-down{background:rgba(198,83,73,.10);border:1px dashed #c65349}
-.build-skill-meter .build-meter-segment.is-up{background:#58a96c;border-color:#58a96c}
 
 
 .nav-dropdown{position:relative;display:flex;align-items:center}.community-toggle{font:inherit;cursor:pointer;background:transparent;border:0}.nav-caret{font-size:11px;margin-inline-start:4px;opacity:.7}.nav-dropdown-menu{position:absolute;z-index:30;top:calc(100% + 9px);inset-inline-start:0;min-width:190px;padding:7px;background:#171310;border:1px solid #554E49;border-radius:10px;box-shadow:0 14px 36px #0009;display:none}.nav-dropdown:hover .nav-dropdown-menu,.nav-dropdown:focus-within .nav-dropdown-menu,.nav-dropdown.is-open .nav-dropdown-menu{display:grid;gap:3px}.nav-dropdown-menu:before{content:"";position:absolute;left:0;right:0;top:-10px;height:10px}.nav-dropdown-menu .nav-subitem{display:block;padding:10px 12px;border-radius:6px;white-space:nowrap}.nav-dropdown-menu .nav-subitem:hover{transform:none}.community-toggle:focus-visible,.nav-dropdown-menu a:focus-visible{outline:1px solid #E8B98F;outline-offset:2px}
@@ -1313,3 +1275,50 @@ footer{flex-wrap:wrap}
 .war-front-foot .war-front-open,.home-war-foot .home-war-open{margin:0;padding:0}
 .home-tool-card{min-height:0}
 @media(max-width:620px){.home-stat:last-child{grid-column:auto}}
+
+/* Stats Optimizer: skill cards with the icons, colours and level bars of the game's Skills page.
+   --sk: the skill's colour; --sk-top and --sk-end: a filled level. */
+[data-skill]{--sk:#e8b19b;--sk-top:#683520;--sk-end:#814228}
+[data-skill=energy]{--sk:#9ebfff;--sk-top:#1f3a75;--sk-end:#2a4c96}
+[data-skill=production],[data-skill=companies]{--sk:#d1bd97;--sk-top:#56421a;--sk-end:#6a521f}
+[data-skill=management]{--sk:#c9affd;--sk-top:#452b70;--sk-end:#573889}
+[data-skill=criticalChance],[data-skill=criticalDamages]{--sk:#f6a7a4;--sk-top:#74292a;--sk-end:#8f3235}
+[data-skill=armor],[data-skill=dodge]{--sk:#acc4c9;--sk-top:#324a4f;--sk-end:#3d5b61}
+[data-skill=health]{--sk:#98ceb1;--sk-top:#125237;--sk-end:#156444}
+[data-skill=lootChance]{--sk:#a7cba3;--sk-top:#2c5029;--sk-end:#356132}
+[data-skill=hunger]{--sk:#ecada2;--sk-top:#6b3129;--sk-end:#843c32}
+.build-skill-icon{display:inline-flex;flex:none;width:1em;height:1em}
+.build-skill-icon svg{width:100%;height:100%;fill:currentColor}
+.build-skill-label{display:inline-flex;align-items:center;gap:7px}
+.build-skill-label .build-skill-icon{font-size:16px;color:var(--sk)}
+.build-skill-card{display:grid;grid-template-columns:38px auto minmax(0,1fr) 38px;grid-template-areas:'icon value name lock' 'minus meter meter plus' 'progress progress progress progress';align-items:center;gap:9px 10px;padding:12px 13px;border:1px solid #3a2f24;min-width:0;transition:border-color .18s,box-shadow .18s}
+.build-skill-card>.build-skill-icon{grid-area:icon;justify-self:center;font-size:26px;color:var(--sk)}
+.build-skill-value{grid-area:value;font:700 19px 'Cinzel',Georgia,serif;color:var(--sk);font-variant-numeric:tabular-nums;white-space:nowrap}
+.build-skill-name{grid-area:name;min-width:0}
+.build-skill-name strong,.build-skill-name span{display:block}
+.build-skill-name strong{font-size:14px;color:#f2e8d5}
+.build-skill-name span{font-size:10px;color:#a89c88;margin-top:2px}
+.build-skill-meter{grid-area:meter;display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:3px}
+.build-meter-segment{display:grid;place-items:center;height:30px;min-width:0;border-radius:4px;background:rgba(200,165,122,.08)}
+.build-meter-segment .build-skill-icon{display:none;font-size:15px;max-width:92%;color:var(--sk);filter:drop-shadow(1px 1px 0 rgba(0,0,0,.6))}
+.build-meter-segment.is-filled{background:linear-gradient(180deg,var(--sk-top),var(--sk-end))}
+.build-meter-segment.is-filled .build-skill-icon{display:inline-flex}
+.build-meter-segment.is-up{box-shadow:0 0 0 1.5px #63d483}
+.build-meter-segment.is-down{background:rgba(198,83,73,.12);outline:1px dashed #c65349;outline-offset:-1px}
+.build-skill-progress{grid-area:progress;display:flex;align-items:center;gap:7px;padding-inline:48px;font-variant-numeric:tabular-nums}
+.build-skill-level{font-size:14px;color:#e6d3b3}
+.build-skill-delta{padding:1px 6px;border-radius:9px;font-size:11px;font-weight:700}
+.build-skill-delta[hidden]{display:none}
+.build-skill-delta.is-positive{background:rgba(77,160,103,.18);color:#63d483}
+.build-skill-delta.is-negative{background:rgba(194,76,65,.18);color:#ee7a6d}
+.build-skill-cost{margin-inline-start:auto;font-size:11px;color:#a89c88}
+.build-step-button,.build-lock{display:grid;place-items:center;width:38px;height:38px;padding:0;border:1px solid #3a2f24;border-radius:7px;background:#0d0b09;color:#a89c88;font-size:19px;line-height:1;cursor:pointer}
+.build-step-button.is-minus{grid-area:minus}
+.build-step-button.is-plus{grid-area:plus;color:var(--sk);background:color-mix(in srgb,var(--sk-top) 55%,#0d0b09);border-color:var(--sk-end)}
+.build-step-button:hover:not(:disabled){border-color:var(--sk);color:var(--sk)}
+.build-step-button:disabled{opacity:.3;cursor:not-allowed}
+.build-lock{grid-area:lock;font-size:17px}
+.build-lock:hover{border-color:#c8a57a;color:#e6d3b3}
+.build-lock[aria-pressed=true]{background:#c8a57a;border-color:#c8a57a;color:#17110b}
+.build-skill-card:hover{border-color:#8c6a3f}
+.build-skill-card.is-locked{border-color:#c8a57a!important;box-shadow:inset 0 0 0 1px rgba(200,165,122,.25)}

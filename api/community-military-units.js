@@ -86,6 +86,36 @@ async function loadUnit(muId){
     members:validMembers,fetchedAt:new Date().toISOString()
   };
 }
+const listItem=(unit,countryOf)=>({
+  id:unit?._id??null,name:unit?.name??"Unknown unit",
+  image:unit?.avatarUrl??unit?.image??null,description:unit?.description??"",
+  country:countryOf.get(unit?.country)??null,memberCount:Array.isArray(unit?.members)?unit.members.length:null,
+  damage:finite(unit?.rankings?.muDamages?.value??unit?.damage),
+  weeklyDamage:finite(unit?.rankings?.muWeeklyDamages?.value),
+  rank:finite(unit?.rankings?.muDamages?.rank),tier:unit?.rankings?.muDamages?.tier??null,
+  wealth:finite(unit?.wealth??unit?.rankings?.muWealth?.value),
+  terrain:finite(unit?.terrain??unit?.rankings?.muTerrain?.value),
+  level:finite(unit?.leveling?.level),recruiting:unit?.isRecruiting===true
+});
+// The game ranks only the 100 units with the most lifetime damage. The list opens with them, and goes on with the
+// newest units. The cursor "top:60" is a place in the first part and "newest" is the start of the second.
+const strongest=()=>cached("strongestUnits",5*MINUTE,async()=>{
+  const ranking=await api.ranking.getRanking({rankingType:"muDamages"});
+  const units=(await mapLimit(list(ranking),20,row=>api.mu.getById({muId:row.mu}))).filter(Boolean);
+  if(!units.length)throw new Error("No ranked units");
+  return units;
+});
+async function listPage({limit,cursor,search}){
+  const start=!cursor?0:/^top:\d{1,3}$/.test(cursor)?Number(cursor.slice(4)):null;
+  if(!search&&start!==null){
+    const units=await strongest().catch(error=>{console.error("Unit ranking failed:",error?.message??error);return null;});
+    if(units){const end=start+limit;return {items:units.slice(start,end),nextCursor:end<units.length?"top:"+end:"newest"};}
+  }
+  const page=await api.mu.getManyPaginated({limit,cursor:start!==null||cursor==="newest"?undefined:cursor,...(search?{search}:{})});
+  const items=list(page);
+  if(search)items.sort((a,b)=>(b?.rankings?.muDamages?.value??0)-(a?.rankings?.muDamages?.value??0));
+  return {items,nextCursor:page?.nextCursor??null,newest:!search};
+}
 export default async function handler(req,res){
   if(req.method!=="GET"){res.setHeader("Allow","GET");return send(res,405,{error:"Method not allowed."});}
   if (refuse(req, res, { params: ["id", "limit", "cursor", "search"], cost: req.query?.id ? 5 : 1 })) return;
@@ -95,20 +125,9 @@ export default async function handler(req,res){
       const limit=Math.min(100,Math.max(1,Number(req.query?.limit)||60));
       const cursor=typeof req.query?.cursor==="string"?req.query.cursor:undefined;
       const search=typeof req.query?.search==="string"?req.query.search.trim().slice(0,60):undefined;
-      const [page,countries]=await Promise.all([api.mu.getManyPaginated({limit,cursor,...(search?{search}:{})}),getAllCountries(api).catch(()=>[])]);
+      const [page,countries]=await Promise.all([listPage({limit,cursor,search}),getAllCountries(api).catch(()=>[])]);
       const countryOf=new Map(countries.map(country=>[country._id,{name:country.name,code:country.code??null}]));
-      const items=list(page).map(unit=>({
-        id:unit?._id??null,name:unit?.name??"Unknown unit",
-        image:unit?.avatarUrl??unit?.image??null,description:unit?.description??"",
-        country:countryOf.get(unit?.country)??null,memberCount:Array.isArray(unit?.members)?unit.members.length:null,
-        damage:finite(unit?.rankings?.muDamages?.value??unit?.damage),
-        weeklyDamage:finite(unit?.rankings?.muWeeklyDamages?.value),
-        rank:finite(unit?.rankings?.muDamages?.rank),tier:unit?.rankings?.muDamages?.tier??null,
-        wealth:finite(unit?.wealth??unit?.rankings?.muWealth?.value),
-        terrain:finite(unit?.terrain??unit?.rankings?.muTerrain?.value),
-        level:finite(unit?.leveling?.level),recruiting:unit?.isRecruiting===true
-      }));
-      return send(res,200,{items,nextCursor:page?.nextCursor??null,hasMore:Boolean(page?.nextCursor),fetchedAt:new Date().toISOString()});
+      return send(res,200,{items:page.items.map(unit=>listItem(unit,countryOf)),nextCursor:page.nextCursor,hasMore:Boolean(page.nextCursor),newest:page.newest===true,fetchedAt:new Date().toISOString()});
     }
     if(!/^[a-f0-9]{24}$/i.test(muId))return send(res,400,{error:"Invalid military unit ID."});
     const detail=await cached("unitDetail:"+muId,MINUTE,()=>loadUnit(muId));

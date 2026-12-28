@@ -52,3 +52,16 @@ function muLegend(){
   for(const tier of MU_TIERS){const item=ce('span','mu-legend-item tier-'+tier);item.append(ce('i'),ce('span','',MU_TIER_NAMES[tier]));legend.append(item);}
   return legend;
 }
+
+// Adds a loaded page to the list. A strong unit that comes again among the newest ones keeps its first place.
+function muMerge(items,page){
+  const known=new Set(items.map(unit=>unit.id));
+  return [...items,...(page.items||[]).filter(unit=>unit?.id&&!known.has(unit.id)&&known.add(unit.id)).map(unit=>({...unit,newest:page.newest}))];
+}
+
+// The strongest units first. The rest follow under a line of their own, newest first.
+function muCards(units,searching){
+  const cards=units.map(muCard),from=searching?-1:units.findIndex(unit=>unit.newest);
+  if(from>0)cards.splice(from,0,ce('h2','mu-divider','Newest units'));
+  return cards;
+}

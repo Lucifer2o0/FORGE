@@ -76,3 +76,6 @@
   .mu-legend{gap:6px 13px}
 }
 @media(prefers-reduced-motion:reduce){.mu-list *,.mu-list *::after,.mu-card{animation:none!important;transition:none!important}}
+.mu-divider{grid-column:1/-1;display:flex;align-items:center;gap:16px;margin:16px 0 2px;color:#FFF4E2;font:600 19px 'IBM Plex Sans Arabic','Segoe UI',sans-serif}
+.mu-divider::after{content:'';flex:1;height:1px;background:linear-gradient(90deg,rgba(255,199,155,.5),transparent)}
+[dir=rtl] .mu-divider::after{background:linear-gradient(270deg,rgba(255,199,155,.5),transparent)}

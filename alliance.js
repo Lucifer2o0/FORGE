@@ -92,8 +92,9 @@ function alSummary(alliance){
   return {host,live,number,rate,note};
 }
 
-// Reads the alliance's damage in the running battles every few seconds and counts up to each new number.
-function alLive(url,view,{live,number,rate,note}){
+// Reads the damage of an alliance or a country in the running battles every few seconds and counts up to each new number.
+const AL_LIVE_NOTES={one:'By its fighters in 1 battle running now',many:'By its fighters in {} battles running now',none:'Its fighters are in no battle now'};
+function alLive(url,view,{live,number,rate,note},notes=AL_LIVE_NOTES){
   const seen=[];let shown=null,frame=0;
   const paint=value=>{shown=value;number.textContent=Math.round(value).toLocaleString('en');};
   const count=target=>{
@@ -116,7 +117,7 @@ function alLive(url,view,{live,number,rate,note}){
       }
       const seconds=(seen.at(-1).at-seen[0].at)/1000,gain=seen.at(-1).damage-seen[0].damage;
       rate.hidden=seconds<25||gain<=0;if(!rate.hidden)rate.textContent='+'+alCompact(gain/seconds)+' damage / s';
-      note.textContent=body.battles?body.battles===1?'By its fighters in 1 battle running now':'By its fighters in '+body.battles+' battles running now':'Its fighters are in no battle now';
+      note.textContent=body.battles?alCount(body.battles,notes.one,notes.many):notes.none;
       live.classList.toggle('is-quiet',!body.battles);count(seen.at(-1).damage);
     }catch{if(view!==viewId)return;if(shown===null)note.textContent='This part could not be loaded. Try again in a minute.';}
     setTimeout(read,AL_LIVE_POLL);

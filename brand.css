@@ -744,7 +744,6 @@ button:disabled{opacity:.55;cursor:wait;transform:none!important}
 .country-flag-image{display:inline-block;width:27px;height:19px;flex:0 0 27px;object-fit:cover;border-radius:3px;border:1px solid rgba(232,201,159,.35);vertical-align:middle;box-shadow:0 1px 4px #0008}
 .country-flag-fallback{display:inline-flex;align-items:center;justify-content:center;width:27px;height:19px;flex:0 0 27px;font-size:15px;vertical-align:middle}
 .community-country strong{display:flex;align-items:center;gap:8px}
-.country-profile-flag{width:68px;height:48px;object-fit:cover;border-radius:6px;border:1px solid #554E49}
 .community-table td .community-build-eco{font-size:17px;font-weight:700;line-height:1;color:#D8B65E}
 @media(max-width:700px){.community-unit-profile-head{align-items:flex-start;padding:16px;gap:15px}.community-unit-profile-head .community-owner-avatar{width:76px;height:76px;flex-basis:76px}.community-unit-summary{grid-template-columns:1fr}.community-unit-profile-info h2{font-size:23px}}
 

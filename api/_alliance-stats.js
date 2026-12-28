@@ -10,19 +10,19 @@ import { cached, getAllCountries, HOUR, mapLimit, MINUTE } from "./_shared.js";
 //   country: one member country since it joined (&country=<id>)
 
 const DAY = 24 * HOUR;
-const WINDOW_DAYS = 7;
+export const WINDOW_DAYS = 7;
 const TOP_UNITS = 20;
 const MONTH_DAYS = 30;
 const MEMBER_EVENTS = ["allianceMemberJoined", "allianceMemberLeft", "allianceMemberExcluded"];
 
-const list = value => (Array.isArray(value) ? value : Array.isArray(value?.items) ? value.items : []);
-const finite = value => (value !== null && value !== undefined && value !== "" && Number.isFinite(Number(value)) ? Number(value) : null);
-const time = value => new Date(value ?? NaN).getTime();
-const dayOf = ms => new Date(ms).toISOString().slice(0, 10);
+export const list = value => (Array.isArray(value) ? value : Array.isArray(value?.items) ? value.items : []);
+export const finite = value => (value !== null && value !== undefined && value !== "" && Number.isFinite(Number(value)) ? Number(value) : null);
+export const time = value => new Date(value ?? NaN).getTime();
+export const dayOf = ms => new Date(ms).toISOString().slice(0, 10);
 const nextDay = day => dayOf(Date.parse(day) + DAY);
-const windowStart = () => Date.parse(dayOf(Date.now())) - (WINDOW_DAYS - 1) * DAY;   // today and the 6 days before it (UTC)
+export const windowStart = () => Date.parse(dayOf(Date.now())) - (WINDOW_DAYS - 1) * DAY;   // today and the 6 days before it (UTC)
 const isMonday = day => new Date(day).getUTCDay() === 1;
-const idOf = value => (typeof value === "string" ? value : value?._id ?? null);
+export const idOf = value => (typeof value === "string" ? value : value?._id ?? null);
 
 export const memberIds = alliance => list(alliance?.memberCountries)
   .filter(entry => entry?.suspended !== true)
@@ -158,7 +158,7 @@ export async function loadAllianceUnits(api, allianceId) {
 const slimSide = side => ({ country: idOf(side?.country), damage: finite(side?.damages) ?? 0, rounds: finite(side?.wonRoundsCount) ?? 0 });
 
 // Every battle of the last 7 days, without its hits. Tournament battles are between teams, not countries.
-function getRecentBattles(api) {
+export function getRecentBattles(api) {
   return cached("allianceBattles", 5 * MINUTE, async () => {
     const since = windowStart();
     const { items, complete } = await readPages(page => api.battle.getBattles({ limit: 100, ...page }), rows => time(rows.at(-1)?.createdAt) < since, 25);
@@ -251,27 +251,29 @@ export async function loadAllianceBattles(api, allianceId) {
 
 // ---- Live damage ----
 
-// Every alliance's damage in the war battles running now. All alliances come in one answer, so they share it.
-function getLiveDamage(api) {
-  return cached("liveDamage", 8000, async () => {
+// The damage of every alliance (or every country) in the war battles running now. All come in one answer, so they share it.
+function getLiveDamage(api, type) {
+  return cached("liveDamage:" + type, 8000, async () => {
     const battles = await cached("liveBattles", MINUTE, async () => {
       const { items } = await readPages(page => api.battle.getBattles({ isActive: true, limit: 100, ...page }), () => false, 5);
       return items.filter(battle => battle?._id && battle.type !== "tournament").map(battle => battle._id);
     });
-    const rankings = await Promise.all(battles.map(battleId => api.battleRanking.getRanking({ battleId, dataType: "damage", type: "alliance", side: "merged", limit: 100 })));
+    const rankings = await Promise.all(battles.map(battleId => api.battleRanking.getRanking({ battleId, dataType: "damage", type, side: "merged", limit: 100 })));
     const totals = new Map();
     for (const row of rankings.flatMap(list)) {
-      const id = idOf(row?.alliance), total = totals.get(id) ?? { damage: 0, battles: 0 };
+      const id = idOf(row?.[type]), total = totals.get(id) ?? { damage: 0, battles: 0 };
       totals.set(id, { damage: total.damage + (finite(row?.value) ?? 0), battles: total.battles + 1 });
     }
     return { totals, at: Date.now() };
   });
 }
 
-export async function loadAllianceLive(api, allianceId) {
-  const { totals, at } = await getLiveDamage(api);
-  return { ...(totals.get(allianceId) ?? { damage: 0, battles: 0 }), fetchedAt: new Date(at).toISOString() };
+async function loadLive(api, type, id) {
+  const { totals, at } = await getLiveDamage(api, type);
+  return { ...(totals.get(id) ?? { damage: 0, battles: 0 }), fetchedAt: new Date(at).toISOString() };
 }
+export const loadAllianceLive = (api, allianceId) => loadLive(api, "alliance", allianceId);
+export const loadCountryLive = (api, countryId) => loadLive(api, "country", countryId);
 
 // ---- One member country ----
 

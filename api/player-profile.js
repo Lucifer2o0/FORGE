@@ -1,6 +1,8 @@
 import { createAPIClient } from "@wareraprojects/api";
-import { cached, getAllCountries, getGameConfig, MINUTE, nextBatch, refuse } from "./_shared.js";
+import { cached, getAllCountries, getGameConfig, isCronRequest, MINUTE, nextBatch, refuse } from "./_shared.js";
 import { checkToken, loadFactories } from "./_factories.js";
+import { scanPills } from "./_pill-log.js";
+import { loadPlayerStats, loadPlayerWars } from "./_player-stats.js";
 
 const api = createAPIClient({
   apiKey: process.env.WARERA_API_KEY,
@@ -211,11 +213,25 @@ export default async function handler(req, res) {
     res.setHeader("Allow", "GET");
     return res.status(405).json({ error: "Method not allowed." });
   }
-  if (refuse(req, res, { params: ["id", "companies", "view", "t"], cost: 3 })) return;
+  if (refuse(req, res, { params: ["id", "companies", "view", "t", "cursor"], cost: 3 })) return;
 
   if (req.query?.view === "token") {
     res.setHeader("Cache-Control", "private, no-store");
     return res.status(200).json(await checkToken(api, readToken(req)));
+  }
+
+  // Vercel Cron, three times a day.
+  if (req.query?.view === "pill-scan") {
+    res.setHeader("Cache-Control", "no-store");
+    if (!isCronRequest(req)) return res.status(401).json({ error: "Unauthorized." });
+    try {
+      const scan = await scanPills();
+      console.log("Pill scan:", JSON.stringify(scan));
+      return res.status(scan.failed ? 500 : 200).json(scan);
+    } catch (error) {
+      console.error("Pill scan failed:", error?.message ?? error);
+      return res.status(502).json({ error: "The pill scan failed." });
+    }
   }
 
   const userId = typeof req.query?.id === "string" ? req.query.id.trim().toLowerCase() : "";
@@ -234,6 +250,17 @@ export default async function handler(req, res) {
   res.setHeader("Vary", "x-warera-token");
 
   try {
+    // The parts of the player's page that load after it.
+    if (req.query?.view === "stats" || req.query?.view === "wars") {
+      const wars = req.query.view === "wars", cursor = req.query.cursor;
+      if (cursor !== undefined && (typeof cursor !== "string" || !/^[\w:.\-+=]{1,200}$/.test(cursor))) return res.status(400).json({ error: "Invalid cursor." });
+      const body = wars
+        ? await cached("wars:" + userId + ":" + (cursor ?? ""), 5 * MINUTE, () => loadPlayerWars(api, userId, cursor))
+        : await cached("stats:" + userId, MINUTE, () => loadPlayerStats(api, userId));
+      if (!body) return res.status(404).json({ error: "Player profile not found." });
+      res.setHeader("Cache-Control", wars ? "public, s-maxage=300, stale-while-revalidate=600" : "public, s-maxage=60, stale-while-revalidate=120");
+      return res.status(200).json(body);
+    }
     if (factories) {
       const body = token
         ? await loadFactories(api, userId, token)

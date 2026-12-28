@@ -73,12 +73,15 @@ export async function loadCountry(api, countryId) {
 
 // WarEra saves each total at the end of the day (UTC), so a day is the difference between two saves. A day whose
 // earlier save is missing cannot be known, and is left out. Today runs from the last save until now.
-export function dailyGains(history, now, today) {
+export const dailyGains = (history, now, today) => dailyChanges(history, now, today).map(row => ({ ...row, value: Math.max(0, row.value) }));
+
+// The same for a total that can also go down.
+export function dailyChanges(history, now, today) {
   const rows = history.filter(row => typeof row?.day === "string" && Number.isFinite(row.value) && row.day < today);
   if (now !== null) rows.push({ day: today, value: now });
   return rows.flatMap(({ day, value }, index) => {
     const before = rows[index - 1];
-    return before && Date.parse(day) - Date.parse(before.day) === DAY ? [{ day, value: Math.max(0, value - before.value) }] : [];
+    return before && Date.parse(day) - Date.parse(before.day) === DAY ? [{ day, value: value - before.value }] : [];
   });
 }
 

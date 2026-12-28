@@ -48,14 +48,7 @@ td.wa-cell{display:flex;align-items:center;gap:9px}
   .pl-box .pl-num{font-size:14px}
   .pl-line{gap:4px}
   .pl em{font-size:11px}
-  .public-player-identity{gap:12px}
 }
-.public-player-gear{margin:18px 0}
-.public-player-gear h3{margin:0 0 12px}
-.public-player-gear-row{display:flex;flex-wrap:wrap;gap:12px}
-.public-player-gear-item{display:flex;flex-direction:column;align-items:center;gap:5px;min-width:76px;text-align:center}
-.public-player-gear-item span{font:600 10px/1.2 'DM Mono',monospace;letter-spacing:.08em}
-.public-player-gear-item small{font-size:10px;text-transform:capitalize;opacity:.7}
 /* Home market movers */
 .home-market-row strong{display:flex;align-items:center;gap:9px;min-width:0}
 /* Gear planner result table */

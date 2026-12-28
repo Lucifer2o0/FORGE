@@ -109,8 +109,8 @@ function cnColumns(rows,tone){
 }
 
 const cnSum=rows=>rows.reduce((sum,row)=>sum+row.value,0);
-function cnDays(part,rows,today,{tone,unit}){
-  if(!rows.length){part.body.replaceChildren(ce('p','al-empty','WarEra has no saved days for this country yet.'));return;}
+function cnDays(part,rows,today,{tone,unit,none='WarEra has no saved days for this country yet.'}){
+  if(!rows.length){part.body.replaceChildren(ce('p','al-empty',none));return;}
   const chart=ce('div'),full=rows.filter(row=>row.day!==today),now=rows.find(row=>row.day===today),week=full.slice(-7),before=full.slice(-14,-7),best=full.length?full.reduce((top,row)=>row.value>top.value?row:top):null;
   const change=before.length===7&&cnSum(before)?(cnSum(week)/cnSum(before)-1)*100:null;
   const figures=cnFigures([

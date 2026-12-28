@@ -37,6 +37,18 @@
     {
       "path": "/api/gear-market?refresh=1",
       "schedule": "15 0 * * *"
+    },
+    {
+      "path": "/api/player-profile?view=pill-scan",
+      "schedule": "0 5 * * *"
+    },
+    {
+      "path": "/api/player-profile?view=pill-scan",
+      "schedule": "0 13 * * *"
+    },
+    {
+      "path": "/api/player-profile?view=pill-scan",
+      "schedule": "0 21 * * *"
     }
   ]
 }

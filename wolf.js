@@ -35,13 +35,14 @@ const play = make('button', 'wolf-tour');
 hit.type = play.type = 'button'; bub.setAttribute('aria-live', 'polite'); ec.setAttribute('aria-hidden', 'true'); cv.setAttribute('aria-hidden', 'true');
 
 let cur = -1, tour = false, follow = true, timer, run = 0, moving = 0, k, GAP, ready = false, wanted = null, still = calm;
+const EDGE = 86, OFF = 82;   // how far he stands from the edge of the grid, and the bubble from him
 const pos = {x: 0, y: 0, s: 1, sq: 1};
 const wait = ms => anim(ms, () => {});
 function label() { play.classList.toggle('on', tour); hit.setAttribute('aria-label', t(cur < 0 ? 'Start the tour with the wolf' : 'Make the wolf howl')); }
 
 /* ---- layout ---- */
 function size() {
-  const h = innerWidth < 640 ? 232 : 290; k = h / 1262; GAP = h + 22; root.style.setProperty('--wolf-gap', GAP + 'px');
+  const h = innerWidth < 640 ? 232 : 290; k = h / 1262; GAP = Math.max(h + 22, tallest() + 16); root.style.setProperty('--wolf-gap', GAP + 'px');
   // The emblem shows him larger than the cards do, so the canvas gets enough pixels for the larger size.
   const w = 1400 * k, H = 1420 * k, d = Math.min((devicePixelRatio || 1) * Math.max(1.4, emblem.offsetWidth / (840 * k)), 4);
   cv.width = w * d; cv.height = H * d; cv.style.cssText = `width:${w}px;height:${H}px;left:${-w / 2}px;top:${-1360 * k}px`;
@@ -49,12 +50,18 @@ function size() {
   shad.style.cssText = `width:${640 * k}px;height:${70 * k}px;left:${-320 * k}px;top:${-35 * k}px`;
   if (ready && !gl) drawStill();
 }
+// The tallest bubble at this page width: on a narrow phone it can be taller than he is.
+function tallest() {
+  const c = cards[0].offsetWidth, g = grid.offsetWidth; if (c <= g * .7) return 0;
+  const probe = make('div', bub.className, document.body); probe.style.visibility = 'hidden'; probe.style.width = Math.min(330, g - EDGE - OFF) + 'px';
+  const h = Math.max(...GUIDE.map((o, i) => { fill(probe, o, i); return probe.offsetHeight; })); probe.remove(); return h;
+}
 const box = e => { let x = 0, y = 0; const w = e.offsetWidth, h = e.offsetHeight; for (; e; e = e.offsetParent) { x += e.offsetLeft + (e.offsetParent?.clientLeft || 0); y += e.offsetTop + (e.offsetParent?.clientTop || 0); } return {x, y, w, h}; };
 // His card and the ones under it move down to make room. `translate` keeps the cards' own `transform` (reveal, hover) free.
 function spread(i) { const top = i < 0 ? 1e9 : cards[i].offsetTop; cards.forEach((c, j) => { c.style.translate = c.offsetTop >= top ? `0 ${GAP}px` : ''; c.toggleAttribute('data-wolf', j === i); }); }
 function spot(i) {
   if (i < 0) { const p = box(emblem), s = p.w / (840 * k); return {x: p.x + p.w / 2, y: p.y + p.w * .08 + 1262 * k * s, s}; }
-  const c = box(cards[i]), g = box(grid), m = 86;
+  const c = box(cards[i]), g = box(grid), m = EDGE;
   // One column (phone): he stands at the two edges in turn, so the bubble has room beside him.
   const x = c.w > g.w * .7 ? ((i % 2 === 0) !== rtl ? g.x + m : g.x + g.w - m) : c.x + c.w / 2;
   return {x: Math.min(g.x + g.w - m, Math.max(g.x + m, x)), y: c.y + GAP + 4, h: c.h};
@@ -72,10 +79,16 @@ async function jump(to, s0) {
   P.air = 0; P.vx = P.vy = 0; P.nodT = 0; burst(to.x - scrollX, to.y - scrollY);
   return anim(420, t => { pos.sq = 1 - .13 * Math.sin(t * Math.PI * 2) * (1 - t); });
 }
+function fill(bubble, o, i) {
+  bubble.replaceChildren(); make('strong', '', bubble).textContent = t(o.title); make('p', '', bubble).textContent = t(o.line);
+  const list = make('ul', '', bubble); o.points.forEach(point => { make('li', '', list).textContent = t(point); });
+  if (o === HOWL) return;
+  const button = make('button', '', bubble); button.type = 'button'; button.textContent = t(i < GUIDE.length - 1 ? 'Next' : 'Done');
+  button.addEventListener('click', () => { if (moving) return; follow = true; if (i < GUIDE.length - 1) go(i + 1, true); else goHome(); });
+}
 function say(o) {
-  const g = box(grid), room = [pos.x - g.x, g.x + g.w - pos.x], right = room[1] >= room[0], off = 82, w = Math.min(330, Math.max(...room) - off);
-  bub.replaceChildren(); make('strong', '', bub).textContent = t(o.title); make('p', '', bub).textContent = t(o.line);
-  const list = make('ul', '', bub); o.points.forEach(point => { make('li', '', list).textContent = t(point); });
+  const g = box(grid), room = [pos.x - g.x, g.x + g.w - pos.x], right = room[1] >= room[0], off = OFF, w = Math.min(330, Math.max(...room) - off), focused = bub.contains(document.activeElement);
+  fill(bub, o, cur); if (focused) bub.querySelector('button')?.focus({preventScroll: true});
   bub.style.width = w + 'px';
   const h = bub.offsetHeight, y = Math.max(pos.y - GAP + 2, Math.min(pos.y - 12 - h, pos.y - GAP * .56 - h / 2));
   bub.style.transform = `translate(${right ? pos.x + off : pos.x - off - w}px,${y}px)`; bub.classList.add('on');
@@ -83,7 +96,7 @@ function say(o) {
 }
 const hush = () => { bub.classList.remove('on'); P.point = P.talk = P.howl = 0; quiet(); };
 function show(to) { const top = to.y - GAP - 10, bot = to.y + (to.h || 0) + 10, v = innerHeight; let y = scrollY; if (bot > y + v) y = bot - v; if (top < y) y = top; if (Math.abs(y - scrollY) > 4) scrollTo({top: y, behavior: calm ? 'instant' : 'smooth'}); }
-const next = () => { clearTimeout(timer); timer = setTimeout(() => cur < GUIDE.length - 1 ? go(cur + 1, follow) : goHome(), 5200); };
+const next = () => { clearTimeout(timer); timer = setTimeout(() => cur < GUIDE.length - 1 ? go(cur + 1, follow) : goHome(), 10000); };
 async function go(i, scroll) {
   if (home && P.m) { cur = i; return; }   // still climbing out: he goes to the last chosen card
   const id = ++run; moving = id; clearTimeout(timer); hush(); cur = i; label();

@@ -39,6 +39,14 @@ body:has(.topbar :is(.is-open,[aria-expanded=true])) .wolf.climb{z-index:4}
 .wolf-bubble ul{display:grid;gap:4px;margin:9px 0 0;padding:9px 0 0;border-top:1px solid #5A3A22;list-style:none;color:#D3C3A8;font-size:14px;line-height:1.45}
 .wolf-bubble li{position:relative;padding-inline-start:15px}
 .wolf-bubble li::before{content:"";position:absolute;inset-inline-start:0;top:.52em;width:6px;height:6px;background:#FF8F4A;transform:rotate(45deg)}
+/* Next: at the end of the bubble, on the side where reading ends. */
+.wolf-bubble button{
+  display:block;min-width:84px;min-height:36px;margin:8px 0 0;margin-inline-start:auto;padding:0 14px;border:1px solid #FF8F4A;background:#24160E;color:#FF9C52;cursor:pointer;
+  font:600 15px/1 'IBM Plex Sans Arabic','Segoe UI',Tahoma,sans-serif;-webkit-tap-highlight-color:transparent;transition:background .2s,color .2s;
+}
+.wolf-bubble.on button{pointer-events:auto}
+.wolf-bubble button:hover{background:#FF8F4A;color:#1C120C}
+.wolf-bubble button:focus-visible{outline:3px solid #F3DDB0;outline-offset:2px}
 
 /* ---------- Tour button and tool cards ---------- */
 /* In Arabic the icon is on the right, so the card number goes to the left. */
@@ -64,6 +72,7 @@ body:has(.topbar :is(.is-open,[aria-expanded=true])) .wolf.climb{z-index:4}
   .wolf-bubble strong{font-size:15px;margin-bottom:2px}
   .wolf-bubble ul{gap:2px;margin-top:6px;padding-top:6px;font-size:12.5px;line-height:1.35}
   .wolf-bubble li{padding-inline-start:12px}
+  .wolf-bubble button{min-height:40px;margin-top:6px;font-size:14px}
   /* The arrow that opens the page gets the size of a finger. */
   .wolf-on .home-tool-card>b{display:grid!important;place-items:center;align-self:stretch;min-width:48px;min-height:48px;margin:-14px -16px;margin-inline-start:0}
 }

@@ -36,7 +36,7 @@ globalThis.FORGE_AR={
   'ROUND {}':'الجولة {}','DETAILS ↗':'التفاصيل ↖','{} damage':'ضرر {}',
 
   // Wolf guide (wolf.js), in the wolf's own voice
-  'Stop the tour':'وقّف الجولة','Start the tour with the wolf':'ابدأ الجولة مع الديب','Make the wolf howl':'خلّي الديب يعوي',
+  'Stop the tour':'وقّف الجولة','Next':'التالي','Done':'تمام','Start the tour with the wolf':'ابدأ الجولة مع الديب','Make the wolf howl':'خلّي الديب يعوي',
   'Before any fight, start here. I’ll find the best gear your budget can carry.':'قبل أي معركة ابدأ من هنا. هتلاقي أحسن عتاد على قد ميزانيتك.',
   'Type your player name to load your skills':'اكتب اسمك في اللعبة وهنجيب مهاراتك','Pick your goal, budget and rarities':'اختار هدفك وميزانيتك والندرات','See the best gear, its cost and your net':'هتشوف أحسن عتاد وتكلفته وصافي ربحك',
   'Watch live prices here, and see what your factories really earn.':'هنا الأسعار لحظة بلحظة، وتعرف مصانعك بتكسب كام فعلًا.',

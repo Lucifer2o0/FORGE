@@ -35,6 +35,22 @@ globalThis.FORGE_AR={
   'ITEM':'المنتج','PRICE':'السعر','VS':'ضد','WAR':'حرب','BATTLE':'معركة','TOURNAMENT':'بطولة','RESISTANCE':'مقاومة','REVOLT':'ثورة','CIVIL WAR':'حرب أهلية','Current round':'الجولة الحالية',
   'ROUND {}':'الجولة {}','DETAILS ↗':'التفاصيل ↖','{} damage':'ضرر {}',
 
+  // Wolf guide (wolf.js), in the wolf's own voice
+  'Stop the tour':'وقّف الجولة','Start the tour with the wolf':'ابدأ الجولة مع الديب','Make the wolf howl':'خلّي الديب يعوي',
+  'Before any fight, start here. I’ll find the best gear your budget can carry.':'قبل أي معركة ابدأ من هنا. هتلاقي أحسن عتاد على قد ميزانيتك.',
+  'Type your player name to load your skills':'اكتب اسمك في اللعبة وهنجيب مهاراتك','Pick your goal, budget and rarities':'اختار هدفك وميزانيتك والندرات','See the best gear, its cost and your net':'هتشوف أحسن عتاد وتكلفته وصافي ربحك',
+  'Watch live prices here, and see what your factories really earn.':'هنا الأسعار لحظة بلحظة، وتعرف مصانعك بتكسب كام فعلًا.',
+  'The price of every item, with its change':'سعر كل منتج وطالع ولا نازل','The price history of each item':'تاريخ سعر كل منتج','The products that earn the most':'أكتر المنتجات اللي بتكسب',
+  'Don’t waste a single point. Plan your skills here first.':'متضيعش ولا نقطة. خطط لمهاراتك هنا الأول.',
+  'Type your name and choose War or Eco':'اكتب اسمك واختار حرب أو اقتصاد','See where to spend your points':'هتعرف تصرف نقطك فين','For your factories: Company Optimizer, in the Build menu':'لمصانعك: محسّن الشركات من قايمة Build',
+  'This is the pack: our units and our alliances.':'دي العيلة: وحداتنا وتحالفاتنا كلها هنا.',
+  'Search for a unit and open its page':'دوّر على أي وحدة وافتح صفحتها','See its members ranked by damage':'هتشوف أعضاءها بترتيب الضرر','For countries: Alliances, in the Community menu':'للدول: التحالفات من قايمة Community',
+  'Follow the live battles and see who deals the most damage.':'تابع المعارك وهي شغالة، وشوف مين أعلى ضرر.',
+  'Press any battle to see its details':'دوس على أي معركة تشوف تفاصيلها','Follow its damage, hits and contracts':'تابع الضرر والضربات والعقود','Analyze the hits of any battle':'حلل ضربات أي معركة',
+  'Track your damage and profit, all day or just during your pill.':'تابع ضررك وأرباحك، طول اليوم أو وقت الحباية بس.',
+  'Type your player name':'اكتب اسمك في اللعبة','Choose the last 24 hours or your pill':'اختار آخر 24 ساعة أو وقت الحباية','See if the pill made or lost you gold':'هتعرف الحباية كسبتك ولا خسرتك',
+  'Awoooo!':'عووووو!','The pack answers.':'والقطيع بيرد.','Press any card and I’ll explain it':'دوس على أي كارت وأنا أشرحهولك',
+
   // Navigation cards
   'Plan your fight, then see how it went.':'خطط لمعركتك، ثم اعرف كيف سارت.','The best gear for your skills and budget':'أفضل عتاد لمهاراتك وميزانيتك','Your damage today or during your pill':'ضررك اليوم أو أثناء الحبة','If the pill made or lost you gold':'هل كسبت أم خسرت من الحبة',
   'Price of every item, with its change':'سعر كل منتج وتغيره','Price history for each item':'تاريخ سعر كل منتج','Which product earns the most':'المنتج الأكثر ربحًا',

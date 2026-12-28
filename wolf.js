@@ -11,7 +11,7 @@ const GUIDE = [
   {href: '/market', title: 'Market', line: 'Watch live prices here, and see what your factories really earn.',
     points: ['The price of every item, with its change', 'The price history of each item', 'The products that earn the most']},
   {href: '/build', title: 'Stats Optimizer', line: 'Don’t waste a single point. Plan your skills here first.',
-    points: ['Type your name and choose War or Eco', 'See where to spend your points', 'For your factories: Company Optimizer, in the Build menu']},
+    points: ['Type your name and choose War, Eco or Looter', 'See where to spend your points', 'For your factories: Company Optimizer, in the Build menu']},
   {href: '/military-units', title: 'Community', line: 'This is the pack: our units and our alliances.',
     points: ['Search for a unit and open its page', 'See its members ranked by damage', 'For countries: Alliances, in the Community menu']},
   {href: '/war', title: 'War', line: 'Follow the live battles and see who deals the most damage.',

@@ -1,0 +1,78 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+
+// Plain page scripts, run here for their calculation only.
+const page = vm.createContext({ setTimeout });
+for (const file of ["../gear/engine.js", "../token.js", "../company.js", "../build-plan.js"]) vm.runInContext(readFileSync(new URL(file, import.meta.url), "utf8"), page);
+
+// [value at level 0, value per level], as in the game.
+const VALUES = { attack: [100, 25], precision: [50, 5], criticalChance: [10, 5], criticalDamages: [100, 20], armor: [0, 6], dodge: [0, 4], health: [100, 10], hunger: [4, 1], lootChance: [5, 2], energy: [100, 10], production: [30, 3], companies: [2, 1], management: [1, 1] };
+const levels = Array.from({ length: 11 }, (_, n) => n), costs = levels.map(n => n * (n + 1) / 2);
+const profile = {
+  level: 30, rankBonusPercent: 20, equipment: [],
+  skills: Object.fromEntries(Object.entries(VALUES).map(([key, [base]]) => [key, { level: 0, value: base, total: base }])),
+  skillConfig: Object.fromEntries(Object.entries(VALUES).map(([key, [base, step]]) => [key, { maxLevel: 10, totalCost: costs, value: levels.map(n => base + step * n), unlockAtLevel: levels.map(() => 1) }]))
+};
+const piece = (id, tier, price, stat) => ({ id, tier, price, ...stat });
+const market = {
+  food: { bread: 1.5, steak: 3.7 }, ammo: { light: 0.2 }, scraps: 0.24, case1: 3.8, case2: 27, spoils: null, tierValue: {},
+  gear: {
+    weapon: [piece("knife", "gray", 1.5, { attack: 30, crit: 3 }), piece("rifle", "blue", 13.5, { attack: 80, crit: 13 }), piece("jet", "red", 460, { attack: 270, crit: 46 })],
+    ...Object.fromEntries([["helmet", 8, 40, 135], ["chest", 3, 13, 63], ["pants", 3, 13, 63], ["gloves", 3, 13, 45], ["boots", 3, 13, 53]]
+      .map(([slot, ...stats]) => [slot, [piece(slot + 1, "gray", 1.5, { stat: stats[0] }), piece(slot + 3, "blue", 13.5, { stat: stats[1] }), piece(slot + 6, "red", 370, { stat: stats[2] })]]))
+  }
+};
+const factory = (engineLevel, workers = []) => ({ itemCode: "iron", enginePoints: engineLevel * 24, managerCost: 0, paused: true, full: false, workers });
+const factories = { products: { iron: { avg: 0.1 } }, factories: [factory(5), factory(4), factory(3)] };
+const points = target => Object.values(target).reduce((sum, level) => sum + costs[level], 0);
+
+test("war: the most damage that pays for itself; looter: more profit from less damage", async () => {
+  const war = await page.bpPlan("war", profile, { market, factories }, 80, {}), looter = await page.bpPlan("looter", profile, { market, factories }, 80, {});
+  assert.ok(points(war.levels) <= 80 && points(looter.levels) <= 80);
+  assert.ok(war.fight.plan.profit > -5, "war pays for itself: " + war.fight.plan.profit);
+  assert.ok(war.fight.plan.damage > looter.fight.plan.damage);
+  assert.ok(looter.fight.plan.profit > war.fight.plan.profit && looter.fight.plan.profit > looter.fight.now.profit);
+});
+
+test("a locked skill keeps its level in every direction", async () => {
+  for (const mode of ["war", "looter", "eco"]) {
+    const { levels: plan } = await page.bpPlan(mode, profile, { market, factories }, 60, { dodge: { level: 5 }, energy: { level: 3 } });
+    assert.equal(plan.dodge, 5, mode);assert.equal(plan.energy, 3, mode);assert.ok(points(plan) <= 60, mode);
+  }
+  await assert.rejects(page.bpPlan("eco", profile, { market, factories }, 10, { dodge: { level: 5 } }), /exceed/);
+});
+
+test("eco: runs the best factories you own, and no more places than that", async () => {
+  const { levels: plan, eco } = await page.bpPlan("eco", profile, { factories }, 200, {});
+  assert.equal(plan.companies, 1);assert.equal(plan.energy, 10);assert.equal(plan.production, 10);
+  assert.equal(eco.now.engines.toFixed(2), "21.60");assert.equal(eco.plan.engines.toFixed(2), "28.80");
+  assert.equal(eco.plan.work.toFixed(2), (200 * 2.4 / 10 * 60 * 0.1).toFixed(2));
+});
+
+test("eco: Management pays through your own workers", async () => {
+  const worker = { stat: 40, bonus: 0, wage: 0.2, traits: [] };
+  const { levels: plan, eco } = await page.bpPlan("eco", profile, { factories: { ...factories, factories: [factory(5, [worker, worker])] } }, 200, {});
+  assert.equal(plan.management, 10);
+  assert.equal(eco.now.workers.toFixed(2), (2 * (240 * 0.1 - 4.8)).toFixed(2));
+  assert.equal(eco.plan.workers.toFixed(2), (2 * (240 * 1.2 * 0.1 - 4.8)).toFixed(2));
+});
+
+
+test("mastery: one point per level past 50, 1, 2, 4 then 8 points on one skill, on top of the bought levels", async () => {
+  const at = (level, attack = 0) => ({ ...profile, level, skills: { ...profile.skills, attack: { ...profile.skills.attack, mastery: attack } } });
+  assert.deepEqual([50, 57, 70, 90].map(level => page.bpMasteryPoints(at(level))), [0, 7, 20, 20]);
+  assert.deepEqual([1, 2, 3, 4].map(page.bpMasteryCost), [1, 3, 7, 15]);
+  assert.equal(page.bpValue(profile, "attack", 10, 2), 400);
+  const used = mastery => Object.values(mastery).reduce((sum, levels) => sum + 2 ** levels - 1, 0);
+  for (const mode of ["war", "looter", "eco"]) {
+    const key = mode === "looter" ? "profit" : "damage", plan = level => page.bpPlan(mode, at(level), { market, factories }, 80, { dodge: { level: 2, mastery: level > 50 ? 1 : 0 } });
+    const without = await plan(50), withPoints = await plan(57);
+    assert.equal(used(without.mastery), 0, mode);
+    assert.ok(used(withPoints.mastery) > 1 && used(withPoints.mastery) <= 7, mode);assert.equal(withPoints.mastery.dodge, 1, mode);
+    assert.ok(points(withPoints.levels) <= 80, mode);
+    if (mode === "eco") assert.ok(withPoints.eco.plan.total > without.eco.plan.total);
+    else assert.ok(withPoints.fight.plan[key] > without.fight.plan[key], mode);
+  }
+});

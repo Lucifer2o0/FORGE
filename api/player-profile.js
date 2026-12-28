@@ -112,6 +112,8 @@ async function loadProfile(userId, withCompanies, token) {
     const skill = rawSkills[key] ?? {};
     return [key, {
       level: numberOrNull(skill.level),
+      // Levels bought with mastery points (one point per player level past 50); "value" already includes them.
+      mastery: numberOrNull(skill.mastery),
       total: numberOrNull(skill.total),
       value: numberOrNull(skill.value),
       currentBarValue: numberOrNull(skill.currentBarValue),

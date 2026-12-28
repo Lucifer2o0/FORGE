@@ -1620,84 +1620,11 @@ function buildSkillConfig(key){return buildProfile?.skillConfig?.[key]||null;}
 function buildSkillMax(key){const max=buildSkillConfig(key)?.maxLevel;return Number.isInteger(max)&&max>0?max:10;}
 function buildSkillPoints(level,key){const cost=buildSkillConfig(key)?.totalCost?.[level];return Number.isFinite(cost)?cost:level*(level+1)/2;}
 function buildSkillUnlocked(key,level){const need=buildSkillConfig(key)?.unlockAtLevel?.[level],have=Number(buildProfile?.level);return !Number.isFinite(need)||!Number.isFinite(have)||have>=need;}
-// Share of the skill's full range reached at `level`, using the real per-level values.
 function cfmtSkill(v){return Number.isInteger(v)?String(v):String(Math.round(v*1000)/1000);}
-function buildSkillGain(key,level){const v=buildSkillConfig(key)?.value,max=buildSkillMax(key);if(Array.isArray(v)&&Number.isFinite(v[0])&&Number.isFinite(v[level])&&Number.isFinite(v[max])&&v[max]!==v[0])return (v[level]-v[0])/(v[max]-v[0]);return level/max;}
-// ---- Build planner objectives -------------------------------------------
-// Mechanics from the official WarEra guides (Fight / Economic Skills Mechanics):
-// misses deal half damage and cannot crit; precision above 100% becomes +4 attack
-// per point; armor/dodge are effective as total/(total+40); a hit costs 10 health
-// before armor and nothing when dodged; health and hunger regenerate 10% per hour;
-// one food (steak, 15% health) costs 1 hunger; working costs 10 energy and gives
-// Production PP; each company's automated engine adds 24 PP/day.
-function buildModeNote(mode){return mode==='war'?'WAR: points go where they add the most damage per day: attack, precision, crits, plus the health, hunger, armor and dodge that let you hit more often.':mode==='looter'?'LOOTER: points go where they add the most loot drops per day: loot chance times how many hits you can make.':'ECO: points go where they add the most production per day: production times energy for work, plus company slots.';}
-const buildFallbackValues={attack:[100,25],precision:[50,5],criticalChance:[10,5],criticalDamages:[100,20],armor:[0,6],dodge:[0,4],health:[100,10],hunger:[4,1],lootChance:[5,2],energy:[30,10],production:[10,3],companies:[2,1],management:[4,2]};
-function buildSkillValue(key,level){const v=buildSkillConfig(key)?.value?.[level];if(Number.isFinite(v))return v;const f=buildFallbackValues[key];return f?f[0]+f[1]*level:level;}
-// Bonus from equipment and other sources on top of the skill level, kept fixed while planning.
-// Only additive parts are used (gear, strategic, prestige). WarEra's attack total also
-// carries ammo, pill and rank multipliers, which scale every build equally.
-function buildSkillExtra(key){const s=buildProfile?.skills?.[key];if(!s)return 0;const parts=['weapon','equipment','strategic','prestige'].map(f=>s[f]).filter(Number.isFinite);if(parts.length)return parts.reduce((a,b)=>a+b,0);if(key==='attack'||key==='precision'||!Number.isFinite(s.total)||!Number.isFinite(s.level))return 0;return Math.max(0,s.total-buildSkillValue(key,s.level));}
-function buildStat(key,level){return buildSkillValue(key,level)+buildSkillExtra(key);}
-function buildDamagePerHit(l){
-  const precision=buildStat('precision',l.precision??0),attack=buildStat('attack',l.attack??0)+4*Math.max(0,precision-100);
-  const hit=Math.min(100,precision)/100,crit=Math.min(100,buildStat('criticalChance',l.criticalChance??0))/100,critDamage=buildStat('criticalDamages',l.criticalDamages??0)/100;
-  return attack*(hit*(1+crit*critDamage)+(1-hit)*0.5);
-}
+// What each direction aims for; the calculation is in build-plan.js.
+function buildModeNote(mode){return mode==='war'?'The most damage your fights can pay for: cases and war spoils cover the gear, ammo and food.':mode==='looter'?'The most money from wars. Damage does not matter here, only what you keep after the costs.':'The most money without fighting: your factories, your workers and your own work.';}
 // armor / dodge reduction as the game shows it: points/(points+40) rounded to 2 decimals (82%)
 function softcap40(x){x=Math.max(0,Number(x)||0);return Math.round(x/(x+40)*100)/100;}
-function buildHitsPerDay(l){
-  const armor=buildStat('armor',l.armor??0),dodge=buildStat('dodge',l.dodge??0),health=buildStat('health',l.health??0),hunger=buildStat('hunger',l.hunger??0);
-  const healthPerDay=2.4*health*(1+0.15*hunger),costPerHit=Math.max(0.1,Math.floor(10*(1-softcap40(armor))*10+1e-9)/10)*(1-softcap40(dodge));
-  return healthPerDay/costPerHit;
-}
-function buildDamagePerDay(l){return buildDamagePerHit(l)*buildHitsPerDay(l);}
-function buildLootPerDay(l){return buildHitsPerDay(l)*buildStat('lootChance',l.lootChance??0)/100;}
-function buildPpPerDay(l){return buildStat('production',l.production??0)*buildStat('energy',l.energy??0)*2.4/10+24*buildStat('companies',l.companies??0);}
-function buildGoalValue(mode,l){return mode==='war'?buildDamagePerDay(l):mode==='looter'?buildLootPerDay(l):buildPpPerDay(l);}
-// Best value per point budget for a group of skills: every level combination is
-// tried (at most 11^4), locked skills stay at their level and cost nothing here.
-function buildGroupTable(keys,pool,locked,score){
-  const best=Array(pool+1).fill(null);
-  const options=keys.map(key=>{if(key in locked)return [{level:locked[key],cost:0}];const out=[];for(let level=0;level<=buildSkillMax(key);level++){if(!buildSkillUnlocked(key,level))break;const cost=buildSkillPoints(level,key);if(cost>pool)break;out.push({level,cost});}return out;});
-  const levels={};
-  (function walk(i,cost){
-    if(cost>pool)return;
-    if(i===keys.length){const value=score(levels);const cur=best[cost];if(!cur||value>cur.value+1e-9)best[cost]={value,cost,levels:{...levels}};return;}
-    for(const o of options[i]){if(cost+o.cost>pool)break;levels[keys[i]]=o.level;walk(i+1,cost+o.cost);}
-    delete levels[keys[i]];
-  })(0,0);
-  // Prefix: best result that costs at most c (cheapest on ties).
-  for(let c=1;c<=pool;c++)if(!best[c]||(best[c-1]&&best[c-1].value>=best[c].value-1e-9))best[c]=best[c-1];
-  return best;
-}
-const buildDamageKeys=['attack','precision','criticalChance','criticalDamages'],buildSurviveKeys=['armor','dodge','health','hunger'],buildEcoKeys=['energy','production','companies','management'];
-function buildOptimize(mode,pool,locked,availableKeys){
-  const has=k=>availableKeys.includes(k),pick=list=>list.filter(has);
-  const dmg=buildGroupTable(pick(buildDamageKeys),pool,locked,l=>buildDamagePerHit(l));
-  const surv=buildGroupTable(pick(buildSurviveKeys),pool,locked,l=>buildHitsPerDay(l));
-  const loot=has('lootChance')?buildGroupTable(['lootChance'],pool,locked,l=>buildStat('lootChance',l.lootChance??0)):[];
-  const eco=buildGroupTable(pick(buildEcoKeys),pool,locked,l=>buildPpPerDay(l)+1e-6*buildStat('management',l.management??0));
-  // Best damage/day split of a budget between the damage and survival groups.
-  const war=Array(pool+1).fill(null);
-  for(let r=0;r<=pool;r++){let b=null;for(let d=0;d<=r;d++){const a=dmg[d],s=surv[r-d];if(!a||!s)continue;const v=a.value*s.value,c=a.cost+s.cost;if(!b||v>b.value+1e-9||(Math.abs(v-b.value)<=1e-9&&c<b.cost))b={value:v,cost:c,levels:{...a.levels,...s.levels}};}war[r]=b;}
-  const zero=Object.fromEntries(availableKeys.filter(k=>!(k in locked)).map(k=>[k,0]));
-  const fill=(levels,spent)=>({levels:{...zero,...levels},spent});
-  if(mode==='war'){
-    const w=war[pool];let rest=pool-w.cost;const l=loot[rest]||{levels:{},cost:0};rest-=l.cost;const e=eco[rest]||{levels:{},cost:0};
-    return fill({...e.levels,...l.levels,...w.levels},w.cost+l.cost+e.cost);
-  }
-  if(mode==='looter'){
-    // Loot/day = hits/day x loot chance; leftover points go to damage.
-    let b=null;
-    for(let lc=0;lc<=pool;lc++){const l=loot[lc];if(!l)continue;for(let sc=0;sc+lc<=pool;sc++){const s=surv[sc];if(!s)continue;const primary=l.value*s.value;const d=dmg[pool-lc-sc];const secondary=d?d.value*s.value:0;
-      if(!b||primary>b.primary*(1+1e-9)||(primary>=b.primary*(1-1e-9)&&secondary>b.secondary+1e-9))b={primary,secondary,levels:{...l.levels,...s.levels,...(d?.levels||{})},cost:l.cost+s.cost+(d?.cost||0)};}}
-    let rest=pool-b.cost;const e=eco[rest]||{levels:{},cost:0};
-    return fill({...e.levels,...b.levels},b.cost+e.cost);
-  }
-  // Eco: max PP/day; leftover points go to damage.
-  const e=eco[pool],w=war[pool-e.cost]||{levels:{},cost:0};let rest=pool-e.cost-w.cost;const l=loot[rest]||{levels:{},cost:0};
-  return fill({...w.levels,...l.levels,...e.levels},e.cost+w.cost+l.cost);
-}
 function renderBuildStart(){buildProfile=null;renderPlayerGate('Type your WarEra username to load your skills.',loadBuildProfile);}
 // The first step of a player tool: find a player, then load(id). Also used by tracker.js.
 function renderPlayerGate(text,load){
@@ -1773,6 +1700,8 @@ function renderBuildProfile(){
   const statStrip=document.createElement('div');statStrip.className='build-stat-strip';
   [['TOTAL POINTS',currentBudget.toLocaleString()],['POINTS USED',investedBudget.toLocaleString()],['FREE POINTS',Math.max(0,currentBudget-investedBudget).toLocaleString()]].forEach(([k,v])=>{const tile=document.createElement('div');tile.className='build-stat-tile';const val=document.createElement('strong');val.textContent=v;const lab=document.createElement('span');lab.textContent=k;tile.append(val,lab);statStrip.append(tile);});
   moduleContent.append(statStrip);
+  const masteryPoints=bpMasteryPoints(p),buildOriginalMastery=Object.fromEntries(available.map(([key])=>[key,p.skills[key].mastery||0]));
+  if(masteryPoints){const tile=ce('div','build-stat-tile');tile.append(ce('strong','',String(masteryPoints)),ce('span','','MASTERY POINTS'));statStrip.append(tile);}
   function investedNow(){return available.reduce((sum,[key])=>sum+buildSkillPoints(p.skills[key].level,key),0);}
   const refreshSkillMeters=[];
   function refreshBudget(){
@@ -1786,12 +1715,15 @@ function renderBuildProfile(){
   const plan=document.createElement('aside');plan.className='build-plan-panel';
   const planTitle=document.createElement('h3');planTitle.textContent='BUILD DIRECTION';
   const modes=document.createElement('div');modes.className='build-mode-options';
-  [['war','WAR','Highest damage per day'],['eco','ECO','Most production (PP) per day'],['looter','LOOTER','Most loot drops per day']].forEach(([value,labelText,desc])=>{
+  [['war','WAR','Highest damage at the lowest cost'],['eco','ECO','Most money from factories and workers'],['looter','LOOTER','Most money from wars']].forEach(([value,labelText,desc])=>{
     const label=document.createElement('label');label.className='build-mode-option';
     const radio=document.createElement('input');radio.type='radio';radio.name='build-mode';radio.value=value;radio.checked=value==='war';
     const body=document.createElement('span');body.className='build-mode-copy';const strong=document.createElement('b');strong.textContent=labelText;const small=document.createElement('small');small.textContent=desc;body.append(strong,small);label.append(radio,body);modes.append(label);
-    radio.addEventListener('change',()=>{if(radio.checked){buildDirection=value;buildLastPlan=null;note.textContent=buildModeNote(value);summary();}});
+    radio.addEventListener('change',()=>{if(radio.checked){buildDirection=value;buildLastPlan=null;note.textContent=buildModeNote(value);tokens.node.hidden=value!=='eco';summary();}});
   });
+  // Workers and their wages are only known with the player's own token.
+  const tokens=tokenBox({title:'Add your API token to count workers',player:()=>p});
+  tokens.fill(p.id);tokens.node.hidden=true;
   const analyze=document.createElement('button');analyze.type='button';analyze.className='build-analyze-button';analyze.textContent='ANALYZE BUILD ↗';
   const summaryBox=document.createElement('div');summaryBox.className='build-plan-summary';
   const summaryHead=document.createElement('h4');summaryHead.textContent='PLAN SUMMARY';
@@ -1804,7 +1736,7 @@ function renderBuildProfile(){
   const reset=document.createElement('button');reset.type='button';reset.className='build-secondary-button';reset.textContent='RESET LOCKS';
   const unlock=document.createElement('button');unlock.type='button';unlock.className='build-secondary-button';unlock.textContent='UNLOCK ALL';
   summaryBox.append(summaryHead,lockedCount,changedCount,freeCount,changes);
-  actions.append(reset,unlock);plan.append(planTitle,modes,analyze,note,summaryBox,actions);
+  actions.append(reset,unlock);plan.append(planTitle,modes,tokens.node,analyze,note,summaryBox,actions);
   workspace.append(skillArea,plan);moduleContent.append(workspace);
   const groups=[{id:'war',title:'COMBAT ATTRIBUTES',desc:'Damage, precision and survivability'},{id:'eco',title:'ECONOMY ATTRIBUTES',desc:'Production, energy and economic growth'},{id:'both',title:'SUPPORT ATTRIBUTES',desc:'Useful across both strategies'}];
   groups.forEach(group=>{
@@ -1827,7 +1759,7 @@ function renderBuildProfile(){
       const plus=document.createElement('button');plus.type='button';plus.className='build-step-button';plus.textContent='+';plus.setAttribute('aria-label','Increase '+label);
       function paintSkill(){
         const current=p.skills[key].level,change=current-(buildOriginalLevels[key]??current);
-        level.textContent=String(current);cost.textContent=buildSkillPoints(current,key)+' PTS USED';
+        level.textContent=String(current);cost.textContent=buildSkillPoints(current,key)+' PTS USED'+(p.skills[key].mastery?' · MASTERY +'+p.skills[key].mastery:'');
         meter.setAttribute('aria-label',label+' level '+current+' of '+buildSkillMax(key));
         segments.forEach((segment,index)=>{const base=buildOriginalLevels[key]??current;segment.classList.toggle('is-filled',index<current);segment.classList.toggle('is-up',change>0&&index>=base&&index<current);segment.classList.toggle('is-down',change<0&&index>=current&&index<base);});
         delta.hidden=change===0;delta.textContent=change>0?'+'+change:String(change);delta.classList.toggle('is-positive',change>0);delta.classList.toggle('is-negative',change<0);
@@ -1841,40 +1773,55 @@ function renderBuildProfile(){
     });
     section.append(grid);skillArea.append(section);
   });
-  function calculate(){
-    const locked=Object.fromEntries(available.filter(([key])=>buildLocks[key]).map(([key])=>[key,p.skills[key].level]));
-    const fixedCost=Object.entries(locked).reduce((sum,[key,level])=>sum+buildSkillPoints(level,key),0);
-    const pool=currentBudget-fixedCost;
-    if(pool<0)throw new Error('Locked skills exceed the available skill-point budget.');
-    const plan=buildOptimize(buildDirection,pool,locked,available.map(([key])=>key));
-    const target={...plan.levels,...locked};
-    return {target,unspent:pool-plan.spent};
+  async function loadFactories(){
+    const token=tokens.token,response=await fetch('/api/player-profile?view=factories&id='+encodeURIComponent(p.id)+(token?'&t=1':''),{headers:{Accept:'application/json',...(token?{'x-warera-token':token}:{})}});
+    const data=await response.json();if(!response.ok)throw new Error('Your factories did not load. Try again in a moment.');
+    if(token){
+      if(data.workers==='ok'){saveToken(p.id,token);tokens.accept();}
+      else{if(data.workers!=='unavailable')saveToken(p.id,'');tokens.reject(TOKEN_PROBLEMS[data.workers]);}
+    }
+    return data;
+  }
+  async function calculate(mode){
+    const locked=Object.fromEntries(available.filter(([key])=>buildLocks[key]).map(([key])=>[key,{level:p.skills[key].level,mastery:p.skills[key].mastery||0}]));
+    // A war build only uses the factories for its spare points, so it goes on without them.
+    const [market,factories]=await Promise.all([mode==='eco'?null:GearEngine.loadMarket(),loadFactories().catch(error=>{if(mode==='eco')throw error;return {factories:[],products:{}};})]);
+    // The cards may show an earlier plan: compare with the levels the player really has.
+    const skills=Object.fromEntries(Object.entries(p.skills).map(([key,skill])=>[key,{...skill,level:buildOriginalLevels[key]??skill.level,mastery:buildOriginalMastery[key]??skill.mastery}]));
+    const result=await bpPlan(mode,{...p,skills},{market,factories},currentBudget,locked);
+    const target=result.levels,spent=available.reduce((sum,[key])=>sum+buildSkillPoints(target[key]??0,key),0);
+    return {...result,target,unspent:currentBudget-spent,workersKnown:factories.workers==='ok',hasFactories:factories.factories.length>0};
   }
   function summary(){
     const locked=available.filter(([key])=>buildLocks[key]).length;
     lockedValue.textContent=String(locked);
     if(!buildLastPlan){changedValue.textContent='0';freeValue.textContent='—';changes.replaceChildren();const li=document.createElement('li');li.textContent='Lock any attributes you want to preserve, then analyze.';changes.append(li);return;}
-    const changed=available.filter(([key])=>buildLastPlan.target[key]!==buildOriginalLevels[key]);
+    const changed=available.filter(([key])=>buildLastPlan.target[key]!==buildOriginalLevels[key]||buildLastPlan.mastery[key]!==buildOriginalMastery[key]);
     changedValue.textContent=String(changed.length);freeValue.textContent=String(buildLastPlan.unspent);changes.replaceChildren();
-    changed.forEach(([key,label])=>{const li=document.createElement('li');const a=document.createElement('span');a.textContent=label;const b=document.createElement('b');b.textContent=buildOriginalLevels[key]+' → '+buildLastPlan.target[key];li.append(a,b);changes.append(li);});
+    changed.forEach(([key,label])=>{const li=document.createElement('li');const a=document.createElement('span');a.textContent=label;const b=document.createElement('b');b.textContent=buildLevelText(buildOriginalLevels[key],buildOriginalMastery[key])+' → '+buildLevelText(buildLastPlan.target[key],buildLastPlan.mastery[key]);li.append(a,b);changes.append(li);});
     if(!changed.length){const li=document.createElement('li');li.textContent='No changes to current skills.';changes.append(li);}
   }
-  analyze.addEventListener('click',()=>{
+  analyze.addEventListener('click',async()=>{
+    const view=viewId,mode=buildDirection;
+    analyze.disabled=true;workspace.inert=true;analyze.textContent='CALCULATING…';sayBuildStatus('Trying every mix of skills and gear. This can take a few seconds.');
     try{
-      buildLastPlan=calculate();
-      available.forEach(([key])=>{p.skills[key].level=buildLastPlan.target[key]??0;});
+      const result=await calculate(mode);if(view!==viewId)return;
+      buildLastPlan=result;
+      available.forEach(([key])=>{p.skills[key].level=result.target[key]??0;p.skills[key].mastery=result.mastery[key]??0;});
       refreshBudget();
-      renderBuildRecommendation(buildDirection,buildLastPlan.target,buildLastPlan.unspent,buildOriginalLevels);
+      renderBuildRecommendation(mode,result,buildOriginalLevels,buildOriginalMastery);
       summary();
       sayBuildStatus('Build calculated. Skill cards now show the recommended levels; increases and decreases are highlighted.');
-    }catch(error){sayBuildStatus(error.message);}
+    }catch(error){if(view===viewId)sayBuildStatus(error.message);}
+    finally{analyze.disabled=false;workspace.inert=false;analyze.textContent='ANALYZE BUILD ↗';}
   });
   reset.addEventListener('click',()=>{buildLocks={};buildLastPlan=null;skillArea.querySelectorAll('.build-lock').forEach(b=>{b.setAttribute('aria-pressed','false');b.textContent='♙';});skillArea.querySelectorAll('.build-skill-card').forEach(card=>card.classList.remove('is-locked'));refreshSkillMeters.forEach(update=>update());summary();});
   unlock.addEventListener('click',()=>{reset.click();});
   function sayBuildStatus(message){let status=plan.querySelector('.build-status');if(!status){status=document.createElement('p');status.className='build-status';plan.append(status);}status.textContent=message;}
   summary();
 }
-function renderBuildRecommendation(mode,target,unspent,buildOriginalLevels){
+function renderBuildRecommendation(mode,result,buildOriginalLevels,buildOriginalMastery){
+  const {target,mastery}=result;
   const p=buildProfile;const rows=buildSkillMeta.filter(([key])=>Number.isFinite(p.skills?.[key]?.level));
   moduleContent.querySelector('.build-recommendation')?.remove();
   const section=document.createElement('section');section.className='build-recommendation';
@@ -1884,30 +1831,58 @@ function renderBuildRecommendation(mode,target,unspent,buildOriginalLevels){
   const desc=document.createElement('p');desc.className='build-note';
   desc.textContent=buildModeNote(mode);
   section.append(desc);
-  const goalNow=buildGoalValue(mode,buildOriginalLevels),goalPlan=buildGoalValue(mode,target),goalUnit=mode==='war'?'damage / day':mode==='looter'?'loot drops / day':'PP / day';
-  const goal=document.createElement('div');goal.className='build-goal-line';
-  const goalLabel=document.createElement('span');goalLabel.textContent='ESTIMATED '+goalUnit.toUpperCase();
-  const goalValue=document.createElement('b');const fmt=v=>v>=100?Math.round(v).toLocaleString():(Math.round(v*10)/10).toLocaleString();
-  const pct=goalNow>0?Math.round((goalPlan/goalNow-1)*100):null;
-  goalValue.textContent=fmt(goalNow)+' → '+fmt(goalPlan)+(pct===null?'':' ('+(pct>=0?'+':'')+pct+'%)');
-  goal.append(goalLabel,goalValue);section.append(goal);
+  buildResultLines(mode,result).forEach(([label,now,plan,main])=>{
+    const line=ce('div','build-goal-line'+(main?' is-main':'')),pct=main&&now>0?Math.round((plan/now-1)*100):null;
+    line.append(ce('span','',label),ce('b','',cfmt(Math.round(now)||0)+' → '+cfmt(Math.round(plan)||0)+(pct===null?'':' ('+(pct>=0?'+':'')+pct+'%)')));section.append(line);
+  });
+  if(result.fight)section.append(buildGearList(result.fight.plan));
   const table=document.createElement('div');table.className='build-skill-table';
   const header=document.createElement('div');header.className='build-skill-row build-skill-header';
   ['SKILL','CURRENT','BUILD','LOCKED','SKILL VALUE'].forEach(t=>{const cell=document.createElement('span');cell.textContent=t;header.append(cell);});table.append(header);
   rows.forEach(([key,label])=>{
     const row=document.createElement('div');row.className='build-skill-row';
     const skill=document.createElement('strong');skill.textContent=label;
-    const cur=document.createElement('span');cur.textContent=buildOriginalLevels[key];
-    const build=document.createElement('b');build.textContent=target[key]??'—';
+    const cur=document.createElement('span');cur.textContent=buildLevelText(buildOriginalLevels[key],buildOriginalMastery[key]);
+    const build=document.createElement('b');build.textContent=buildLevelText(target[key]??'—',mastery[key]);
     const lock=document.createElement('span');lock.textContent=buildLocks[key]?'LOCKED':'—';
-    const values=buildSkillConfig(key)?.value,from=values?.[buildOriginalLevels[key]],to=values?.[target[key]];
+    const known=buildSkillConfig(key),from=known?bpValue(p,key,buildOriginalLevels[key],buildOriginalMastery[key]):NaN,to=known?bpValue(p,key,target[key],mastery[key]):NaN;
     const total=document.createElement('span');total.textContent=Number.isFinite(from)&&Number.isFinite(to)?(from===to?cfmtSkill(to):cfmtSkill(from)+' → '+cfmtSkill(to)):(p.skills[key].total??'—');
     row.append(skill,cur,build,lock,total);table.append(row);
   });
   section.append(table);
+  const masteryPoints=bpMasteryPoints(p);
+  if(masteryPoints)section.append(ce('p','build-note','The + after a level is mastery. This build uses '+bpMasterySpent(mastery)+' of '+masteryPoints+' mastery points. The first mastery level on a skill costs 1 point, the next ones 2, 4 and 8.'));
   const foot=document.createElement('p');foot.className='build-note';
-  foot.textContent='Estimate for a full day of regeneration, using your current equipment bonuses and the official WarEra skill table. Damage counts misses (half damage), crits, armor and dodge, and assumes steak for food. A pill, ammo and country bonuses multiply damage but do not change the best build. Locked skills stay as they are. Skill value is the base value before equipment.';
-  section.append(foot);moduleContent.append(section);
+foot.textContent=mode==='eco'
+    ?'An estimate for one day in gold: your skills now → this build. Factories count at the average price of the last 7 days, and only the ones you own. Energy is spent on your own work.'
+    :'An estimate for one day without a pill, in gold: your skills now → this build, each with its best gear at today’s prices. Bounties and country bonuses are not counted, so you may earn more.';
+  section.append(foot);
+  if(mode==='eco'&&result.hasFactories&&!result.workersKnown)section.append(ce('p','build-note','Your workers are not counted. Add your API token above to count them and their wages.'));
+  if(mode!=='eco'&&!result.fight.plan.spoilsKnown)section.append(ce('p','build-note','War spoils did not load, so they are not counted.'));
+  moduleContent.append(section);
+  section.scrollIntoView({behavior:'smooth',block:'start'});
+}
+// A level with the mastery levels on top of it, like "8 +1".
+function buildLevelText(level,mastery){return level+(mastery?' +'+mastery:'');}
+// What the build brings in a day: [label, with the skills now, with the build, main line].
+function buildResultLines(mode,{fight,eco}){
+  if(mode==='eco'){
+    const line=(label,key,main)=>[label,eco.now[key],eco.plan[key],main];
+    return [line('Profit per day','total',true),line('Your own work','work'),line('Factory engines','engines'),...(eco.now.workers||eco.plan.workers?[line('Workers and managers, after wages','workers')]:[]),line('Factories running','running')];
+  }
+  const line=(label,key,main)=>[label,fight.now[key],fight.plan[key],main],damage=line('Damage per day','damage',mode==='war'),profit=line('Profit from wars per day','profit',mode==='looter');
+  return [...(mode==='war'?[damage,profit]:[profit,damage]),line('Cases and war spoils','income'),line('Gear, ammo and food','cost')];
+}
+function buildGearList({sel,ammo,food}){
+  const box=ce('div','build-gear'),add=(code,name,stat,price)=>{
+    const item=ce('div','build-gear-item'),icon=window.WarEraAssets?.itemIcon(code,{size:'sm',title:false,alt:''}),text=ce('div');
+    if(icon)item.append(icon);
+    text.append(ce('strong','',name),ce('span','',stat));if(price)text.append(ce('span','',cfmt(price)+' gold'));item.append(text);box.append(item);
+  };
+  GearEngine.SLOTS.forEach(({id,label})=>{const item=sel[id];if(item)add(item.id,id==='weapon'?item.name:label,GearEngine.rarityOf(item.tier).label+' · '+GearEngine.STAT_TEXT[id](item),item.price);});
+  if(ammo)add({light:'lightAmmo',ammo:'ammo',heavy:'heavyAmmo'}[ammo],GearEngine.AMMO_NAME[ammo],'Ammo');
+  add(food,GearEngine.FOOD_NAME[food],'Food');
+  return box;
 }
 const form=document.querySelector('#player-search');
 const toast=document.querySelector('#toast');

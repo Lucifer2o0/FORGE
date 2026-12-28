@@ -376,7 +376,7 @@ function buildName(x, P, c){
   if (x === P.max) return { name:loot ? 'Max loot' : 'Strongest', top:true };
   if (x === P.profit) return { name:'Max profit', top:true };
   if (x === F[0]) return { name:'Cheapest', top:true };
-  var safe = F.filter(function(y){ return profitOf(y, c).profit >= 0; }).sort(function(a, b){ return b.dmg - a.dmg; })[0];
+  var income = c.ecoNet, safe = F.filter(function(y){ return profitOf(y, c).profit + income >= 0; }).sort(function(a, b){ return b.dmg - a.dmg; })[0];
   if (!loot && x === safe) return { name:'Strongest without a loss', top:true };
   return { name:x.cost < P.value.cost ? 'Low cost' : 'High damage', top:false };
 }
@@ -414,7 +414,8 @@ function renderOptions(r, c){
     var li = h('li'); li.appendChild(pic(code, icon)); li.appendChild(h('span',null,name)); li.appendChild(h('b',null,'×' + int(n))); return li;
   }
 
-  var list = h('ul','bo-list');
+  var list = h('ul','bo-list'), income = c.ecoNet;
+  var signed = function(v){ return h('b', v >= 0 ? 'pos' : 'neg', (v >= 0 ? '+' : '−') + eur(Math.abs(v))); };
   P.frontier.forEach(function(x){
     var named = buildName(x, P, c);
     var card = h('li','bo-card' + (named.top ? ' tagged' : '') + (x === r ? ' on' : ''));
@@ -438,18 +439,21 @@ function renderOptions(r, c){
     if (c.pill && Number(m.pill) > 0) sup.appendChild(supply('pill', 'pill', 'Pill', 1));
     card.appendChild(sup);
 
-    /* the profit and the sum behind it; what you pay up front is not part of it, because unused gear stays yours */
+    /* Net as in Your day: the fight's own sum, plus companies & work. What you pay up front is not part of it, because unused gear stays yours */
     var pr = profitOf(x, c), whole = x.cost >= 1000 || pr.income >= 1000 || pr.bounty > 0;
     var money = function(v){ return whole ? '€' + int(v) : eur(v); };
     var box = h('div','bo-money'), head = h('p','bo-profit');
-    head.appendChild(h('span',null,'Profit')); head.appendChild(h('b', pr.profit >= 0 ? 'pos' : 'neg', (pr.profit >= 0 ? '+' : '−') + money(Math.abs(pr.profit)))); box.appendChild(head);
+    head.appendChild(h('span',null,'Net')); head.appendChild(signed(pr.profit + income)); box.appendChild(head);
     var sum = h('ul','bo-sum');
     [pr.spoilsKnown && ['Spoils', '~' + money(pr.spoils)], pr.casesKnown && ['Cases', '~' + money(pr.cases)], pr.bounty > 0 && ['Bounty', money(pr.bounty)], ['Cost', money(x.cost), '−']]
       .filter(Boolean).forEach(function(a, i){
         var li = h('li'), part = h('div'); if (i) li.appendChild(h('i',null, a[2] || '+'));
         part.appendChild(h('span',null,a[0])); part.appendChild(h('b',null,a[1])); li.appendChild(part); sum.appendChild(li);
       });
-    box.appendChild(sum); card.appendChild(box);
+    box.appendChild(sum);
+    var parts = h('ul','bo-parts');
+    [['Fight', pr.profit], ['Companies & work', income]].forEach(function(a){ var li = h('li'); li.appendChild(h('span',null,a[0])); li.appendChild(signed(a[1])); parts.appendChild(li); });
+    box.appendChild(parts); card.appendChild(box);
     var dl = h('dl','bo-nums');
     [['Pay now', eur(x.upfront)], [loot ? 'Cost per 1K hits' : 'Cost per 1K damage', eur(perK(x))]]
       .forEach(function(a){ var d = h('div'); d.appendChild(h('dt',null,a[0])); d.appendChild(h('dd',null,a[1])); dl.appendChild(d); });

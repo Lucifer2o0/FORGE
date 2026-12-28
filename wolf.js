@@ -81,7 +81,7 @@ function say(o) {
   bub.style.transform = `translate(${right ? pos.x + off : pos.x - off - w}px,${y}px)`; bub.classList.add('on');
   P.turnT = right ? .7 : -.7; P.point = right ? 1 : -1; P.talk = performance.now() + Math.min(3000, t(o.line).length * 48);
 }
-const hush = () => { bub.classList.remove('on'); P.point = P.talk = P.howl = 0; };
+const hush = () => { bub.classList.remove('on'); P.point = P.talk = P.howl = 0; quiet(); };
 function show(to) { const top = to.y - GAP - 10, bot = to.y + (to.h || 0) + 10, v = innerHeight; let y = scrollY; if (bot > y + v) y = bot - v; if (top < y) y = top; if (Math.abs(y - scrollY) > 4) scrollTo({top: y, behavior: calm ? 'instant' : 'smooth'}); }
 const next = () => { clearTimeout(timer); timer = setTimeout(() => cur < GUIDE.length - 1 ? go(cur + 1, follow) : goHome(), 5200); };
 async function go(i, scroll) {
@@ -140,7 +140,7 @@ const start = () => { follow = true; setTour(true); go(0, true); };
 function howl() {
   if (P.air || cur < 0) { if (home && !P.m) start(); return; }
   if (moving) return;
-  clearTimeout(timer); say(HOWL); P.point = 0; P.talk = 0; P.turnT = 0; P.howl = performance.now() + 1700; timer = setTimeout(() => { say(GUIDE[cur]); next(); }, 2600);
+  clearTimeout(timer); say(HOWL); P.point = 0; P.talk = 0; P.turnT = 0; P.howl = performance.now() + 2150; howlSound(); timer = setTimeout(() => { say(GUIDE[cur]); next(); }, 3000);
 }
 // Puts him in his place at once, after the page changed size.
 function settle() {
@@ -148,6 +148,11 @@ function settle() {
   if (cur < 0) { hush(); rest(); return; }
   leave(); cub.classList.remove('climb'); P.air = 0; P.vx = P.vy = 0; Object.assign(pos, spot(cur), {s: 1, sq: 1}); put(); say(GUIDE[cur]); next();
 }
+
+/* ---- his voice: a real wolf (see HANDOFF.md). Only a press on him, while he sits on a card, plays it ---- */
+let voice = null;
+function howlSound() { voice ||= new Audio('/audio/wolf-howl.mp3'); voice.currentTime = 0; voice.play().catch(() => { /* no sound on this device: he howls silently */ }); }
+const quiet = () => voice?.pause();
 
 /* ---- sparks of the claws and the landings ---- */
 const ex = ec.getContext('2d'); let E = [];

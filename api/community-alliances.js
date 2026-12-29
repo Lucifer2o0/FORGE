@@ -21,6 +21,11 @@ const send=(res,status,body)=>{res.setHeader("Cache-Control",status===200?"publi
 const VIEWS={damage:{load:loadAllianceDamage,fresh:600,cost:2},units:{load:loadAllianceUnits,fresh:3600,cost:4},battles:{load:loadAllianceBattles,fresh:300,cost:4},live:{load:loadAllianceLive,fresh:8,cost:1},country:{load:loadAllianceCountry,fresh:600,cost:2}};
 const finite=value=>value!==null&&value!==undefined&&value!==""&&Number.isFinite(Number(value))?Number(value):null;
 const list=value=>Array.isArray(value)?value:Array.isArray(value?.items)?value.items:[];
+// The countries of an alliance for its card, strongest first.
+const allianceFlags=(members,countryOf)=>(Array.isArray(members)?members:[])
+  .map(entry=>countryOf.get(entry?.country?._id??entry?.country)).filter(country=>country?.code)
+  .sort((a,b)=>(b.rankings?.countryDamages?.value??0)-(a.rankings?.countryDamages?.value??0))
+  .map(country=>({code:country.code,name:country.name}));
 export default async function handler(req,res){
   if(req.method!=="GET"){res.setHeader("Allow","GET");return send(res,405,{error:"Method not allowed."});}
   if (refuse(req, res, { params: ["id", "limit", "cursor", "view", "country"], cost: VIEWS[req.query?.view]?.cost??1 })) return;
@@ -38,7 +43,11 @@ export default async function handler(req,res){
     }
     if(!allianceId){
       const limit=Math.min(100,Math.max(1,Number(req.query?.limit)||60));
-      const page=await api.alliance.getManyPaginated({limit,...(typeof req.query?.cursor==="string"?{cursor:req.query.cursor}:{})});
+      const [page,countries]=await Promise.all([
+        api.alliance.getManyPaginated({limit,...(typeof req.query?.cursor==="string"?{cursor:req.query.cursor}:{})}),
+        getAllCountries(api).catch(()=>[])
+      ]);
+      const countryOf=new Map(countries.map(country=>[country?._id,country]));
       const items=list(page).map(alliance=>({
         id:alliance?._id??null,name:alliance?.name??"Unknown alliance",
         image:alliance?.avatarUrl??null,scheme:alliance?.scheme??null,leaderId:alliance?.leader??null,
@@ -46,7 +55,10 @@ export default async function handler(req,res){
         development:finite(alliance?.currentDevelopment??alliance?.rankings?.allianceDevelopment?.value),
         damage:finite(alliance?.rankings?.allianceDamages?.value),
         weeklyDamage:finite(alliance?.rankings?.allianceWeeklyDamages?.value),
-        population:finite(alliance?.rankings?.alliancePopulation?.value)
+        population:finite(alliance?.rankings?.alliancePopulation?.value),
+        rank:finite(alliance?.rankings?.allianceDamages?.rank),tier:alliance?.rankings?.allianceDamages?.tier??null,
+        weeklyRank:finite(alliance?.rankings?.allianceWeeklyDamages?.rank),
+        flags:allianceFlags(alliance?.memberCountries,countryOf)
       }));
       return send(res,200,{items,nextCursor:page?.nextCursor??null,hasMore:Boolean(page?.nextCursor),fetchedAt:new Date().toISOString()});
     }

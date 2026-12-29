@@ -47,8 +47,8 @@ function muCard(unit){
 }
 
 // What the colours mean, beside the search field.
-function muLegend(){
-  const legend=ce('div','mu-legend');legend.append(ce('span','mu-legend-title','Card colour is the unit\'s damage tier'));
+function muLegend(title='Card colour is the unit\'s damage tier'){
+  const legend=ce('div','mu-legend');legend.append(ce('span','mu-legend-title',title));
   for(const tier of MU_TIERS){const item=ce('span','mu-legend-item tier-'+tier);item.append(ce('i'),ce('span','',MU_TIER_NAMES[tier]));legend.append(item);}
   return legend;
 }

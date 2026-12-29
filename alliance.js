@@ -366,3 +366,30 @@ async function renderAllianceDetail(id){
   });
   later.units.catch(()=>{});later.battles.catch(()=>{});
 }
+
+// ---- The list of alliances (/alliances) ----
+// Its cards are those of the military units (units.js and units.css): the colour is the tier the game gives the alliance for its total damage.
+const AC_FLAGS=10;
+function allianceCard(alliance){
+  const card=alLink('/alliances?id='+encodeURIComponent(alliance.id),'mu-card ac-card tier-'+muTier(alliance));
+  const head=ce('div','mu-head'),info=ce('div','mu-info'),name=ce('h3','',alliance.name),chips=ce('div','mu-chips'),emblem=muEmblem(alliance,card);
+  name.dir='auto';name.title=alliance.name;
+  if(alliance.rank===1){const crown=ce('span','ac-crown');crown.append(buildSkillIcon('crown'));emblem.append(crown);}
+  if(alliance.rank)chips.append(muRankChip(alliance.rank,alliance.tier));
+  if(alliance.weeklyRank){
+    const week=ce('span','mu-chip ac-week'),number=ce('b','','#'+cfmt(alliance.weeklyRank));number.dir='ltr';
+    week.append(buildSkillIcon('fire'),number,ce('span','','this week'));chips.append(week);
+  }
+  info.append(name,chips);head.append(emblem,info);
+  const stats=ce('div','mu-stats');
+  stats.append(muStat('flag','sky',alliance.countries,'Countries'),muStat('swords','fire',alliance.damage,'Total damage'),muStat('fire','rose',alliance.weeklyDamage,'Weekly damage'));
+  card.append(head);
+  const flags=alliance.flags||[];
+  if(flags.length){
+    const row=ce('div','ac-flags'),shown=flags.length>AC_FLAGS?flags.slice(0,AC_FLAGS-1):flags;
+    for(const country of shown){const flag=ce('span','ac-flag');flag.title=country.name;flag.append(cflagNode(country.code));row.append(flag);}
+    if(flags.length>shown.length){const more=ce('span','ac-flag ac-more','+'+(flags.length-shown.length));more.dir='ltr';row.append(more);}
+    card.append(row);
+  }
+  card.append(stats);return card;
+}

@@ -1379,7 +1379,6 @@ const ecoSortOptions=[
   ['name','Name A–Z']
 ];
 let ecoSortKey='profit';
-const ecoHistoryCache=new Map();
 function ecoFormat(value,digits=4){return Number(value).toLocaleString(undefined,{maximumFractionDigits:digits});}
 function ecoSortValue(item,key){
   if(key==='profit')return item.production?item.production.profitPerPP:null;
@@ -1415,7 +1414,9 @@ function renderEcoPrices(items,fetchedAt,historyReady){
   const toolbar=document.createElement('div');
   toolbar.className='eco-toolbar';
   const stamp=document.createElement('span');
-  stamp.textContent=fetchedAt?'Live prices · '+new Date(fetchedAt).toLocaleString():'Live API prices';
+  stamp.className='mk-stamp';
+  stamp.append(ce('span','',fetchedAt?'Live prices':'Live API prices'));
+  if(fetchedAt){const time=ce('time','',new Date(fetchedAt).toLocaleString());time.dir='ltr';stamp.append(time);}
   const controls=document.createElement('div');
   controls.className='eco-toolbar-controls';
   const sortLabel=document.createElement('label');
@@ -1435,17 +1436,23 @@ function renderEcoPrices(items,fetchedAt,historyReady){
   const note=document.createElement('p');
   note.className='eco-sort-note';
   const list=document.createElement('div');
-  list.className='eco-price-list';
-  moduleContent.append(toolbar,note,list);
+  list.className='eco-price-list mk-list';
+  const openItem=code=>{
+    const wrap=list.querySelector('[data-item="'+CSS.escape(code)+'"]');if(!wrap)return;
+    if(!wrap.classList.contains('open'))wrap.querySelector('.eco-price-row').click();
+    wrap.scrollIntoView({behavior:cnReduced()?'auto':'smooth',block:'start'});
+  };
+  moduleContent.append(mkHighlights(items,openItem),toolbar,note,list);
   const draw=()=>{
     const profitSort=ecoSortKey==='profit'||ecoSortKey==='chain';
     note.textContent=ecoSortKey==='profit'
-      ?'Profit per production point (PP), buying inputs at market price. Tap an item for details.'
+      ?'Profit per production point (PP), buying inputs at market price. The bar compares each item with the best one. Tap an item for details.'
       :ecoSortKey==='chain'
-      ?'Profit per PP if you produce the raw inputs yourself. Tap an item for details.'
+      ?'Profit per PP if you produce the raw inputs yourself. The bar compares each item with the best one. Tap an item for details.'
       :'Tap an item for its price history.';
     list.replaceChildren();
     const sorted=sortEcoItems(items,ecoSortKey);
+    const best=profitSort?Math.max(0,...sorted.map(item=>ecoSortValue(item,ecoSortKey)).filter(Number.isFinite)):0;
     const makeMarketColumn=()=>{
       const column=document.createElement('section');
       column.className='eco-price-column';
@@ -1492,6 +1499,8 @@ function renderEcoPrices(items,fetchedAt,historyReady){
       change.textContent=hasChange?(item.change24h>0?'+':'')+item.change24h.toFixed(1)+'%':'—';
       const caret=document.createElement('i');caret.className='eco-caret';caret.setAttribute('aria-hidden','true');caret.textContent='▾';
       row.append(identity,valueWrap,change,caret);
+      const metric=profitSort?ecoSortValue(item,ecoSortKey):null;
+      mkDressRow(wrap,row,item,best>0&&Number.isFinite(metric)?Math.max(0,metric)/best:null);
       const panel=document.createElement('div');
       panel.className='eco-detail';
       panel.hidden=true;
@@ -1510,103 +1519,6 @@ function renderEcoPrices(items,fetchedAt,historyReady){
   sortSelect.addEventListener('change',()=>{ecoSortKey=sortSelect.value;draw();});
   draw();
 }
-
-const ecoRanges=[['7d','Week',7],['30d','Month',30],['1y','Year',365]];
-async function loadEcoHistory(code){
-  if(!ecoHistoryCache.has(code)){
-    ecoHistoryCache.set(code,fetch('/api/market-history?item='+encodeURIComponent(code),{headers:{Accept:'application/json'}}).then(async response=>{
-      const data=await response.json();
-      if(!response.ok)throw new Error(data.error||'History unavailable');
-      return Array.isArray(data.days)?data.days:[];
-    }));
-    ecoHistoryCache.get(code).catch(()=>ecoHistoryCache.delete(code));
-  }
-  return ecoHistoryCache.get(code);
-}
-function renderEcoDetail(panel,item){
-  panel.replaceChildren();
-  const tabs=document.createElement('div');tabs.className='eco-range-tabs';tabs.setAttribute('role','tablist');
-  const body=document.createElement('div');body.className='eco-detail-body';
-  body.innerHTML='<p class="eco-detail-muted">Loading price history…</p>';
-  panel.append(tabs,body);
-  if(item.production)panel.append(renderEcoRecipe(item));
-  let days=null,range='7d';
-  const paint=()=>{
-    tabs.querySelectorAll('button').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.range===range)));
-    if(!days){return;}
-    renderEcoRange(body,item,days,ecoRanges.find(r=>r[0]===range));
-  };
-  ecoRanges.forEach(([key,label])=>{
-    const b=document.createElement('button');b.type='button';b.dataset.range=key;b.textContent=label;b.setAttribute('role','tab');
-    b.addEventListener('click',()=>{range=key;paint();});
-    tabs.append(b);
-  });
-  paint();
-  loadEcoHistory(item.code).then(result=>{days=result;paint();}).catch(()=>{
-    body.innerHTML='<p class="eco-detail-muted">Price history is unavailable right now. Try again later.</p>';
-  });
-}
-function renderEcoRange(body,item,days,[key,label,span]){
-  body.replaceChildren();
-  const today=new Date();
-  const cutoff=new Date(Date.UTC(today.getUTCFullYear(),today.getUTCMonth(),today.getUTCDate()-span)).toISOString().slice(0,10);
-  const points=days.filter(d=>d.day>=cutoff);
-  if(points.length<2){
-    const p=document.createElement('p');p.className='eco-detail-muted';p.textContent='Not enough daily trade data for this item yet.';body.append(p);return;
-  }
-  const first=points[0],last=points[points.length-1];
-  const changePct=(last.price-first.price)/first.price*100;
-  const prices=points.map(d=>d.price);
-  const min=Math.min(...prices),max=Math.max(...prices);
-  const volume=points.reduce((sum,d)=>sum+(d.volume||0),0);
-  const stats=document.createElement('div');stats.className='eco-detail-stats';
-  const stat=(name,value,cls)=>{const el=document.createElement('div');const n=document.createElement('span');n.textContent=name;const v=document.createElement('strong');v.textContent=value;if(cls)v.className=cls;el.append(n,v);stats.append(el);};
-  stat(label+' change',(changePct>0?'+':'')+changePct.toFixed(1)+'%',changePct>0?'up':changePct<0?'down':'');
-  stat('Low',ecoFormat(min));
-  stat('High',ecoFormat(max));
-  stat('Units traded',ecoFormat(volume,0));
-  body.append(stats,ecoSparkline(points,changePct));
-  const range=document.createElement('p');range.className='eco-detail-muted';
-  const covered=Math.round((Date.parse(last.day)-Date.parse(first.day))/864e5)+1;
-  range.textContent=first.day+' → '+last.day+' · daily average trade price'+(covered<span-1?' · history only goes back '+covered+' days so far':'');
-  body.append(range);
-}
-function ecoSparkline(points,changePct){
-  const ns='http://www.w3.org/2000/svg';
-  const w=320,h=90,pad=4;
-  const prices=points.map(d=>d.price);
-  const min=Math.min(...prices),max=Math.max(...prices);
-  const spread=max-min||1;
-  const x=i=>pad+i*(w-pad*2)/(points.length-1);
-  const y=v=>h-pad-(v-min)/spread*(h-pad*2);
-  const svg=document.createElementNS(ns,'svg');
-  svg.setAttribute('viewBox','0 0 '+w+' '+h);svg.setAttribute('preserveAspectRatio','none');
-  svg.setAttribute('class','eco-spark '+(changePct>0?'up':changePct<0?'down':'flat'));
-  svg.setAttribute('role','img');svg.setAttribute('aria-label','Price chart');
-  const line=points.map((d,i)=>(i?'L':'M')+x(i).toFixed(1)+' '+y(d.price).toFixed(1)).join(' ');
-  const area=document.createElementNS(ns,'path');area.setAttribute('d',line+' L'+x(points.length-1).toFixed(1)+' '+h+' L'+x(0).toFixed(1)+' '+h+' Z');area.setAttribute('class','eco-spark-area');
-  const path=document.createElementNS(ns,'path');path.setAttribute('d',line);path.setAttribute('class','eco-spark-line');
-  svg.append(area,path);
-  points.forEach((d,i)=>{const t=document.createElementNS(ns,'circle');t.setAttribute('cx',x(i));t.setAttribute('cy',y(d.price));t.setAttribute('r',points.length>40?0:2);const title=document.createElementNS(ns,'title');title.textContent=d.day+': '+ecoFormat(d.price)+' coins';t.append(title);svg.append(t);});
-  return svg;
-}
-function renderEcoRecipe(item){
-  const p=item.production;
-  const box=document.createElement('div');box.className='eco-recipe';
-  const head=document.createElement('strong');head.textContent='Factory production';
-  const recipe=document.createElement('p');
-  recipe.textContent=p.inputs.length
-    ?'1 '+(item.name||item.code)+' = '+p.productionPoints+' PP + '+p.inputs.map(i=>i.quantity+' '+i.name+' ('+ecoFormat(i.quantity*(i.price||0),3)+' coins)').join(' + ')
-    :'1 '+(item.name||item.code)+' = '+p.productionPoints+' PP (raw resource, no inputs)';
-  const stats=document.createElement('div');stats.className='eco-detail-stats';
-  const stat=(name,value,cls)=>{const el=document.createElement('div');const n=document.createElement('span');n.textContent=name;const v=document.createElement('strong');v.textContent=value;if(cls)v.className=cls;el.append(n,v);stats.append(el);};
-  if(p.inputs.length)stat('Profit / unit',ecoFormat(p.profitPerUnit,3),p.profitPerUnit>0?'up':'down');
-  stat('Profit / PP',ecoFormat(p.profitPerPP,4),p.profitPerPP>0?'up':'down');
-  if(p.inputs.length)stat('Own raw · per PP',ecoFormat(p.chainPerPP,4)+' ('+p.chainPoints+' PP)');
-  box.append(head,recipe,stats);
-  return box;
-}
-
 
 const buildSkillMeta=[
   ['attack','Attack','war'],['precision','Precision','war'],['criticalChance','Critical chance','war'],

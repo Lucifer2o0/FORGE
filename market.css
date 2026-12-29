@@ -1,0 +1,158 @@
+/* The Market page (/market): highlights, rows and the open item (market.js). --tone and --deep are the item's own colours. */
+:is(.mk-spots,.mk-list) .is-fire{--tone:#FF9C52;--deep:#C2410C;--lit:#FFD0A3}
+:is(.mk-spots,.mk-list) .is-rose{--tone:#FF7D8C;--deep:#B3153A;--lit:#FFC2C9}
+:is(.mk-spots,.mk-list) .is-gold{--tone:#FFD04F;--deep:#B86E00;--lit:#FFF0B8}
+:is(.mk-spots,.mk-list) .is-sky{--tone:#74C4FF;--deep:#1463B8;--lit:#CFEBFF}
+:is(.mk-spots,.mk-list) .is-violet{--tone:#BFA0FF;--deep:#6333C9;--lit:#E6DAFF}
+:is(.mk-spots,.mk-list) .is-leaf{--tone:#6FE3A0;--deep:#0E7A46;--lit:#C5F8DA}
+
+/* An item's picture over a light in its own colour */
+.mk-art{position:relative;flex:none;display:grid;place-items:center;width:52px;height:52px;border-radius:15px;background:radial-gradient(circle at 50% 38%,color-mix(in srgb,var(--tone) 62%,transparent),color-mix(in srgb,var(--deep) 55%,transparent) 58%,color-mix(in srgb,var(--deep) 22%,#0d0a08));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--tone) 50%,transparent),0 6px 18px -8px var(--tone)}
+.mk-art img{display:block;width:88%;height:88%;object-fit:contain;filter:drop-shadow(0 4px 5px rgba(0,0,0,.55))}
+
+/* Highlights */
+.mk-spots{margin-bottom:10px}
+button.mk-spot{position:relative;isolation:isolate;overflow:hidden;width:100%;padding:14px 18px;font:inherit;color:inherit;text-align:start;cursor:pointer}
+.mk-spot .mk-art{width:62px;height:62px;border-radius:18px}
+.mk-spot .mk-art img{animation:mkFloat 3.4s ease-in-out infinite}
+@keyframes mkFloat{0%,100%{transform:translateY(2px) rotate(-3deg)}50%{transform:translateY(-4px) rotate(4deg)}}
+.mk-spot-name{display:block;margin-top:3px;color:#FFF7EA;font-size:19px;font-weight:600}
+.mk-spot .wr-spot-text>small{font-size:13px}
+.mk-spot .wr-spot-figure small{color:#CDBFA8;font-size:12px}
+.mk-spot .wr-spot-figure strong{color:var(--tone);font-size:25px}
+.mk-spot>.build-skill-icon{position:absolute;z-index:-1;inset-inline-end:26%;top:50%;width:96px;height:96px;margin-top:-48px;color:var(--tone);opacity:.1}
+.mk-spot>.build-skill-icon svg{width:100%;height:100%}
+
+/* Live stamp and controls */
+.eco-toolbar>.mk-stamp{display:flex;align-items:center;gap:10px;color:#F0D9AE;font:600 13px 'IBM Plex Sans Arabic','Segoe UI',sans-serif}
+.mk-stamp::before{content:'';flex:none;width:9px;height:9px;border-radius:50%;background:#6FE3A0;animation:mkLive 1.8s ease-out infinite}
+[dir=rtl] .mk-stamp time{direction:ltr;unicode-bidi:isolate}
+.mk-stamp time{color:#CDBFA8;font-weight:500;font-variant-numeric:tabular-nums}
+@keyframes mkLive{from{box-shadow:0 0 0 0 rgba(111,227,160,.65)}to{box-shadow:0 0 0 11px rgba(111,227,160,0)}}
+
+/* Rows: same places as before (rank, item, price and profit, 24h) */
+.mk-list{gap:10px 12px}
+.mk-list .eco-price-row{isolation:isolate;overflow:hidden;min-height:78px;padding-block:11px;border:1px solid color-mix(in srgb,var(--tone) 26%,transparent)!important;border-radius:16px!important;
+  background:radial-gradient(ellipse 58% 150% at 8% 50%,color-mix(in srgb,var(--deep) 58%,transparent),transparent 100%),linear-gradient(100deg,#19120d,#110c09)!important}
+[dir=rtl] .mk-list .eco-price-row{background:radial-gradient(ellipse 58% 150% at 92% 50%,color-mix(in srgb,var(--deep) 58%,transparent),transparent 100%),linear-gradient(260deg,#19120d,#110c09)!important}
+.mk-list .eco-price-row:hover,.mk-list .open>.eco-price-row{border-color:var(--tone)!important}
+.mk-list .eco-price-row:hover{transform:translateY(-3px);box-shadow:0 16px 30px -16px var(--tone)}
+.mk-list .eco-price-row:focus-visible{outline-color:var(--tone)}
+.mk-list .eco-price-row::after{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(105deg,transparent 40%,color-mix(in srgb,var(--tone) 22%,transparent) 50%,transparent 60%);transform:translateX(-100%)}
+.mk-list .eco-price-row:hover::after{transform:translateX(100%);transition:transform .8s ease}
+.mk-list .eco-price-identity{display:flex;align-items:center;gap:13px}
+.mk-list .eco-price-identity :is(strong,span){margin:0}
+.mk-list .eco-price-identity .mk-art{display:grid}
+.mk-list .eco-price-row .mk-art img{transition:transform .35s cubic-bezier(.2,.9,.3,1.4)}
+.mk-list .eco-price-row:hover .mk-art:not(.mk-wash) img{transform:scale(1.2) rotate(-8deg)}
+.mk-list .mk-wash{position:absolute;z-index:-1;inset-inline-end:33%;top:50%;width:150px;height:150px;margin-top:-75px;background:none;box-shadow:none;opacity:.13;transform:rotate(-12deg)}
+.mk-list .eco-price-row:hover .mk-wash img{transform:none}
+.mk-list .eco-rank{display:grid;place-items:center;flex:none;width:28px;min-width:28px;height:28px;border-radius:9px;background:color-mix(in srgb,var(--tone) 16%,rgba(0,0,0,.35));color:var(--tone)!important;font-size:14px;font-variant-numeric:tabular-nums}
+.mk-list .mk-name{flex:1;min-width:0;font:600 17px/1.25 'IBM Plex Sans Arabic','Segoe UI',sans-serif}
+.mk-list .eco-price-identity strong{font-size:17px!important;color:#FFF7EA!important}
+.mk-list .eco-price-identity .mk-bar{display:block;width:min(190px,100%);height:6px;margin-top:8px;overflow:hidden;border-radius:4px;background:rgba(255,240,215,.1)}
+.mk-bar i{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,var(--deep),var(--tone));box-shadow:0 0 10px var(--tone);animation:mkGrow .9s cubic-bezier(.2,.8,.2,1) .25s backwards}
+[dir=rtl] .mk-bar i{background:linear-gradient(270deg,var(--deep),var(--tone))}
+@keyframes mkGrow{from{width:0}}
+.mk-list .eco-price-value-wrap{display:grid;justify-items:end}
+.mk-list .eco-price-value{display:block;color:#FFF1DA;font:700 18px 'IBM Plex Sans Arabic','Segoe UI',sans-serif;font-size:18px!important}
+.mk-list .eco-profit{font-size:12.5px}
+.mk-list .eco-profit.pending{color:#A89C88}
+.mk-list :is(.eco-profit,.mk-stat strong).up{color:#7FE3A6}
+.mk-list :is(.eco-profit,.mk-stat strong).down{color:#FF8D80}
+.mk-list .eco-price-change{display:flex;align-items:center;justify-content:center;justify-self:end;gap:4px;min-width:76px;padding:6px 9px;border-radius:12px;font-size:13px;direction:ltr}
+.mk-list .eco-price-change .build-skill-icon{width:15px;height:15px;color:inherit}
+.mk-list .eco-price-change .build-skill-icon svg{width:100%;height:100%}
+.mk-list .eco-price-change.up{background:rgba(46,176,104,.2);box-shadow:inset 0 0 0 1px rgba(111,227,160,.35);color:#86EDB0!important}
+.mk-list .eco-price-change.down{background:rgba(214,52,66,.2);box-shadow:inset 0 0 0 1px rgba(255,125,140,.35);color:#FF9A9F!important}
+.mk-list .eco-price-change:is(.flat,.pending){background:rgba(200,165,122,.1);color:#C9BCA6!important}
+.mk-list .eco-price-item.open{scroll-margin-top:16px}
+.mk-list .eco-caret{color:var(--tone);font-size:15px}
+
+/* The open item */
+.mk-list .open>.eco-price-row{border-bottom-color:transparent!important;border-radius:16px 16px 0 0!important;transform:none;box-shadow:none}
+.mk-list .open>.eco-price-row .mk-art:not(.mk-wash) img{animation:mkFloat 3.4s ease-in-out infinite}
+.mk-list .eco-detail{gap:16px;padding:16px;border:1px solid var(--tone);border-top:0;border-radius:0 0 16px 16px;background:radial-gradient(ellipse 90% 340px at 50% 0,color-mix(in srgb,var(--deep) 34%,transparent),transparent),#100b08;box-shadow:0 22px 44px -26px var(--tone)}
+.mk-list .eco-range-tabs{gap:4px;padding:4px;border-radius:13px;background:rgba(0,0,0,.4)}
+.mk-list .eco-range-tabs button{padding:9px 8px;border:0;border-radius:10px;color:#CDBFA8;font-size:14px;transition:background .2s,color .2s}
+.mk-list .eco-range-tabs button:hover{color:#FFF7EA}
+.mk-list .eco-range-tabs button[aria-selected=true]{background:linear-gradient(120deg,var(--tone),color-mix(in srgb,var(--tone) 62%,var(--deep)));color:#140c07}
+.mk-list .eco-range-tabs button:focus-visible{outline:2px solid var(--tone);outline-offset:2px}
+.mk-list .eco-detail-body{gap:14px}
+.mk-list .eco-detail-muted{color:#BFB29C;font-size:12.5px}
+.mk-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:9px}
+.mk-stat{display:flex;align-items:center;gap:8px;min-width:0;padding:10px 9px;border-radius:14px;background:linear-gradient(120deg,color-mix(in srgb,var(--deep) 42%,transparent),color-mix(in srgb,var(--deep) 12%,transparent))}
+.mk-stat>div{min-width:0}
+.mk-stat .cn-icon{width:34px;height:34px;border-radius:11px}.mk-stat .cn-icon .build-skill-icon{width:21px;height:21px}
+.mk-stat div>span{display:block;color:#DCCDB6;font-size:12px}
+.mk-stat strong{display:block;color:#FFF7EA;font-size:15.5px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.mk-stat small{color:#BFB29C;font-size:11.5px}
+[dir=rtl] .mk-stat strong{text-align:right}
+
+/* Chart */
+.mk-chart{--line:#FFD04F;position:relative;height:210px;border-radius:14px;background:rgba(0,0,0,.32);touch-action:pan-y;cursor:crosshair}
+.mk-chart.up{--line:#5FE39A}.mk-chart.down{--line:#FF7D7D}
+.mk-chart .eco-spark{height:100%;overflow:visible}
+.mk-chart .eco-spark-line{stroke:var(--line);stroke-width:3;stroke-linejoin:round;filter:drop-shadow(0 0 6px var(--line))}
+.mk-stop{stop-color:var(--line);stop-opacity:.5}.mk-stop-end{stop-color:var(--line);stop-opacity:0}
+.mk-grid{stroke:rgba(255,240,215,.1);stroke-dasharray:4 5;vector-effect:non-scaling-stroke}
+.mk-volume{fill:var(--tone);opacity:.32;transform-box:fill-box;transform-origin:50% 100%;animation:mkRise .7s cubic-bezier(.2,.8,.2,1) backwards;transition:opacity .15s}
+.mk-volume.is-on{opacity:.9}
+@keyframes mkRise{from{transform:scaleY(0)}}
+.mk-now,.mk-dot{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:#FFF7EA;box-shadow:0 0 0 3px var(--line);pointer-events:none}
+.mk-now::after{content:'';position:absolute;inset:-3px;border-radius:50%;background:var(--line);z-index:-1;animation:mkPing 1.9s ease-out infinite}
+.mk-now{isolation:isolate}
+@keyframes mkPing{from{transform:scale(1);opacity:.7}to{transform:scale(3);opacity:0}}
+.mk-tag{position:absolute;padding:1px 8px;border-radius:8px;background:rgba(13,10,8,.8);color:#FFF1DA;font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;transform:translate(var(--shift),-32px);pointer-events:none;transition:opacity .15s}
+.mk-tag.is-low{transform:translate(var(--shift),11px)}
+.mk-guide{position:absolute;top:10px;bottom:6px;width:1px;background:linear-gradient(var(--line),transparent);pointer-events:none}
+.mk-tip{position:absolute;z-index:2;top:-14px;display:flex;flex-direction:column;padding:7px 12px;border:1px solid var(--line);border-radius:11px;background:#17100b;box-shadow:0 10px 26px rgba(0,0,0,.6);white-space:nowrap;transform:translate(var(--shift),-60%);pointer-events:none}
+.mk-tip span,.mk-tip small{color:#CDBFA8;font-size:12px}
+.mk-tip strong{color:#FFF7EA;font-size:17px;font-variant-numeric:tabular-nums}
+.mk-chart:not(.is-pointed) :is(.mk-guide,.mk-dot,.mk-tip){display:none}
+.mk-chart.is-pointed .mk-tag{opacity:.25}
+
+/* Factory recipe */
+.mk-list .eco-recipe{gap:13px;padding-top:16px;border-top:1px solid color-mix(in srgb,var(--tone) 28%,transparent)}
+.mk-recipe-head{display:flex;align-items:center;gap:11px;color:#FFE9C9;font-size:16px}
+.mk-recipe-head .cn-icon{width:34px;height:34px;border-radius:11px}.mk-recipe-head .cn-icon .build-skill-icon{width:21px;height:21px}
+.mk-flow{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.mk-part{display:flex;flex:1 1 150px;align-items:center;gap:11px;min-width:0;padding:10px 12px;border-radius:14px;background:rgba(255,240,215,.055)}
+.mk-part>div{display:grid;min-width:0}
+.mk-part b{color:#FFF7EA;font-size:19px;line-height:1.2;font-variant-numeric:tabular-nums}
+[dir=rtl] .mk-part b{text-align:right}
+.mk-part span:not(.mk-art,.cn-icon,.build-skill-icon){color:#F0E2CB;font-size:13px}
+.mk-part small{color:#BFB29C;font-size:12px}
+.mk-part .cn-icon{width:46px;height:46px}.mk-part .mk-art{width:46px;height:46px}
+.mk-part.is-result{background:linear-gradient(120deg,color-mix(in srgb,var(--deep) 60%,transparent),color-mix(in srgb,var(--deep) 20%,transparent));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--tone) 60%,transparent)}
+.mk-sign{flex:none;color:var(--tone);font-size:22px;font-style:normal;font-weight:700}
+.mk-sign.is-arrow{animation:mkPush 1.4s ease-in-out infinite}
+[dir=rtl] .mk-sign.is-arrow{scale:-1 1}
+@keyframes mkPush{0%,100%{transform:translateX(-3px)}50%{transform:translateX(4px)}}
+
+@media(max-width:620px){
+  .eco-toolbar-controls:has(.eco-sort){flex-wrap:nowrap}.eco-toolbar-controls .eco-sort{flex:1;min-width:0}.eco-toolbar-controls .eco-sort select{flex:1;min-width:0;max-width:none}
+  .mk-spots{gap:8px}
+  button.mk-spot{padding:10px 13px}.mk-spot .mk-art{width:50px;height:50px}.mk-spot-name{font-size:17px}.mk-spot .wr-spot-figure strong{font-size:21px}
+  .mk-list .eco-price-row{grid-template-columns:minmax(0,1fr) auto 64px;column-gap:7px;padding-inline:7px 23px}
+  .mk-list .eco-price-identity{gap:7px}
+  .mk-list .eco-price-identity .mk-art{width:38px;height:38px;border-radius:11px}
+  .mk-list .eco-price-identity strong{font-size:13.5px!important;overflow-wrap:normal}
+  .mk-list .eco-rank{width:20px;min-width:20px;height:22px;border-radius:7px;font-size:12px}
+  .mk-list .eco-price-value{font-size:15px!important}
+  .mk-list .eco-profit{font-size:11px}
+  .mk-list .eco-price-change{min-width:0;padding:5px 6px;font-size:12px;gap:2px}
+  .mk-list .eco-price-columns{grid-template-columns:minmax(0,1fr) auto 64px;column-gap:7px;padding-inline:7px 23px}
+  .mk-list .eco-detail{padding:13px 11px}
+  .mk-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .mk-stat{gap:8px;padding:9px}.mk-stat .cn-icon{width:32px;height:32px;border-radius:10px}.mk-stat .cn-icon .build-skill-icon{width:19px;height:19px}.mk-stat strong{font-size:15px}
+  .mk-stats>:last-child:nth-child(odd){grid-column:1/-1}
+  .mk-chart{height:180px}
+  .mk-sign.is-arrow{flex-basis:100%;text-align:center;line-height:1;rotate:90deg}.mk-part.is-result{flex-basis:100%}
+  [dir=rtl] .mk-sign.is-arrow{scale:1}
+  .mk-part{flex-basis:120px;padding:9px;gap:8px}.mk-part :is(.cn-icon,.mk-art){width:38px;height:38px;border-radius:12px}
+}
+@media(max-width:375px){.mk-stat strong{font-size:13.5px}.mk-stat{gap:6px;padding-inline:7px}}
+@media(prefers-reduced-motion:reduce){
+  :is(.mk-spots,.mk-list,.eco-toolbar) :is(*,::before,::after){animation:none!important;transition:none!important}
+}

@@ -133,7 +133,7 @@ if(key==='company-optimizer')renderCompanyStart();
 if(key==='war'){
 // Links to the old analyzer open the battle with its analysis.
 const analyzeId=findBattleId(new URLSearchParams(window.location.search).get('analyze')||'');if(analyzeId)window.history.replaceState({tab:'war'},'','/war?battle='+analyzeId+'#analysis');
-loadWarOverview(new URLSearchParams(window.location.search).get('battle'));warRefreshTimer=setInterval(()=>{if(window.location.pathname==='/war')refreshWarPage();},30000);}
+loadWarOverview(new URLSearchParams(window.location.search).get('battle'));wrTickAt=Date.now();warRefreshTimer=setInterval(()=>{wrTickAt=Date.now();if(window.location.pathname==='/war')refreshWarPage();},WR_REFRESH);}
 
 if(key==='player'){const playerId=new URLSearchParams(window.location.search).get('id');if(playerId)loadPlayerProfile(playerId);else renderPlayerPage();}
 if(key==='military-units')renderMilitaryUnitsPage(new URLSearchParams(window.location.search).get('id'));
@@ -1212,7 +1212,7 @@ async function loadWarOverview(selectedBattleId=null,quiet=false){
     const data=await response.json();
     if(view!==viewId)return;
     if(!response.ok)throw new Error(data.error || 'Could not load war data.');
-    renderWarOverview(Array.isArray(data.items)?data.items:[],data.fetchedAt,selectedBattleId);
+    renderWarOverview(Array.isArray(data.items)?data.items:[],data.fetchedAt,selectedBattleId,data.countryCount);
   }catch(error){
     if(view!==viewId)return;
     if(quiet!=='auto')showToast(error.message || 'Could not load war data.');
@@ -1260,10 +1260,12 @@ function makeWarCountry(side,damage,label,record){
   country.append(flag,textWrap);
   return country;
 }
-function renderWarOverview(items,fetchedAt,selectedBattleId=null){
+function renderWarOverview(items,fetchedAt,selectedBattleId=null,countryCount=0){
   // On a refresh the analyzer stays in the page, with its typed ID or its result.
   const openAnalyzer=moduleContent.querySelector('.war-analyzer-embed');
-  if(openAnalyzer)[...moduleContent.children].forEach(node=>{if(node!==openAnalyzer)node.remove();});
+  // The live board stays too, so its numbers go on from where they are.
+  const openBoard=openAnalyzer&&items.length&&!selectedBattleId?moduleContent.querySelector('.wr-board'):null;
+  if(openAnalyzer)[...moduleContent.children].forEach(node=>{if(node!==openAnalyzer&&node!==openBoard)node.remove();});
   else moduleContent.replaceChildren();
   const show=(...nodes)=>openAnalyzer?openAnalyzer.before(...nodes):moduleContent.append(...nodes);
   const selected=selectedBattleId?items.filter(item=>item.id===selectedBattleId):items;
@@ -1294,6 +1296,8 @@ function renderWarOverview(items,fetchedAt,selectedBattleId=null){
   refresh.addEventListener('click',()=>loadWarOverview(selectedBattleId,'button'));
   toolbar.append(summary,refresh);
   if(selectedBattleId){const all=document.createElement('button');all.type='button';all.className='profile-back-button';all.textContent='← SEE ALL WARS';all.addEventListener('click',()=>{window.history.pushState({tab:'war'},'','/war');loadWarOverview();});toolbar.append(all);}
+  toolbar.append(wrTimer());
+  if(items.length&&!selectedBattleId){const board=openBoard||wrBoard();if(!openBoard)show(board);wrUpdate(board,items,fetchedAt,countryCount);}
   show(toolbar);
   if(!selected.length){
     const empty=document.createElement('div');empty.className='empty-state';

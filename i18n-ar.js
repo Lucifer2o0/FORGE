@@ -21,6 +21,12 @@ globalThis.FORGE_AR={
   '{#} Jan':'{} يناير','{#} Feb':'{} فبراير','{#} Mar':'{} مارس','{#} Apr':'{} أبريل','{#} May':'{} مايو','{#} Jun':'{} يونيو','{#} Jul':'{} يوليو','{#} Aug':'{} أغسطس','{#} Sept':'{} سبتمبر','{#} Oct':'{} أكتوبر','{#} Nov':'{} نوفمبر','{#} Dec':'{} ديسمبر','{#} Sep':'{} سبتمبر',
   'Sat, {}':'السبت {}','Sat {}':'السبت {}','Sun, {}':'الأحد {}','Sun {}':'الأحد {}','Mon, {}':'الاثنين {}','Mon {}':'الاثنين {}','Tue, {}':'الثلاثاء {}','Tue {}':'الثلاثاء {}','Wed, {}':'الأربعاء {}','Wed {}':'الأربعاء {}','Thu, {}':'الخميس {}','Thu {}':'الخميس {}','Fri, {}':'الجمعة {}','Fri {}':'الجمعة {}',
 
+  // War: the live board
+  'Live war numbers':'أرقام الحروب المباشرة','In the rounds being fought now':'في الجولات الدائرة الآن','Measuring the speed…':'جاري قياس السرعة…','Attackers':'المهاجمون','Defenders':'المدافعون',
+  'Countries fighting':'دول تقاتل الآن','Hits landed':'ضربات منفذة','Bounty left to win':'مكافآت متبقية','1 of them is a resistance':'منها معركة مقاومة واحدة','{} of them are resistance':'منها {} معارك مقاومة','of {} in the game':'من {} دولة في اللعبة',
+  'since these battles started':'منذ بداية هذه المعارك','coins, in 1 battle':'عملة، في معركة واحدة','coins, in {} battles':'عملة، في {} معارك','No open bounty now':'لا توجد مكافأة مفتوحة الآن',
+  'Fiercest battle':'أعنف معركة','Fiercest and closest battle':'أعنف معركة وأكثرها تقاربًا','damage this round':'ضرر في هذه الجولة','Closest battle':'أكثر معركة متقاربة','share of the damage':'نصيب كل طرف من الضرر','Highest bounty':'أعلى مكافأة','coins per 1K damage for {}':'عملة لكل 1K ضرر مع {}','Newest battle':'أحدث معركة','since it started':'منذ بدايتها',
+
   // Home
   'battles live now':'معركة دائرة الآن','only the loyal belong in the':'المخلصون فقط لهم مكان في','Family':'العائلة',
   'Join the Family':'انضم إلى العائلة','JOIN THE FAMILY ↗':'انضم إلى العائلة ↖','JOIN OUR DISCORD ↗':'انضم إلى Discord ↖','Learn more':'اعرف أكثر',

@@ -1,0 +1,97 @@
+/* The live board above the battle cards (/war). The cards themselves keep their own styles: nothing here touches .war-front-card. */
+.wr-board{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:12px;margin-bottom:18px}
+.wr-board :is(.is-fire){--tone:#FF9C52;--deep:#C2410C;--lit:#FFD0A3}
+.wr-board .is-rose{--tone:#FF7D8C;--deep:#B3153A;--lit:#FFC2C9}
+.wr-board .is-gold{--tone:#FFD04F;--deep:#B86E00;--lit:#FFF0B8}
+.wr-board .is-sky{--tone:#74C4FF;--deep:#1463B8;--lit:#CFEBFF}
+.wr-board .is-violet{--tone:#BFA0FF;--deep:#6333C9;--lit:#E6DAFF}
+.wr-board small{color:#CDBFA8;font-size:12px}
+
+/* Damage of all running rounds */
+.wr-live{position:relative;isolation:isolate;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;padding:16px 24px;overflow:hidden;border:1px solid rgba(227,103,46,.55);border-radius:16px;background:radial-gradient(ellipse 75% 85% at 50% 112%,rgba(255,106,43,.5),transparent 72%),linear-gradient(160deg,#3a1b0e,#140c07);text-align:center;box-shadow:0 0 40px -10px rgba(227,103,46,.6)}
+.wr-mark{position:absolute;z-index:-1;top:50%;left:50%;width:210px;height:210px;margin:-105px 0 0 -105px;color:#FF8A4A;opacity:.1;animation:wrBreath 5s ease-in-out infinite alternate}
+.wr-mark svg{width:100%;height:100%}
+@keyframes wrBreath{from{transform:scale(.94) rotate(-3deg);opacity:.07}to{transform:scale(1.08) rotate(3deg);opacity:.16}}
+.wr-live-head{display:flex;align-items:center;gap:10px;color:#FFC79B;font-size:14px;font-weight:600}
+.wr-dot{width:10px;height:10px;border-radius:50%;background:#FF5A36;animation:alDot 1.6s ease-out infinite}
+.wr-number{max-width:100%;margin:6px 0 2px;color:#FFE9C9;font:700 clamp(30px,4.1vw,60px)/1.1 'IBM Plex Sans Arabic','Segoe UI',sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.01em;text-shadow:0 0 30px rgba(255,140,70,.7)}
+.wr-live-note{color:#DCCDB6;font-size:13px}
+.wr-rate{margin-top:10px;padding:3px 14px;border-radius:13px;background:rgba(0,0,0,.35);color:#CDBFA8;font-size:14px;font-weight:600}
+.wr-rate.is-on{background:rgba(255,106,43,.3);color:#FFD9B8}
+.wr-tug{width:100%;margin-top:12px;direction:ltr}
+.wr-tug-bar{height:12px;overflow:hidden;border-radius:7px;background:linear-gradient(90deg,#E3672E,#9C3417)}
+.wr-tug-bar i{position:relative;display:block;height:100%;border-right:3px solid #FFF7EA;background:linear-gradient(90deg,#8f7146,#FFE0A8);box-shadow:0 0 16px 2px rgba(255,240,210,.7);transition:width 1.2s cubic-bezier(.2,.8,.2,1)}
+.wr-tug-names{display:flex;justify-content:space-between;margin-top:8px;font-size:13px}
+.wr-tug-names>span{display:flex;gap:7px;color:#F0D9AE}
+.wr-tug-names>span:last-child{color:#FF9C62}
+
+/* Shots that cross behind the number */
+.wr-sparks{position:absolute;inset:0;z-index:-1;overflow:hidden}
+.wr-sparks i{position:absolute;left:0;width:90px;height:2px;border-radius:2px;background:linear-gradient(90deg,transparent,#FFD9A0);opacity:0;animation:wrShot var(--d) linear var(--delay) infinite}
+.wr-sparks i.is-back{left:auto;right:0;background:linear-gradient(270deg,transparent,#FF7A3D);animation-name:wrShotBack}
+@keyframes wrShot{0%{transform:translateX(-100px);opacity:0}8%{opacity:.75}38%{opacity:.5}46%,100%{transform:translateX(420px);opacity:0}}
+@keyframes wrShotBack{0%{transform:translateX(100px);opacity:0}8%{opacity:.75}38%{opacity:.5}46%,100%{transform:translateX(-420px);opacity:0}}
+
+.wr-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.wr-tile{display:flex;align-items:center;gap:15px;min-width:0;padding:12px 16px;border:1px solid color-mix(in srgb,var(--tone) 36%,transparent);border-radius:16px;background:radial-gradient(ellipse 110% 90% at 0 0,color-mix(in srgb,var(--deep) 50%,transparent),transparent 78%),#130e0a;transition:transform .25s,box-shadow .25s}
+[dir=rtl] .wr-tile{background:radial-gradient(ellipse 110% 90% at 100% 0,color-mix(in srgb,var(--deep) 50%,transparent),transparent 78%),#130e0a}
+.wr-tile:hover{transform:translateY(-4px);box-shadow:0 16px 32px -14px var(--tone)}
+.wr-tile>div{min-width:0}
+.wr-tile strong{display:block;color:#FFF7EA;font:700 clamp(22px,2.1vw,30px)/1.15 'IBM Plex Sans Arabic','Segoe UI',sans-serif;font-variant-numeric:tabular-nums}
+[dir=rtl] .wr-tile strong{text-align:right}
+.wr-tile div>span{display:block;color:#F0E2CB;font-size:14px}
+.wr-tile small{display:block}
+
+/* Three battles worth opening */
+.wr-spots{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.wr-spot{display:flex;align-items:center;gap:13px;min-width:0;padding:13px 15px;border:1px solid color-mix(in srgb,var(--tone) 32%,transparent);border-radius:14px;background:linear-gradient(120deg,color-mix(in srgb,var(--deep) 34%,transparent),transparent 60%),#130e0a;color:inherit;text-decoration:none;transition:transform .25s,border-color .25s,box-shadow .25s}
+.wr-spot:hover{transform:translateY(-3px);border-color:var(--tone);box-shadow:0 14px 30px -14px var(--tone)}
+.wr-spot:focus-visible{outline:2px solid var(--tone);outline-offset:2px}
+.wr-spot .cn-icon{width:42px;height:42px;border-radius:13px}.wr-spot .cn-icon .build-skill-icon{width:25px;height:25px}
+.wr-spot-text{flex:1;min-width:0}
+.wr-spot-text>small{color:var(--tone);font-weight:600}
+.wr-spot-pair{display:flex;flex-wrap:wrap;align-items:center;gap:2px 7px;margin-top:4px;color:#F6EBD8;font-size:14px;font-weight:600}
+.wr-spot-side{display:flex;align-items:center;gap:7px}
+.wr-spot-pair i{color:var(--tone);font-style:normal}
+.wr-board .country-flag-image{flex:none;width:24px;height:16px;margin:0;object-fit:cover;border-radius:3px}
+.wr-board .wr-logo{width:20px;height:20px}
+.wr-spot-figure{flex:none;max-width:46%;text-align:end}
+.wr-spot-figure strong{display:block;color:#FFF7EA;font:700 19px 'IBM Plex Sans Arabic','Segoe UI',sans-serif;font-variant-numeric:tabular-nums}
+[dir=rtl] .wr-spot-figure strong{text-align:left}
+
+/* The fighting countries, passing by */
+.wr-tape{grid-column:1/-1;min-width:0;overflow:hidden;padding:9px 0;border-block:1px solid rgba(227,103,46,.35);background:linear-gradient(90deg,transparent,rgba(227,103,46,.12),transparent);direction:ltr;-webkit-mask-image:linear-gradient(90deg,transparent,#000 5% 95%,transparent);mask-image:linear-gradient(90deg,transparent,#000 5% 95%,transparent)}
+.wr-tape-track{display:flex;width:max-content;animation:wrPass var(--length) linear infinite}
+.wr-tape:hover .wr-tape-track{animation-play-state:paused}
+.wr-tape-group{display:flex}
+.wr-chip{display:flex;align-items:center;gap:8px;padding:0 20px;border-right:1px solid rgba(200,165,122,.2);color:#E6D3B3;font-size:14px;white-space:nowrap}
+.wr-chip b{color:#FFF1DA;font-variant-numeric:tabular-nums}
+.wr-chip em{color:#FF9C52;font-style:normal;font-weight:600;font-variant-numeric:tabular-nums}
+.wr-chip em:empty{display:none}
+@keyframes wrPass{to{transform:translateX(-50%)}}
+
+/* Around the cards: the time to the next refresh, and an ember that runs along the frame */
+.war-toolbar{position:relative}
+.wr-timer{position:absolute;inset:auto 0 0;height:2px;background:linear-gradient(90deg,#C8A57A,#FF6A2B);transform-origin:left;animation:wrFill 30s linear both}
+[dir=rtl] .wr-timer{transform-origin:right}
+@keyframes wrFill{from{transform:scaleX(0)}}
+@property --wr-turn{syntax:'<angle>';inherits:false;initial-value:0deg}
+.content-card:has(.wr-board){position:relative}
+.content-card:has(.wr-board)::after{content:'';position:absolute;inset:-1px;padding:2px;border-radius:inherit;background:conic-gradient(from var(--wr-turn),transparent 0 78%,rgba(227,103,46,.55) 90%,#FFD9A0 97%,transparent);-webkit-mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);pointer-events:none;animation:wrTurn 14s linear infinite}
+@keyframes wrTurn{to{--wr-turn:360deg}}
+
+@media(max-width:1100px){.wr-board{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:620px){
+  .wr-board,.wr-tiles,.wr-spots{gap:9px}
+  .wr-live{padding:18px 14px 16px}.wr-number{font-size:clamp(26px,9.2vw,38px)}
+  .wr-tile{flex-direction:column;align-items:flex-start;gap:10px;padding:12px}
+  .wr-tile .cn-icon{width:40px;height:40px;border-radius:12px}.wr-tile .cn-icon .build-skill-icon{width:24px;height:24px}
+  .wr-spots{display:flex;margin-inline:-14px;padding:3px 14px 8px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding-inline:14px;scrollbar-width:none}
+  .wr-spot{flex:0 0 88%;gap:11px;padding:11px 12px;scroll-snap-align:start}
+  .wr-spot-figure strong{font-size:16px}
+}
+@media(prefers-reduced-motion:reduce){
+  .wr-board *,.wr-timer,.content-card:has(.wr-board)::after{animation:none!important;transition:none!important}
+  .wr-sparks,.wr-timer,.content-card:has(.wr-board)::after,.wr-tape-group[aria-hidden]{display:none}
+  .wr-tape{overflow-x:auto}
+}

@@ -19,6 +19,12 @@ function finite(value) {
   return value !== null && value !== undefined && value !== "" && Number.isFinite(Number(value)) ? Number(value) : null;
 }
 
+// The bounty a side still pays: the coins left in its pool, and the pay for 1,000 damage.
+function bounty(side) {
+  const left = finite(side?.moneyPool), per1k = finite(side?.moneyPer1kDamages);
+  return left > 0 && per1k > 0 ? { left, per1k } : null;
+}
+
 // Every active battle: WarEra returns them in pages of up to 100.
 async function getActiveBattles() {
   const battles = new Map();
@@ -144,6 +150,7 @@ export default async function handler(req, res) {
           damages: finite(battle?.attacker?.damages),
           hitCount: finite(battle?.attacker?.hitCount),
           wonRounds: finite(battle?.attacker?.wonRoundsCount),
+          bounty: bounty(battle?.attacker),
           ...attackerTeam
         },
         defender: {
@@ -153,6 +160,7 @@ export default async function handler(req, res) {
           damages: finite(battle?.defender?.damages),
           hitCount: finite(battle?.defender?.hitCount),
           wonRounds: finite(battle?.defender?.wonRoundsCount),
+          bounty: bounty(battle?.defender),
           ...defenderTeam
         },
         war: war ? {

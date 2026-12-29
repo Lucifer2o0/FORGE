@@ -268,6 +268,15 @@ function baseHit(p, w, h, gl){
   var cd = p.criticalDamage + (h ? h.stat : 0) + Math.max(0, cc - 100) * GAME.overflow;
   return attack * (hitP * ((1 - critP) + critP * (1 + cd / 100)) + (1 - hitP) * GAME.missMult);
 }
+/* How far the damage of the starting bars swings with luck, as a share of it: 9 fights out of 10 end within ± this.
+   The bars pay for a fixed number of hits that are not dodged, so dodges add free hits by chance, and each hit can miss or crit. */
+function burstSwing(p, w, h, gl, startHits, effD){
+  var hitP = Math.min(p.precision + (gl ? gl.stat : 0), 100) / 100, cc = p.criticalChance + (w ? w.crit : 0), critP = Math.min(cc, 100) / 100;
+  var crit = 1 + (p.criticalDamage + (h ? h.stat : 0) + Math.max(0, cc - 100) * GAME.overflow) / 100;
+  var mean = hitP * (1 - critP + critP * crit) + (1 - hitP) * GAME.missMult;
+  var square = hitP * (1 - critP + critP * crit * crit) + (1 - hitP) * GAME.missMult * GAME.missMult;
+  return 1.645 * Math.sqrt((effD / (1 - effD) + square / (mean * mean) - 1) / startHits);
+}
 function evalSel(w,h,gl,ch,pa,bo,am,fd,c,full){
   var p = c.p;
   var ammoB = am ? GAME.ammo[am] : 0;
@@ -306,7 +315,7 @@ function evalSel(w,h,gl,ch,pa,bo,am,fd,c,full){
   var upLimit = upfront - (c.limitAmmo === false ? upAmmo : 0) - (c.limitFood === false ? upFood : 0) - (c.limitPill === false ? cPill : 0);
 
   if (!full){ R.dmg = dmg; R.cost = cost; R.hits = hits; R.upfront = upfront; R.upLimit = upLimit; R.wearO = wearO; return R; }
-  return { upfront:upfront, upLimit:upLimit, perHit:perHit, hits:hits, startHits:startHits, dmg:dmg, startDmg:startHits*perHit/c.pillMult*c.pillFirst, cost:cost,
+  return { upfront:upfront, upLimit:upLimit, perHit:perHit, hits:hits, startHits:startHits, dmg:dmg, startDmg:startHits*perHit/c.pillMult*c.pillFirst, startSwing:burstSwing(p, w, h, gl, startHits, effD), cost:cost,
            wearW:wearW, wearO:wearO, foodN:foodN, food:fd, ammo:am,
            cWeapon:cWeapon, cEquip:cEquip, cAmmo:cAmmo, cFood:cFood, cPill:cPill, cScrap:cScrap, effA:effA, effD:effD, A:A, D:D,
            mult:mult, ammoB:ammoB, sel:{ weapon:w, helmet:h, gloves:gl, chest:ch, pants:pa, boots:bo } };

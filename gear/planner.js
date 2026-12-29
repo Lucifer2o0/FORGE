@@ -539,7 +539,8 @@ function renderResult(r, c){
   /* one line of what it does, right above the table */
   var sum = h('ul','res-sum');
   var day = renderStatement(r, c);
-  [['Damage', int(r.dmg), 'What this build deals in the fight.'], ['Hits', int(r.hits), 'How many times you hit.'],
+  [['First burst', int(r.startDmg), 'Usually ' + int(r.startDmg * (1 - r.startSwing)) + ' to ' + int(r.startDmg * (1 + r.startSwing)) + ', depending on crits and dodges.'],
+   ['Damage', int(r.dmg), 'First burst plus ' + c.hours + 'h of regeneration.'], ['Hits', int(r.hits), 'How many times you hit.'],
    ['Cost', eur(r.cost), r.cPill > 0 ? 'Gear wear, ammo, food and pill.' : 'Gear wear, ammo and food.'],
    ['Net today', (day.net >= 0 ? '+' : '−') + eur(Math.abs(day.net)), 'Fight result plus companies and work.', day.net >= 0 ? 'up' : 'down']]
     .forEach(function(a){ var li = h('li', a[3]); li.appendChild(h('span',null,a[0])); li.appendChild(h('b',null,a[1])); li.appendChild(h('small',null,a[2])); sum.appendChild(li); });

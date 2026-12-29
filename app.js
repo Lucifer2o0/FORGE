@@ -870,7 +870,7 @@ function renderCombatDetails(data){
   const hero=btEl('section','bt-hero');
   const makeSide=(sideData,side,label)=>{
     const wrap=btEl('div','bt-side bt-side-'+side);
-    wrap.append(btHexFrame(btFlag(sideData),side,'bt-flag-hex'));
+    wrap.append(wrFlagLink(sideData,btHexFrame(btFlag(sideData),side,'bt-flag-hex')));
     const txt=btEl('div','bt-side-text');
     txt.append(btEl('span','bt-role',label),btEl('strong','bt-country',sideData.countryName||'Unknown'));
     if(Number.isFinite(Number(sideData.damages))&&sideData.damages!==null)txt.append(btEl('span','bt-total',formatWarDamage(sideData.damages)+' total dmg'));
@@ -1319,12 +1319,7 @@ function renderWarOverview(items,fetchedAt,selectedBattleId=null,countryCount=0)
     const rightLast=history.filter(round=>round.winner==='defender').length;
     const leftWins=attacker.wonRounds!==null&&attacker.wonRounds!==undefined?Number(attacker.wonRounds):leftLast;
     const rightWins=defender.wonRounds!==null&&defender.wonRounds!==undefined?Number(defender.wonRounds):rightLast;
-    // The whole card opens the battle. A real link, so a new tab works too.
-    const card=document.createElement(battle.id?'a':'article');card.className='war-front-card';
-    if(battle.id){
-      card.href='/war?battle='+encodeURIComponent(battle.id);
-      card.addEventListener('click',event=>{if(event.metaKey||event.ctrlKey||event.shiftKey||event.button!==0)return;event.preventDefault();window.history.pushState({tab:'war'},'',card.getAttribute('href'));loadCombatDetails(battle.id);window.scrollTo({top:0,behavior:'smooth'});});
-    }
+    const card=document.createElement('article');card.className='war-front-card';
     const top=document.createElement('div');top.className='war-front-top';
     const type=document.createElement('span');type.className='war-front-type';type.textContent=(battle.type||'BATTLE').replaceAll('_',' ').toUpperCase();
     const live=document.createElement('span');live.className='war-front-live';live.innerHTML='<i></i> LIVE';
@@ -1346,8 +1341,14 @@ function renderWarOverview(items,fetchedAt,selectedBattleId=null,countryCount=0)
     
     const round=document.createElement('span');round.textContent=battle.currentRound?'ROUND '+battle.currentRound+(battle.roundsToWin?' / '+battle.roundsToWin:''):'ACTIVE';
     
-    const actions=document.createElement('span');actions.className='war-front-open';actions.textContent='DETAILS ↗';
-    foot.append(round,actions);card.append(top,matchup,barWrap,legend,foot);list.append(card);
+    // DETAILS covers the whole card (war.css), so the card opens the battle and the flags above it open their countries.
+    const actions=document.createElement(battle.id?'a':'span');actions.className='war-front-open';actions.textContent='DETAILS ↗';
+    if(battle.id){
+      actions.href='/war?battle='+encodeURIComponent(battle.id);
+      actions.setAttribute('aria-label',(attacker.countryName||'Unknown')+' × '+(defender.countryName||'Unknown'));
+      actions.addEventListener('click',event=>{if(!isPlainClick(event))return;event.preventDefault();openBattle(battle.id);});
+    }
+    foot.append(round,actions);card.append(top,matchup,barWrap,legend,foot);wrDressCard(card,battle,total>0?leftShare:null);list.append(card);
   });
   show(list);
   if(openAnalyzer)return;

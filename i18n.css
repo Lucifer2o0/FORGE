@@ -29,4 +29,4 @@
 [dir=rtl] .res-sum b{text-align:right}
 [dir=rtl] input[type=number]{text-align:right}
 /* Two sides of a battle, charts over time and the token field read left to right in both languages. */
-[dir=rtl] :is(.home-war-matchup,.home-war-bar,.home-war-percentages,.war-front-card .war-vs,.war-damage-wrap,.bt-hero-top,.bt-tug,.bt-pips,.bt-stage,.bt-picker-row,.co-trend,.co-columns,.co-days,.eco-spark,.co-token-field,.scale-ends,#scale){direction:ltr}
+[dir=rtl] :is(.war-matchup,.war-damage-legend,.wr-spot-pair,.home-war-matchup,.home-war-bar,.home-war-percentages,.war-front-card .war-vs,.war-damage-wrap,.bt-hero-top,.bt-tug,.bt-pips,.bt-stage,.bt-picker-row,.co-trend,.co-columns,.co-days,.eco-spark,.co-token-field,.scale-ends,#scale){direction:ltr}

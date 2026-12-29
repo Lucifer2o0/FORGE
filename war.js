@@ -144,6 +144,22 @@ function wrUpdate(board,items,fetchedAt,countryCount){
   wrTape(board,items,reading?reading.gains:null);
 }
 
+// A flag that opens its country's page. A tournament team has no such page, so its logo stays a picture.
+function wrFlagLink(side,flag){
+  if(!side?.countryId||!countryFlagCode(side.countryCode))return flag;
+  const name=side.countryName||'Country',link=alLink('/country?id='+encodeURIComponent(side.countryId),'wr-flag-link');
+  link.title='Open the page of '+name;link.setAttribute('aria-label',link.title);link.append(flag);return link;
+}
+
+// The look of a battle card: both flags as a soft light behind it, an icon for its type, and the stronger side brighter.
+function wrDressCard(card,battle,share){
+  card.classList.add('wr-card','is-'+(battle.type==='resistance'?'resistance':'war'));
+  if(share!==null&&share!==50)card.classList.add(share>50?'leads-a':'leads-d');
+  for(const side of ['attacker','defender'])if(countryFlagCode(battle[side]?.countryCode)){const wash=wrFlag(battle[side]);wash.className='wr-wash is-'+side;wash.alt='';wash.setAttribute('aria-hidden','true');wash.onerror=()=>wash.remove();card.prepend(wash);}
+  card.querySelector('.war-front-type').prepend(buildSkillIcon(battle.type==='resistance'?'shield':'swords'));
+  card.querySelectorAll('.war-country').forEach((node,index)=>{const flag=node.firstElementChild,mark=document.createComment('');flag.replaceWith(mark);mark.replaceWith(wrFlagLink(index?battle.defender:battle.attacker,flag));});
+}
+
 // The line under the toolbar that fills up until the next refresh.
 function wrTimer(){
   const line=ce('i','wr-timer');line.setAttribute('aria-hidden','true');line.style.animationDelay=-Math.min(WR_REFRESH,Date.now()-wrTickAt)+'ms';return line;

@@ -1,4 +1,4 @@
-/* The live board above the battle cards (/war). The cards themselves keep their own styles: nothing here touches .war-front-card. */
+/* The live board above the battle cards (/war), and the look of the cards (.wr-card, at the end). */
 .wr-board{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:12px;margin-bottom:18px}
 .wr-board :is(.is-fire){--tone:#FF9C52;--deep:#C2410C;--lit:#FFD0A3}
 .wr-board .is-rose{--tone:#FF7D8C;--deep:#B3153A;--lit:#FFC2C9}
@@ -95,3 +95,53 @@
   .wr-sparks,.wr-timer,.content-card:has(.wr-board)::after,.wr-tape-group[aria-hidden]{display:none}
   .wr-tape{overflow-x:auto}
 }
+
+/* The battle cards: the same layout (two countries, the score between them, the bar below), lit by the two flags */
+.wr-flag-link{position:relative;z-index:2;display:inline-flex;flex:none;border-radius:6px;cursor:pointer}
+.wr-flag-link:focus-visible{outline:2px solid #FFD9A0;outline-offset:3px}
+.bt-side .wr-flag-link .bt-hex{transition:transform .25s,box-shadow .25s}
+.bt-side .wr-flag-link:hover .bt-hex{transform:scale(1.07);box-shadow:0 0 0 2px #FFD9A0,0 10px 28px #000a}
+.wr-card{--edge:#E3672E;isolation:isolate;overflow:hidden;padding:18px 20px 14px;border-radius:14px!important;border-color:color-mix(in srgb,var(--edge) 34%,transparent)!important;background:linear-gradient(180deg,#1b130d,#0e0a07)!important;cursor:pointer}
+.wr-card.is-resistance{--edge:#B58CFF}
+.wr-card:hover{border-color:var(--edge)!important;background:linear-gradient(180deg,#221710,#110c08)!important;box-shadow:0 18px 40px -16px var(--edge),0 10px 26px rgba(0,0,0,.4)}
+.wr-wash{position:absolute;z-index:-1;top:-15%;width:58%;height:130%;object-fit:cover;filter:blur(24px) saturate(1.3);opacity:.34;pointer-events:none;transition:opacity .3s}
+.wr-wash.is-attacker{left:-6%;-webkit-mask:linear-gradient(90deg,#000 10%,transparent 95%);mask:linear-gradient(90deg,#000 10%,transparent 95%)}
+.wr-wash.is-defender{right:-6%;-webkit-mask:linear-gradient(270deg,#000 10%,transparent 95%);mask:linear-gradient(270deg,#000 10%,transparent 95%)}
+.wr-card:hover .wr-wash{opacity:.5}
+.wr-card.leads-a .wr-wash.is-defender,.wr-card.leads-d .wr-wash.is-attacker{opacity:.2}
+.wr-card .war-front-open::after{content:'';position:absolute;inset:0;z-index:1}
+/* No transform here, also on hover: it would shrink the link's cover over the card to its own words. */
+.wr-card .war-front-open,.wr-card .war-front-open:hover{transform:none;text-decoration:none}
+.wr-card:has(.war-front-open:focus-visible){outline:2px solid var(--edge);outline-offset:3px}
+.wr-card .war-front-open:focus-visible{outline:0}
+.wr-card .war-front-type{display:inline-flex;align-items:center;gap:7px;padding:4px 11px 4px 8px;border-radius:12px;background:color-mix(in srgb,var(--edge) 24%,rgba(10,7,5,.6));color:color-mix(in srgb,var(--edge) 45%,#fff)}
+.wr-card .war-front-type .build-skill-icon{width:16px;height:16px}.wr-card .war-front-type .build-skill-icon svg{display:block;width:100%;height:100%}
+.wr-card .war-front-live{padding:4px 11px;border-radius:12px;background:rgba(10,7,5,.55);font-weight:600}
+.wr-card :is(.war-country-flag,.war-flag-fallback){width:56px;height:38px;flex-basis:56px;border:0;border-radius:7px;box-shadow:0 0 0 1px rgba(255,255,255,.2),0 7px 18px rgba(0,0,0,.6)}
+.wr-card .war-country-flag.bt-logo{width:46px;height:46px;flex-basis:46px}
+.wr-card .war-country{gap:13px}
+.wr-card .war-country strong{color:#FFF4E2;font-size:17px;text-shadow:0 1px 6px #000}
+.wr-card .war-country-damage{color:#E9DCC6;font-size:15px;font-weight:600;text-shadow:0 1px 5px #000}
+.wr-card.leads-a .war-country:first-child .war-country-damage{color:#FFD49A}
+.wr-card.leads-d .war-country:last-child .war-country-damage{color:#FF9C62}
+.wr-card.war-front-card:hover .war-country-flag{transform:none}
+.wr-card .wr-flag-link:hover .war-country-flag{transform:scale(1.12) rotate(-3deg);box-shadow:0 0 0 2px #FFD9A0,0 10px 24px rgba(0,0,0,.7)}
+.wr-card .war-matchup-score{grid-template-columns:minmax(0,1fr) 104px minmax(0,1fr)}
+.wr-card .war-vs-score{gap:9px;padding:7px 0;border-radius:14px;background:rgba(10,7,5,.6);box-shadow:inset 0 0 0 1px rgba(255,217,160,.16)}
+.wr-card .war-vs-score b{color:#FFF4E2;font-size:24px;line-height:1}
+.wr-card .war-vs-score span{border:0;background:linear-gradient(145deg,#FF9C52,#A83A16);color:#fff!important;box-shadow:0 0 14px rgba(255,120,50,.55)}
+.wr-card .war-damage-wrap{margin-top:17px}
+.wr-card .war-damage-bar{height:13px;background:#241a12;box-shadow:inset 0 1px 3px rgba(0,0,0,.6)}
+.wr-card .war-damage-right{box-shadow:-3px 0 0 #FFF7EA,-3px 0 16px 3px rgba(255,235,200,.75)}
+.wr-card .war-damage-legend{margin-top:8px;font-size:14px;font-weight:700}
+.wr-card .war-damage-legend span:first-child{color:#F0CD95}.wr-card .war-damage-legend span:last-child{color:#FF8F5A}
+.wr-card.leads-a .war-damage-legend span:first-child,.wr-card.leads-d .war-damage-legend span:last-child{font-size:18px}
+.wr-card .war-damage-legend{align-items:baseline}
+.wr-card .war-front-foot{margin-top:8px;color:#CDBFA8;font-size:12px}
+.wr-card .war-front-open{color:#FFD49A;font-size:12px}
+@media(max-width:620px){
+  .wr-card{padding:14px 14px 10px}
+  .wr-card .war-matchup-score{grid-template-columns:minmax(0,1fr) 92px minmax(0,1fr)}
+  .wr-card .war-country strong{font-size:15px}
+}
+@media(prefers-reduced-motion:reduce){.wr-card *,.wr-flag-link *{transition:none!important}}

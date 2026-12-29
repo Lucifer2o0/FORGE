@@ -57,46 +57,39 @@ async function loadEcoHistory(code){
   }
   return ecoHistoryCache.get(code);
 }
+const mkLtr=(tag,className,text)=>{const node=ce(tag,className,text);node.dir='ltr';return node;};
+function mkFact(label,value,way=''){const fact=ce('div','mk-fact');fact.append(ce('span','',label),mkLtr('strong',way,value));return fact;}
+// The chart is the card: the change and the week / month / year buttons above it, one line of numbers under it, and the factory at the end.
 function renderEcoDetail(panel,item){
-  panel.replaceChildren();
-  const tabs=ce('div','eco-range-tabs'),body=ce('div','eco-detail-body');tabs.setAttribute('role','tablist');
-  body.append(ce('p','eco-detail-muted','Loading price history…'));
-  panel.append(tabs,body);
+  const head=ce('div','mk-head'),lead=ce('div','mk-lead'),tabs=ce('div','mk-tabs'),body=ce('div','mk-body');
+  tabs.setAttribute('role','tablist');head.append(lead,tabs);panel.replaceChildren(head,body);
   if(item.production)panel.append(mkRecipe(item));
   let days=null,range='7d';
+  const say=text=>{lead.replaceChildren();body.replaceChildren(ce('p','eco-detail-muted',text));};
   const paint=()=>{
     tabs.querySelectorAll('button').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.range===range)));
-    if(days)renderEcoRange(body,item,days,ecoRanges.find(r=>r[0]===range));
+    if(days)mkRange(lead,body,days,ecoRanges.find(r=>r[0]===range),say);
   };
   ecoRanges.forEach(([key,label])=>{
     const b=ce('button','',label);b.type='button';b.dataset.range=key;b.setAttribute('role','tab');
     b.addEventListener('click',()=>{range=key;paint();});
     tabs.append(b);
   });
-  paint();
-  loadEcoHistory(item.code).then(result=>{days=result;paint();}).catch(()=>body.replaceChildren(ce('p','eco-detail-muted','Price history is unavailable right now. Try again later.')));
+  say('Loading price history…');paint();
+  loadEcoHistory(item.code).then(result=>{days=result;paint();}).catch(()=>say('Price history is unavailable right now. Try again later.'));
 }
-function mkStat(icon,tone,label,value,way='',note=''){
-  const box=ce('div','mk-stat is-'+tone),text=ce('div'),number=ce('strong',way,value);
-  number.dir='ltr';text.append(ce('span','',label),number);if(note)text.append(ce('small','',note));box.append(cnIcon(icon,tone),text);return box;
-}
-function renderEcoRange(body,item,days,[,label,span]){
-  body.replaceChildren();
+function mkRange(lead,body,days,[,label,span],say){
   const today=new Date();
   const cutoff=new Date(Date.UTC(today.getUTCFullYear(),today.getUTCMonth(),today.getUTCDate()-span)).toISOString().slice(0,10);
   const points=days.filter(d=>d.day>=cutoff);
-  if(points.length<2){body.append(ce('p','eco-detail-muted','Not enough daily trade data for this item yet.'));return;}
-  const first=points[0],last=points[points.length-1];
+  if(points.length<2){say('Not enough daily trade data for this item yet.');return;}
+  const first=points[0],last=points[points.length-1],prices=points.map(d=>d.price),facts=ce('div','mk-facts');
   const changePct=(last.price-first.price)/first.price*100;
-  const prices=points.map(d=>d.price),stats=ce('div','mk-stats');
-  stats.append(
-    mkStat('rise','gold',label+' change',mkPercent(changePct),mkWay(changePct)),
-    mkStat('down','rose','Low',ecoFormat(Math.min(...prices))),
-    mkStat('up','leaf','High',ecoFormat(Math.max(...prices))),
-    mkStat('chest','sky','Units traded',ecoFormat(points.reduce((sum,d)=>sum+(d.volume||0),0),0))
-  );
+  lead.replaceChildren(mkLtr('strong',mkWay(changePct),mkPercent(changePct)),ce('span','',label+' change'));
+  facts.append(mkFact('Low',ecoFormat(Math.min(...prices))),mkFact('High',ecoFormat(Math.max(...prices))),mkFact('Units traded',ecoFormat(points.reduce((sum,d)=>sum+(d.volume||0),0),0)));
   const covered=Math.round((Date.parse(last.day)-Date.parse(first.day))/864e5)+1;
-  body.append(stats,mkChart(points,changePct),ce('p','eco-detail-muted',first.day+' → '+last.day+' · daily average trade price'+(covered<span-1?' · history only goes back '+covered+' days so far':'')));
+  facts.append(ce('p','eco-detail-muted',first.day+' → '+last.day+' · daily average trade price'+(covered<span-1?' · history only goes back '+covered+' days so far':'')));
+  body.replaceChildren(mkChart(points,changePct),facts);
 }
 
 // The price line with the traded amount of each day under it. Pointing at a day shows its price.
@@ -127,7 +120,7 @@ function mkChart(points,changePct){
     const box=svg.getBoundingClientRect(),i=Math.max(0,Math.min(points.length-1,Math.round(((event.clientX-box.left)/box.width*w-24)/slot)));
     if(i===shown)return;
     bars[shown]?.classList.remove('is-on');bars[i].classList.add('is-on');shown=i;
-    at(dot,i);guide.style.left=dot.style.left;tip.style.left=dot.style.left;tip.style.setProperty('--shift',-x(i)/w*100+'%');
+    at(dot,i);guide.style.left=dot.style.left;tip.style.left=dot.style.left;tip.style.setProperty('--shift',x(i)>w/2?'calc(-100% - 14px)':'14px');
     day.textContent=points[i].day;price.textContent=ecoFormat(points[i].price);volume.textContent=ecoFormat(points[i].volume||0,0)+' units';
     chart.classList.add('is-pointed');
   };
@@ -136,19 +129,17 @@ function mkChart(points,changePct){
   return chart;
 }
 
-// What a factory puts in and what comes out, with the profit under it.
+// What a factory puts in and what comes out, and the profit of it.
 function mkRecipe(item){
-  const p=item.production,box=ce('div','eco-recipe'),head=ce('div','mk-recipe-head'),flow=ce('div','mk-flow');
-  head.append(cnIcon('companies','fire'),ce('strong','','Factory production'));
-  const part=(art,amount,name,note)=>{const node=ce('div','mk-part'),text=ce('div'),number=ce('b','',amount);number.dir='ltr';text.append(number,ce('span','',name));if(note)text.append(ce('small','',note));node.append(art,text);return node;};
-  const sign=(text,className='')=>{const node=ce('i','mk-sign '+className,text);node.setAttribute('aria-hidden','true');return node;};
-  flow.append(part(cnIcon('production','sky'),ecoFormat(p.productionPoints),'Production points',p.inputs.length?'':'Raw resource, no inputs'));
-  for(const input of p.inputs)flow.append(sign('+'),part(mkArt(input.code),ecoFormat(input.quantity),input.name,ecoFormat(input.quantity*(input.price||0),3)+' coins'));
-  const result=part(mkArt(item.code),'1',item.name||item.code,ecoFormat(item.price)+' coins');result.classList.add('is-result');
-  flow.append(sign('➜','is-arrow'),result);
-  const stats=ce('div','mk-stats');
-  if(p.inputs.length)stats.append(mkStat('coin','gold','Profit / unit',ecoFormat(p.profitPerUnit,3),p.profitPerUnit>0?'up':'down'));
-  stats.append(mkStat('production','leaf','Profit / PP',ecoFormat(p.profitPerPP,4),p.profitPerPP>0?'up':'down'));
-  if(p.inputs.length)stats.append(mkStat('companies','violet','Own raw · per PP',ecoFormat(p.chainPerPP,4),'',p.chainPoints+' PP in all'));
-  box.append(head,flow,stats);return box;
+  const p=item.production,line=ce('section','mk-made'),flow=ce('div','mk-flow'),gains=ce('div','mk-gains'),way=value=>value>0?'up':'down';
+  line.setAttribute('aria-label','Factory production');
+  const bit=(art,amount,name)=>{const node=ce('span','mk-bit');node.title=name;node.append(art,mkLtr('b','',ecoFormat(amount)));return node;};
+  const sign=(text,className='')=>{const node=ce('i',className,text);node.setAttribute('aria-hidden','true');return node;};
+  flow.append(bit(buildSkillIcon('production'),p.productionPoints,'Production points'));
+  for(const input of p.inputs)flow.append(sign('+'),bit(mkArt(input.code),input.quantity,input.name));
+  flow.append(sign('➜','is-arrow'),bit(mkArt(item.code),1,item.name||item.code));
+  if(p.inputs.length)gains.append(mkFact('Profit / unit',ecoFormat(p.profitPerUnit,3),way(p.profitPerUnit)));
+  gains.append(mkFact('Profit / PP',ecoFormat(p.profitPerPP,4),way(p.profitPerPP)));
+  if(p.inputs.length)gains.append(mkFact('Own raw · per PP',ecoFormat(p.chainPerPP,4)));
+  line.append(flow,gains);return line;
 }

@@ -143,12 +143,9 @@ footer{background:var(--surface);border-top:1px solid var(--border);margin-top:7
 .chip6{border:1px solid var(--border);border-radius:12px;padding:12px 16px;background:var(--surface);display:flex;flex-direction:column;min-width:0}
 .chip6 span{font-size:12px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--text-muted)}
 .chip6 b{font-size:20px;font-weight:600;color:var(--text);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-@media (max-width:560px){table.gtab{min-width:0;font-size:14px}.gtab .pc{display:none}.gtab th,.gtab td{padding-inline-start:10px;padding-inline-end:10px}.gtab td .badge{display:table;margin:0 0 4px}}
 .field input[type=range]{width:100%;accent-color:var(--accent,#c9a46a);margin:6px 0 0}
 .scale-ends{display:flex;justify-content:space-between;font-size:12px;color:var(--text-muted)}
 #scale-v{margin-inline-start:8px;color:var(--text);font-variant-numeric:tabular-nums}
-.res-sum{display:flex;flex-wrap:wrap;gap:8px 24px;list-style:none;margin:0;padding:0}
-.res-sum li{display:grid;gap:2px}.res-sum span{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-muted)}.res-sum b{font-size:22px;font-variant-numeric:tabular-nums;color:var(--accent-light)}
 .adv .stack{margin:10px 0}
 .tbl td .badge{margin-inline-end:6px}
 .stack{display:flex;flex-wrap:wrap;gap:8px}
@@ -185,12 +182,9 @@ th{font-size:12px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;
 td{padding:13px 20px;border-top:1px solid var(--border);vertical-align:middle;font-variant-numeric:tabular-nums}
 td.r,th.r{text-align:end}
 tr.skip td{color:var(--text-muted)}
-.slot{display:flex;align-items:center;gap:10px;font-weight:600}
-.slot .ic{font-size:20px;color:var(--accent)}
 .badge{display:inline-block;font-size:12px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;border:1px solid currentColor;border-radius:6px;padding:1px 9px}
 .badge.gray{color:var(--r-gray)}.badge.green{color:var(--r-green)}.badge.blue{color:var(--r-blue)}.badge.purple{color:var(--r-purple)}.badge.yellow{color:var(--r-yellow)}.badge.red{color:var(--r-red)}
 tfoot td{font-weight:600;color:var(--accent-light);background:var(--bg)}
-.lnk{font-size:13px;margin-inline-start:8px;color:var(--accent)}
 .notes{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--text-muted);list-style:disc;padding-inline-start:20px}
 .notes li{list-style:disc}
 .picks{display:flex;flex-direction:column;gap:12px}
@@ -310,9 +304,9 @@ html,body{background:transparent!important;min-height:0!important;height:auto!im
         <h2 id="goal-h">Your goal</h2>
         <p class="sub" id="obj-l">What should the planner aim for?</p>
         <div class="seg" role="radiogroup" aria-labelledby="obj-l">
-          <label><input type="radio" name="obj" value="dmgprofit" checked><span><i class="ico"><svg class="ic" aria-hidden="true"><use href="#i-balance"/></svg></i><i style="font-style:normal"><b>MAX DAMAGE FOR PROFIT</b><small>Balances damage with your daily net. Tune it with the scale below.</small></i></span></label>
-          <label><input type="radio" name="obj" value="maxdmg"><span><i class="ico"><svg class="ic" aria-hidden="true"><use href="#i-strike"/></svg></i><i style="font-style:normal"><b>MAX DAMAGE</b><small>The strongest build, up to your money limit if you set one.</small></i></span></label>
-          <label><input type="radio" name="obj" value="profit"><span><i class="ico"><svg class="ic" aria-hidden="true"><use href="#i-coins"/></svg></i><i style="font-style:normal"><b>MAX PROFIT</b><small>The build that earns the most after its cost.</small></i></span></label>
+          <label data-c="gold"><input type="radio" name="obj" value="dmgprofit" checked><span><i class="ico"><svg class="ic" aria-hidden="true"><use href="#i-balance"/></svg></i><i style="font-style:normal"><b>MAX DAMAGE FOR PROFIT</b><small>Balances damage with your daily net. Tune it with the scale below.</small></i></span></label>
+          <label data-c="red"><input type="radio" name="obj" value="maxdmg"><span><i class="ico"><svg class="ic" aria-hidden="true"><use href="#i-strike"/></svg></i><i style="font-style:normal"><b>MAX DAMAGE</b><small>The strongest build, up to your money limit if you set one.</small></i></span></label>
+          <label data-c="leaf"><input type="radio" name="obj" value="profit"><span><i class="ico"><svg class="ic" aria-hidden="true"><use href="#i-coins"/></svg></i><i style="font-style:normal"><b>MAX PROFIT</b><small>The build that earns the most after its cost.</small></i></span></label>
         </div>
         <div class="field" id="scale-f">
           <div class="scale-h"><span class="ico-box"><svg class="ic" aria-hidden="true"><use href="#i-n-scale"/></svg></span><label class="l2" for="scale">Damage or net</label><output id="scale-v" for="scale">0</output><span class="hint" id="scale-h">0 = no daily loss. Left gives more damage, right gives more net.</span></div>
@@ -338,9 +332,14 @@ html,body{background:transparent!important;min-height:0!important;height:auto!im
               <span class="hint" id="bounty-h">Leave empty if there is none.</span>
               <span class="err" id="bounty-e" hidden></span>
             </div>
-            <div class="field">
-              <label class="l2" for="food">Food</label>
-              <div class="inp"><span class="ico-box"><svg class="ic" aria-hidden="true"><use href="#i-n-food"/></svg></span><select id="food" aria-describedby="food-h"><option value="auto">Auto</option><option value="bread">Bread (+10% HP)</option><option value="steak">Steak (+15% HP)</option><option value="cookedFish">Cooked fish (+20% HP)</option></select></div>
+            <div class="field wide">
+              <span class="l2" id="food-l">Food</span>
+              <div class="foods" role="radiogroup" aria-labelledby="food-l" aria-describedby="food-h">
+                <label data-c="gold"><input type="radio" name="food" value="auto" checked><span><i class="art"><svg class="ic" aria-hidden="true"><use href="#i-n-food"/></svg></i><b>Auto</b><small>Best pick</small></span></label>
+                <label data-c="green"><input type="radio" name="food" value="bread"><span><i class="art"><img src="https://media.warera.io/images/itemsv2/bread.webp?v=4" alt="" referrerpolicy="no-referrer"></i><b>Bread</b><small>+10% HP</small></span></label>
+                <label data-c="blue"><input type="radio" name="food" value="steak"><span><i class="art"><img src="https://media.warera.io/images/itemsv2/steak.webp?v=4" alt="" referrerpolicy="no-referrer"></i><b>Steak</b><small>+15% HP</small></span></label>
+                <label data-c="purple"><input type="radio" name="food" value="cookedFish"><span><i class="art"><img src="https://media.warera.io/images/itemsv2/cookedFish.webp?v=4" alt="" referrerpolicy="no-referrer"></i><b>Cooked fish</b><small>+20% HP</small></span></label>
+              </div>
               <span class="hint" id="food-h">Auto picks the best one for the build.</span>
             </div>
           </div>

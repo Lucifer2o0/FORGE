@@ -51,5 +51,3 @@ td.wa-cell{display:flex;align-items:center;gap:9px}
 }
 /* Home market movers */
 .home-market-row strong{display:flex;align-items:center;gap:9px;min-width:0}
-/* Gear planner result table */
-.slot .wa-item{margin-inline-end:2px}

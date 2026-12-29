@@ -112,7 +112,7 @@ function bonusCap(){ return 135; }
 
 function scaleUi(){
   var sc = $('scale'); if (!sc) return;
-  var show = function(){ $('scale-v').textContent = (sc.value > 0 ? '+' : '') + sc.value; var o = document.querySelector('input[name=obj]:checked'); $('scale-f').hidden = !!o && o.value !== 'dmgprofit'; };
+  var show = function(){ $('scale-v').textContent = (sc.value > 0 ? '+' : '') + sc.value; $('scale-f').dataset.c = sc.value < 0 ? 'red' : sc.value > 0 ? 'leaf' : 'gold'; var o = document.querySelector('input[name=obj]:checked'); $('scale-f').hidden = !!o && o.value !== 'dmgprofit'; };
   sc.addEventListener('input', show);
   document.querySelectorAll('input[name=obj]').forEach(function(x){ x.addEventListener('change', show); });
   show();
@@ -134,7 +134,7 @@ function readSetup(){
   var pill = $('pill').checked;
   return {
     p: PLAYER.s, rank: (PLAYER.rankBonus || 0) / 100, country: Math.min(bonusCap(), Math.max(-100, country)) / 100, bounty: bounty, pill: pill,
-    food: $('food').value, use: use, rar: rar,
+    food: document.querySelector('input[name=food]:checked').value, use: use, rar: rar,
     objective: document.querySelector('input[name=obj]:checked').value,
     limit: Number($('limit').value) || 0,
     limitPill: $('lim-pill').checked, limitAmmo: $('lim-ammo').checked, limitFood: $('lim-food').checked,
@@ -297,21 +297,21 @@ function renderStatement(r, c){
 
   /* the sum at a glance: fight + daily income = net */
   var eq = h('div','stmt-eq');
-  function tile(label, v, sub, cls){ var t = h('div','stmt-tile ' + (cls || '')); t.appendChild(h('span',null,label)); t.appendChild(h('b', tone(v), sign(v))); if (sub) t.appendChild(h('small',null,sub)); return t; }
-  eq.appendChild(tile('Fight', fight, c.pill ? GAME.pillHours + 'h pill window' : GAME.dayHours + 'h'));
+  function tile(icon, label, v, sub, cls){ var t = h('div','stmt-tile ' + (cls || '')), art = h('i','art'); t.dataset.c = v >= 0 ? 'leaf' : 'red'; art.appendChild(ico(icon)); t.appendChild(art); t.appendChild(h('span',null,label)); t.appendChild(h('b', tone(v), sign(v))); if (sub) t.appendChild(h('small',null,sub)); return t; }
+  eq.appendChild(tile('n-swords', 'Fight', fight, c.pill ? GAME.pillHours + 'h pill window' : GAME.dayHours + 'h'));
   eq.appendChild(h('i','op','+'));
-  eq.appendChild(tile('Companies & work', income, 'per day'));
+  eq.appendChild(tile('n-workers', 'Companies & work', income, 'per day'));
   eq.appendChild(h('i','op','='));
-  eq.appendChild(tile('Net', net, r.dmg > 0 ? sign(net / r.dmg * 1e6) + ' per 1M dmg' : '', 'total ' + (net >= 0 ? 'up' : 'down')));
+  eq.appendChild(tile('coins', 'Net', net, r.dmg > 0 ? sign(net / r.dmg * 1e6) + ' per 1M dmg' : '', 'total ' + (net >= 0 ? 'up' : 'down')));
   sec.appendChild(eq);
 
   /* where each part comes from */
   var cols = h('div','stmt-cols');
   function group(title, lines, total, minus){
-    var g = h('div','stmt-g'); var hd = h('div','stmt-gh'); hd.appendChild(h('span',null,title)); hd.appendChild(h('b', minus ? 'neg' : 'pos', (minus ? '−' : '+') + eur(total))); g.appendChild(hd);
-    var ul = h('ul');
+    var g = h('div','stmt-g'); g.dataset.c = minus ? 'red' : 'leaf'; var hd = h('div','stmt-gh'); hd.appendChild(h('span',null,title)); hd.appendChild(h('b', minus ? 'neg' : 'pos', (minus ? '−' : '+') + eur(total))); g.appendChild(hd);
+    var ul = h('ul'), most = Math.max.apply(null, lines.map(function(l){ return Math.abs(l[1]); }));
     if (!lines.length) ul.appendChild(h('li','none','Nothing'));
-    lines.forEach(function(l){ var li = h('li'); var t = h('span',null,l[0]); if (l[2]){ t.appendChild(document.createTextNode(' ')); t.appendChild(h('small',null,l[2])); } li.appendChild(t); li.appendChild(h('b',null,eur(Math.abs(l[1])))); ul.appendChild(li); });
+    lines.forEach(function(l){ var li = h('li'); var t = h('span',null,l[0]); if (l[2]){ t.appendChild(document.createTextNode(' ')); t.appendChild(h('small',null,l[2])); } li.appendChild(t); li.appendChild(h('b',null,eur(Math.abs(l[1])))); var bar = h('i','bar'); bar.style.setProperty('--w', (Math.abs(l[1]) / most * 100).toFixed(1) + '%'); li.appendChild(bar); ul.appendChild(li); });
     g.appendChild(ul); return g;
   }
   cols.appendChild(group('Fight costs', spentLines, spent, true));
@@ -494,56 +494,64 @@ function renderResult(r, c){
   if (r.filtered) box.appendChild(h('p','note','No build passes your filters, so this is the cheapest one. Loosen a filter to see real options.'));
   else if (r.overLimit) box.appendChild(h('p','note','Nothing fits your money limit, so this is the cheapest build. Raise the limit to see stronger ones.'));
 
-  /* 1. the build itself: what to buy and use */
-  var wrap = h('div','tbl'), t = document.createElement('table');
-  t.className = 'gtab'; t.appendChild(h('caption',null,'Gear to use'));
-  var thead = h('thead'), trh = h('tr');
-  [['Slot',''],['Gear',''],['Buy','r'],['Price','r pc'],['Cost','r']].forEach(function(x){ var th = h('th',x[1],x[0]); th.scope = 'col'; trh.appendChild(th); });
-  thead.appendChild(trh); t.appendChild(thead);
-  var tb = h('tbody'), upfront = 0;
-  function row(slot, stats, buy, price, cost, tier, url, code, estimated){
-    var tr = h('tr'), td = h('td'), sl = h('span','slot');
-    var art = code && window.WarEraAssets ? WarEraAssets.itemIcon(code, { size:'sm', rarity: tier && rarityOf(tier) ? rarityOf(tier).id : null, alt:'' }) : null;
-    sl.appendChild(art || ico(slot.icon)); sl.appendChild(h('span',null,slot.label)); td.appendChild(sl); tr.appendChild(td);
-    var t2 = h('td'), rr = tier && rarityOf(tier);
-    if (rr){ t2.appendChild(h('span','badge ' + rr.color, rr.label)); t2.appendChild(document.createTextNode(' ')); }
-    t2.appendChild(document.createTextNode(stats)); tr.appendChild(t2);
-    tr.appendChild(h('td','r', buy));
-    var tp = h('td','r pc'); tp.appendChild(document.createTextNode((estimated ? '≈ ' : '') + eur(price))); var u = url && safeUrl(url); if (u){ var a = h('a','lnk','↗'); a.href = u; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.setAttribute('aria-label','Market'); tp.appendChild(a); }
-    tr.appendChild(tp);
-    tr.appendChild(h('td','r', eur(cost)));
-    tb.appendChild(tr);
+  /* 1. the build itself: what to buy and use. A table for screen readers, drawn as rows in each item's rarity colour. */
+  var wrap = h('div','gr-list'); wrap.setAttribute('role','table'); wrap.setAttribute('aria-labelledby','gr-title');
+  var cap = h('h3',null,'Gear to use'); cap.id = 'gr-title'; wrap.appendChild(cap);
+  function cell(cls, text, role){ var n = h('div', cls, text); n.setAttribute('role', role || 'cell'); return n; }
+  var hd = h('div','gr-head'); hd.setAttribute('role','row');
+  [['Gear','gr-name'],["What it gives","gr-stats"],['Buy','gr-buy'],['Price','gr-price'],['Cost','gr-cost']].forEach(function(x){ hd.appendChild(cell(x[1], x[0], 'columnheader')); });
+  wrap.appendChild(hd);
+  var rows = [], upfront = 0;
+  /* stats: [value, name] pairs */
+  function row(slot, sub, stats, buy, price, cost, code, tier, url, estimated){
+    var A = window.WarEraAssets, rr = rarityOf(tier || (A ? A.rarityOf(code) : ''));
+    var tr = h('div','gr'); tr.setAttribute('role','row'); if (rr) tr.dataset.c = rr.color;
+    var name = cell('gr-name'), art = h('i','art'), words = h('div'); art.appendChild(ico(slot.icon));
+    var src = A && A.itemSrc(code);
+    if (src){ var im = document.createElement('img'); im.alt = ''; im.referrerPolicy = 'no-referrer'; im.onload = function(){ art.textContent = ''; art.appendChild(im); }; im.src = src; }
+    words.appendChild(h('b',null,slot.label)); words.appendChild(h('small',null,sub || (rr ? rr.label : '')));
+    name.appendChild(art); name.appendChild(words); tr.appendChild(name);
+    var st = cell('gr-stats'); stats.forEach(function(x){ var p = h('span'); p.appendChild(h('b',null,x[0])); p.appendChild(document.createTextNode(' ')); p.appendChild(h('small',null,x[1])); st.appendChild(p); }); tr.appendChild(st);
+    tr.appendChild(cell('gr-buy', '×' + int(buy)));
+    var tp = cell('gr-price'), u = url && safeUrl(url), pr = h(u ? 'a' : 'span', null, (estimated ? '≈ ' : '') + eur(price) + (u ? ' ↗' : ''));
+    if (u){ pr.href = u; pr.target = '_blank'; pr.rel = 'noopener noreferrer'; pr.title = 'Market'; }
+    tp.appendChild(pr); tr.appendChild(tp);
+    var tc = cell('gr-cost'); tc.appendChild(h('b',null,eur(cost))); var bar = h('i','bar'); tc.appendChild(bar); tr.appendChild(tc);
+    rows.push({ cost:cost, bar:bar }); wrap.appendChild(tr);
   }
   SLOTS.forEach(function(s){
     if (!c.use[s.id]) return;
     if (s.id === 'ammo'){
       if (!r.ammo) return;
       var n = Math.ceil(r.hits); upfront += n * m.ammo[r.ammo];
-      row(s, AMMO_NAME[r.ammo] + ' · +' + Math.round(GAME.ammo[r.ammo] * 100) + '% attack', int(n), m.ammo[r.ammo], r.cAmmo, '', null, r.ammo); return;
+      row(s, AMMO_NAME[r.ammo], [['+' + Math.round(GAME.ammo[r.ammo] * 100) + '%', 'attack']], n, m.ammo[r.ammo], r.cAmmo, r.ammo); return;
     }
     var it = r.sel[s.id]; if (!it) return;
     var uses = s.id === 'weapon' ? r.wearW : r.wearO;
     upfront += Math.ceil(uses) * it.price;
-    row(s, STAT_TEXT[s.id](it), String(Math.ceil(uses)), it.price, (it.price - (m.scraps || 0) * scrapOf(it)) * uses, it.tier, it.url, it.id, it.estimated);
+    var stats = STAT_TEXT[s.id](it).split(', ').map(function(x){ return x.split(': ').reverse(); });
+    row(s, '', stats, Math.ceil(uses), it.price, (it.price - (m.scraps || 0) * scrapOf(it)) * uses, it.id, it.tier, it.url, it.estimated);
   });
-  var foodSlot = { label:'Food', icon:'food' }, pillSlot = { label:'Pill', icon:'pill' };
   upfront += Math.ceil(r.foodN) * m.food[r.food];
-  row(foodSlot, FOOD_NAME[r.food] + ' · +' + Math.round(GAME.food[r.food] * 100) + '% HP', String(Math.ceil(r.foodN - 1e-9)), m.food[r.food], r.cFood, '', null, r.food);
-  if (c.pill && Number(m.pill) > 0){ upfront += Number(m.pill); row(pillSlot, '+60% damage for ' + GAME.pillHours + 'h', '1', Number(m.pill), r.cPill, '', null, 'pill'); }
-  t.appendChild(tb);
-  var tf = h('tfoot'), trf = h('tr'), td1 = h('td',null,'Total'); td1.colSpan = 2; trf.appendChild(td1);
-  var tdb = h('td','r','Pay now ' + eur(upfront)); trf.appendChild(tdb); trf.appendChild(h('td','pc'));
-  trf.appendChild(h('td','r', eur(r.cost))); tf.appendChild(trf); t.appendChild(tf);
-  wrap.appendChild(t);
+  row({ label:'Food', icon:'food' }, FOOD_NAME[r.food], [['+' + Math.round(GAME.food[r.food] * 100) + '%', 'HP']], Math.ceil(r.foodN - 1e-9), m.food[r.food], r.cFood, r.food);
+  if (c.pill && Number(m.pill) > 0){ upfront += Number(m.pill); row({ label:'Pill', icon:'pill' }, 'For ' + GAME.pillHours + 'h', [['+60%', 'damage']], 1, Number(m.pill), r.cPill, 'pill'); }
+  /* each bar is that row's cost against the dearest row */
+  var top = Math.max.apply(null, rows.map(function(x){ return x.cost; }));
+  rows.forEach(function(x){ x.bar.style.setProperty('--w', (top > 0 ? Math.max(0, x.cost) / top * 100 : 0).toFixed(1) + '%'); });
+  var total = h('div','gr-total'); total.setAttribute('role','row');
+  [['Pay now', upfront, 'Everything you buy.'], ['Cost', r.cost, 'The part that wears out.']].forEach(function(x){
+    var d = cell(''); d.appendChild(h('span',null,x[0])); d.appendChild(h('b',null,eur(x[1]))); d.appendChild(h('small',null,x[2])); total.appendChild(d);
+  });
+  wrap.appendChild(total);
 
-  /* one line of what it does, right above the table */
+  /* what it does, right above the gear */
   var sum = h('ul','res-sum');
   var day = renderStatement(r, c);
-  [['First burst', int(r.startDmg), 'Usually ' + int(r.startDmg * (1 - r.startSwing)) + ' to ' + int(r.startDmg * (1 + r.startSwing)) + ', depending on crits and dodges.'],
-   ['Damage', int(r.dmg), 'First burst plus ' + c.hours + 'h of regeneration.'], ['Hits', int(r.hits), 'How many times you hit.'],
-   ['Cost', eur(r.cost), r.cPill > 0 ? 'Gear wear, ammo, food and pill.' : 'Gear wear, ammo and food.'],
-   ['Net today', (day.net >= 0 ? '+' : '−') + eur(Math.abs(day.net)), 'Fight result plus companies and work.', day.net >= 0 ? 'up' : 'down']]
-    .forEach(function(a){ var li = h('li', a[3]); li.appendChild(h('span',null,a[0])); li.appendChild(h('b',null,a[1])); li.appendChild(h('small',null,a[2])); sum.appendChild(li); });
+  [['First burst', int(r.startDmg), 'Usually ' + int(r.startDmg * (1 - r.startSwing)) + ' to ' + int(r.startDmg * (1 + r.startSwing)) + ', depending on crits and dodges.', 'ember', 'r-mythic'],
+   ['Damage', int(r.dmg), 'First burst plus ' + c.hours + 'h of regeneration.', 'red', 'strike'], ['Hits', int(r.hits), 'How many times you hit.', 'blue', 'n-target'],
+   ['Cost', eur(r.cost), r.cPill > 0 ? 'Gear wear, ammo, food and pill.' : 'Gear wear, ammo and food.', 'gold', 'n-wallet'],
+   ['Net today', (day.net >= 0 ? '+' : '−') + eur(Math.abs(day.net)), 'Fight result plus companies and work.', day.net >= 0 ? 'leaf' : 'red', 'coins']]
+    .forEach(function(a){ var li = h('li'), art = h('i','art'); li.dataset.c = a[3]; art.appendChild(ico(a[4])); li.appendChild(art); li.appendChild(h('span',null,a[0])); li.appendChild(h('b',null,a[1])); li.appendChild(h('small',null,a[2])); sum.appendChild(li); });
   box.appendChild(sum);
   box.appendChild(wrap);
 

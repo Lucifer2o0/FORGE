@@ -23,19 +23,9 @@ nav.main a:hover i{transform:rotate(-12deg) scale(1.15)}
 .card:hover{border-color:#4a3c2d;box-shadow:0 14px 36px rgba(0,0,0,.3)}
 
 /* Result: the build rises in, rows arrive one after another. */
-.res-head,.res-sum,.tbl,.stmt,.picks,.skillplan,.adv{animation:moRise .55s cubic-bezier(.2,.75,.25,1) backwards}
-.res-sum{animation-delay:.05s}.tbl{animation-delay:.1s}.stmt{animation-delay:.16s}.picks{animation-delay:.2s}
-.gtab tbody tr{animation:moRow .45s cubic-bezier(.2,.75,.25,1) backwards}
-.gtab tbody tr:nth-child(2){animation-delay:.14s}.gtab tbody tr:nth-child(3){animation-delay:.18s}.gtab tbody tr:nth-child(4){animation-delay:.22s}
-.gtab tbody tr:nth-child(5){animation-delay:.26s}.gtab tbody tr:nth-child(6){animation-delay:.3s}.gtab tbody tr:nth-child(7){animation-delay:.34s}
-.gtab tbody tr:nth-child(8){animation-delay:.38s}.gtab tbody tr:nth-child(9){animation-delay:.42s}.gtab tbody tr:nth-child(n+10){animation-delay:.46s}
-.gtab tbody tr:first-child{animation-delay:.1s}
+.res-head,.res-sum,.stmt,.picks,.skillplan,.adv{animation:moRise .55s cubic-bezier(.2,.75,.25,1) backwards}
+.res-sum{animation-delay:.05s}.stmt{animation-delay:.16s}.picks{animation-delay:.2s}
 @keyframes moRow{from{opacity:0;transform:translateX(-10px)}to{opacity:1;transform:none}}
-.gtab tbody tr{transition:background .2s ease}
-.gtab tbody tr:hover{background:rgba(200,165,122,.06)}
-.gtab tbody tr td:first-child img,.gtab tbody tr td:first-child svg{transition:transform .35s cubic-bezier(.2,.75,.25,1)}
-.gtab tbody tr:hover td:first-child img,.gtab tbody tr:hover td:first-child svg{transform:scale(1.15) rotate(-6deg)}
-.gtab tfoot td{transition:color .2s}
 
 /* Rare gear glows a little; the rarest glows more. */
 .badge.purple,.badge.yellow,.badge.red{animation:moBadge 3.2s ease-in-out infinite}
@@ -80,7 +70,6 @@ nav.main a[aria-current="page"]::after{transform:scaleX(1)}
 .pick-card b{background:linear-gradient(180deg,#FFF3DC,#E8B271);-webkit-background-clip:text;background-clip:text;color:transparent}
 .stmt-tile{border-radius:4px}
 .stmt-tile.total{border-color:var(--ember);box-shadow:0 0 24px -6px rgba(227,103,46,.45)}
-.gtab tfoot td{color:var(--gold-hi)}
 footer{border-top:1px solid transparent;border-image:linear-gradient(90deg,transparent,rgba(227,103,46,.55),rgba(200,165,122,.6),rgba(227,103,46,.55),transparent) 1}
 
 /* Round 2 (tony): fire up both edges of the screen, header and cards blend into the background. */

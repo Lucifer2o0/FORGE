@@ -122,3 +122,62 @@ test("only a worker weaker than an average new one is replaced", () => {
   assert.equal(replaced({ stat: 2, base: 12, wage: 0.3, retireInDays: 5 }).length, 0);
   assert.equal(replaced({ stat: 2, base: 12, wage: 0.3, traits: [{ code: "trainer", arg: null }] }).length, 0);
 });
+
+// Steel and concrete at 2, iron at 0.1 a point: an engine level adds 2.4 a day.
+const levels = (steel, value) => steel.map((cost, i) => ({ level: i + 1, steel: cost, value: value(i + 1) }));
+const upgrades = (factories, more = {}, income = 10) => {
+  const built = factories.map(f => ({ engineLevel: f.enginePoints / 24, storageLevel: 3, breakRoomLevel: f.slots, ...f }));
+  const data = {
+    factories: built, steelPrice: 2, concretePrice: 2, money: 1000,
+    upgradeLevels: { engine: levels([0, 20, 40, 80, 160, 320, 640], l => l * 24), storage: levels([0, 10, 20, 40], l => l * 200), breakRoom: levels([0, 20, 80], l => l) },
+    limit: { level: 1, levels: [0, 1, 3, 6].map((total, level) => ({ level, value: level + 2, total })), spent: 1, extra: 0, freePoints: 0, buildCost: 50 }, ...more
+  };
+  return page.coUpgrades(settled(built), products, data, income);
+};
+const names = steps => steps.map(s => s.type + " " + s.from.name).join(", ");
+
+test("upgrades: what the money covers comes first, then what to save for, and slow engines last", () => {
+  const { now, save, slow } = upgrades([factory("a", 1), factory("b", 3), factory("c", 5)], { money: 200 });
+  // a: 40 and 80 for the engine; the next 160 for a and for b have to wait, and engine 5 and up take over 120 days.
+  assert.equal(names(now), "engine a, engine a");
+  assert.equal(names(save), "engine a, engine b");
+  // 80 is left and 10 + 2 × 2.4 come in a day: 80 more in 6 days, then 160 more at 17.2 a day.
+  assert.deepEqual([...save.map(s => s.days)], [6, 15]);
+  assert.equal(slow.length, 8);
+  assert.ok(slow.every(s => s.cost / s.gain > 120));
+  assert.equal(upgrades([factory("a", 3)], { money: null }).save.length, 0);
+});
+
+test("upgrades: a new factory waits for skill points, and is raised only as far as that pays off", () => {
+  const three = () => [factory("a", 7), factory("b", 7), factory("c", 7)], locked = upgrades(three());
+  assert.deepEqual([locked.now.length, locked.save.length, locked.points.length], [0, 0, 2]);
+  const [next] = locked.points;
+  assert.deepEqual([next.type, next.points, next.next.engine, next.steel, next.concrete], ["build", 2, 4, 140, 200]);
+  assert.equal(locked.points[1].points, 3);
+  // At ten times the concrete price it would take over 120 days, so it is not worth the points.
+  assert.equal(upgrades(three(), { concretePrice: 20 }).points.length, 0);
+  const free = upgrades(three(), { limit: { ...locked.limit, levels: [{ level: 1, value: 3, total: 1 }, { level: 2, value: 4, total: 3 }], spent: 1, extra: 0, freePoints: 2, buildCost: 50 } });
+  assert.deepEqual([names(free.now), free.points.length], ["build New factory", 0]);
+});
+
+test("upgrades: turning a factory back on is free and counts the workers it has, not new ones", () => {
+  const off = (name, workers) => factory(name, 5, workers, { paused: true, slots: 2 });
+  const { points, worker: average } = upgrades([factory("a", 7, [worker()], { slots: 3 }), factory("b", 7), factory("c", 7), off("off", []), off("staffed", [worker()])]);
+  assert.deepEqual([names(points), points[0].cost, points[1].cost], ["resume staffed, resume off", 0, 0]);
+  assert.ok(Math.abs(points[0].gain - (120 * 0.1 + average.profit)) < 1e-9);
+  assert.ok(Math.abs(points[1].gain - 120 * 0.1) < 1e-9);
+});
+
+test("upgrades: a bigger break room only where every slot has a worker who pays off", () => {
+  const { now, slow, empty, losing, alone } = upgrades([factory("a", 7, [], { slots: 1 }), factory("b", 7, [worker(), worker([], { wage: 0.4 })], { slots: 2 }), factory("c", 7, [worker(["loner"])], { slots: 1 }), factory("d", 7, [worker()], { slots: 1 })]);
+  assert.equal(names(now), "breakRoom d");
+  assert.deepEqual([now[0].steel, now[0].next.crew, names(slow)], [20, 2, "breakRoom d"]);
+  assert.deepEqual([[...empty], [...losing], [...alone]], [["a"], ["b"], ["c"]]);
+});
+
+test("upgrades: a storage that fills in less than a day is raised, alone or with the step that needs it", () => {
+  // 168 points from the engine and 86.4 from each worker: 254 a day do not fit in 200, nor 427 in 400.
+  const { now, slow } = upgrades([factory("a", 7, [worker()], { slots: 1, storageLevel: 1 })]), steps = [...now, ...slow].filter(s => s.from.name === "a");
+  assert.equal(names(steps), "storage a, breakRoom a, breakRoom a");
+  assert.deepEqual([...steps.map(s => [s.steel, s.next.storage].join(" "))], ["10 2", "20 2", "100 3"]);
+});

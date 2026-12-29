@@ -211,9 +211,12 @@
 .co-days i b{position:absolute;left:0;right:0;bottom:calc(100% + 2px);text-align:center;font-size:13px;font-style:normal;font-weight:600}
 .co-days small{position:absolute;top:calc(100% + 4px);left:50%;transform:translateX(-50%);color:var(--text-muted);font-size:12px;white-space:nowrap}
 .co-days.is-30>span:last-child small{left:auto;right:0;transform:none}
-.co-upgrades .co-stage th{padding:18px 0 8px;color:var(--gold-hi);font:700 15px/1.4 'Cinzel',Georgia,serif;text-align:start;white-space:normal}
+.co-upgrades .co-stage :is(th,td){padding-block:22px 10px;color:var(--text);font-weight:600;vertical-align:baseline}
+.co-upgrades .co-stage th{color:var(--gold-hi);font:700 15px/1.4 'Cinzel',Georgia,serif}
+.co-upgrades .co-stage small{display:inline-block;margin-inline-start:12px;color:var(--text-muted);font:400 14px/1.45 'IBM Plex Sans Arabic',sans-serif}
+.co-upgrades td small{color:var(--text-muted)}
+.co-upgrades b i{margin-inline-start:8px;color:var(--text-muted);font-style:normal;font-weight:400}
 .co-upgrades [hidden]{display:none}
-.co-order{flex:none;min-width:20px;color:var(--text-muted);font-size:14px;text-align:end}
 .co-products small.co-kind{display:flex;align-items:center;gap:5px}
 .co-kind .co-icon svg{width:15px;height:15px}
 .co-products small.co-needs{color:#E9C37E;white-space:normal}
@@ -292,7 +295,19 @@
   .co-total span:not([aria-hidden]){display:block;line-height:1.35;font-size:13px}
   .co-head .build-change-player{width:auto}
   .co-products :is(th,td){padding-inline-start:6px}
-  .co-products:not(.co-upgrades) :is(th,td):nth-child(4),.co-upgrades :is(th,td):nth-child(2){display:none}
+  .co-products:not(.co-upgrades) :is(th,td):nth-child(4){display:none}
+  /* The upgrade on its own line, its three numbers under it. */
+  .co-upgrades :is(table,thead,tbody){display:block}
+  .co-upgrades tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px 10px;align-items:start;padding-block:12px;border-top:1px solid rgba(200,165,122,.18)}
+  .co-upgrades thead tr{padding-top:0;border-top:0}
+  .co-upgrades .co-stage{padding-top:20px}
+  .co-upgrades :is(tr,.co-stage) :is(th,td){padding:0;border-top:0}
+  .co-upgrades tr>:first-child{grid-column:1/-1}
+  .co-upgrades thead th:first-child{display:none}
+  .co-upgrades tr>:nth-child(2){text-align:start}
+  .co-upgrades tr>:nth-child(3){text-align:center}
+  .co-upgrades .co-stage small{display:block;margin-inline-start:0}
+  .co-upgrades td small{white-space:nowrap}
   .co-head{flex-wrap:nowrap}
   .co-head .build-profile-identity{min-width:0}
   .co-head .build-profile-identity strong{font-size:17px;overflow-wrap:anywhere}

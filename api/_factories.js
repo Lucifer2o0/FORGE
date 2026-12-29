@@ -179,7 +179,7 @@ export async function loadFactories(api, userId, token) {
       storage: upgradeSteps(upgrades.storage, "maxProduction"),
       breakRoom: upgradeSteps(upgrades.breakRoom, "maxWorkers")
     },
-    limit: factoryLimit(user, config),
+    limit: factoryLimit(user, config), money: num(user.stats?.wealth?.money),
     steelPrice: market.steel, concretePrice: market.concrete,
     changeCost: (num(config?.company?.changeItemCost) ?? 0) * (market.concrete ?? 0)
   };

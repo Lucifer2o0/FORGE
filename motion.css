@@ -72,16 +72,16 @@ body::after{
 .logo:hover .logo-mark{transform:rotate(-8deg) scale(1.06)}
 
 /* Cards: a soft light follows the pointer and the border warms up. */
-.home-tool-card,.home-war-card,.home-panel,.home-stat,.home-family-stat,.community-card,.war-front-card,.build-skill-card{
+.home-tool-card,.home-panel,.home-stat,.home-family-stat,.community-card,.war-front-card,.build-skill-card{
   --mx:50%;--my:0%;position:relative;
 }
-.home-tool-card::before,.home-war-card::before,.home-panel::before,.home-stat::before,.home-family-stat::before,.community-card::before,.war-front-card::before,.build-skill-card::before{
+.home-tool-card::before,.home-panel::before,.home-stat::before,.home-family-stat::before,.community-card::before,.war-front-card::before,.build-skill-card::before{
   content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;
   background:radial-gradient(320px circle at var(--mx) var(--my),var(--mo-glow),transparent 60%);
   transition:opacity .35s ease;
 }
-.home-tool-card:hover::before,.home-war-card:hover::before,.home-panel:hover::before,.home-stat:hover::before,.home-family-stat:hover::before,.community-card:hover::before,.war-front-card:hover::before,.build-skill-card:hover::before{opacity:1}
-.home-tool-card:hover,.community-card:hover,.home-war-card:hover{box-shadow:0 14px 36px rgba(0,0,0,.35),0 0 0 1px rgba(200,165,122,.12)}
+.home-tool-card:hover::before,.home-panel:hover::before,.home-stat:hover::before,.home-family-stat:hover::before,.community-card:hover::before,.war-front-card:hover::before,.build-skill-card:hover::before{opacity:1}
+.home-tool-card:hover,.community-card:hover{box-shadow:0 14px 36px rgba(0,0,0,.35),0 0 0 1px rgba(200,165,122,.12)}
 .home-tool-card>span{display:inline-block;align-self:flex-start;transition:transform .45s var(--mo-ease),color .3s ease}
 .home-tool-card:hover>span{transform:translateY(-3px) rotate(-10deg) scale(1.18);color:var(--accent-light)}
 .home-tool-card b,.home-panel-title a,.war-front-open{transition:letter-spacing .3s var(--mo-ease),color .2s ease}
@@ -121,7 +121,7 @@ body::after{
 #toast{transition:opacity .3s ease,transform .4s var(--mo-ease)}
 
 @media (hover:none){
-  .home-tool-card::before,.home-war-card::before,.home-panel::before,.home-stat::before,.home-family-stat::before,.community-card::before,.war-front-card::before,.build-skill-card::before{display:none}
+  .home-tool-card::before,.home-panel::before,.home-stat::before,.home-family-stat::before,.community-card::before,.war-front-card::before,.build-skill-card::before{display:none}
 }
 @media (prefers-reduced-motion:reduce){
   body::after,.family-hero-emblem img,.family-hero-emblem::before,.family-hero-title em,.home-live-tag::before,.empty-state strong{animation:none!important}
@@ -171,7 +171,7 @@ body::after{
 .war-front-card{transition:transform .25s var(--mo-ease),border-color .2s ease,box-shadow .3s ease}
 .war-front-card:hover{transform:translateY(-3px);border-color:var(--accent-dark);box-shadow:0 14px 34px rgba(0,0,0,.35)}
 .war-front-card:hover .war-country-flag{transform:scale(1.08) rotate(-3deg)}
-.war-front-open,.home-war-open{transition:color .2s ease,letter-spacing .3s var(--mo-ease)}
+.war-front-open{transition:color .2s ease,letter-spacing .3s var(--mo-ease)}
 .war-front-card:hover .war-front-open{letter-spacing:.14em}
 
 /* Build: skill bars fill one segment after another; modes and tiles respond. */

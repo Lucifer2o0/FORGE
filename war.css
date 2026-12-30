@@ -144,4 +144,34 @@
   .wr-card .war-matchup-score{grid-template-columns:minmax(0,1fr) 92px minmax(0,1fr)}
   .wr-card .war-country strong{font-size:15px}
 }
+
+/* The same card in a smaller size, on the home page: type, round and LIVE in one line, the shares at both ends of the bar */
+#home-war-list{display:grid;gap:10px}
+.wr-mini{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;column-gap:10px;padding:10px 14px 9px;cursor:pointer}
+.wr-mini :is(.war-front-top,.war-matchup){grid-column:1/-1}
+.wr-mini .war-front-top{grid-row:1;margin-bottom:5px}
+.wr-mini .war-front-type{gap:5px;padding:2px 9px 2px 6px;font-size:11px}
+.wr-mini .war-front-type .build-skill-icon{width:13px;height:13px}
+.wr-mini .war-front-live{padding:2px 9px;font-size:11px}
+.wr-mini .war-front-foot{grid-area:1/1/2/-1;justify-content:center;justify-self:center;margin:0 0 5px;padding:0;border:0;font-size:11px}
+.wr-mini .war-front-open{min-height:0;font-size:0;line-height:0}
+.wr-mini :is(.war-country-flag,.war-flag-fallback){width:42px;height:29px;flex-basis:42px;border-radius:5px}
+.wr-mini .war-country-flag.bt-logo{width:34px;height:34px;flex-basis:34px}
+.wr-mini .war-country{gap:10px}
+.wr-mini .war-country strong{font-size:15px;line-height:1.25}
+.wr-mini .war-country-damage{margin-top:0;font-size:13px}
+.wr-mini .war-matchup-score{grid-template-columns:minmax(0,1fr) 84px minmax(0,1fr)}
+.wr-mini .war-vs-score{gap:7px;padding:4px 0;border-radius:11px}
+.wr-mini .war-vs-score b{font-size:19px}
+.wr-mini .war-vs-score span{width:22px;height:22px;font-size:8px}
+.wr-mini .war-damage-wrap{grid-area:3/2;margin-top:8px}
+.wr-mini .war-damage-bar{height:8px}
+.wr-mini .war-damage-legend{display:contents}
+.wr-mini.wr-card .war-damage-legend span{grid-row:3;min-width:36px;margin-top:8px;font-size:14px;line-height:1.2;font-weight:700;font-variant-numeric:tabular-nums}
+.wr-mini .war-damage-legend span:first-child{grid-column:1}.wr-mini .war-damage-legend span:last-child{grid-column:3;text-align:right}
+@media(max-width:620px){
+  .wr-mini{padding:9px 11px 8px}.wr-mini:nth-child(n+4){display:none}
+  .wr-mini .war-country strong{font-size:13px}
+  .wr-mini .war-matchup-score{grid-template-columns:minmax(0,1fr) 74px minmax(0,1fr)}
+}
 @media(prefers-reduced-motion:reduce){.wr-card *,.wr-flag-link *{transition:none!important}}

@@ -23,38 +23,7 @@ async function loadHomeDashboard(){
     if(gameTag)gameTag.textContent='Live · '+new Date(d.fetchedAt||Date.now()).toLocaleTimeString();
     if(warsBox){
       warsBox.replaceChildren();
-      items.slice(0,5).forEach(b=>{
-        const card=document.createElement('a');card.className='home-war-card';card.href=b.id?'/war?battle='+encodeURIComponent(b.id):'/war';
-        const top=document.createElement('div');top.className='home-war-top';
-        const type=document.createElement('span');type.textContent=(b.type||'WAR').replaceAll('_',' ').toUpperCase();
-        const live=document.createElement('span');live.className='home-war-live';live.textContent='● LIVE';
-        top.append(type,live);
-        const attacker=b.attacker||{},defender=b.defender||{};
-        const history=Array.isArray(b.roundHistory)?b.roundHistory:[];
-        const leftLast=history.filter(r=>r.winner==='attacker').length;
-        const rightLast=history.filter(r=>r.winner==='defender').length;
-        const leftScore=attacker.wonRounds!==null&&attacker.wonRounds!==undefined?Number(attacker.wonRounds):leftLast;
-        const rightScore=defender.wonRounds!==null&&defender.wonRounds!==undefined?Number(defender.wonRounds):rightLast;
-        const matchup=document.createElement('div');matchup.className='home-war-matchup';
-        const versus=document.createElement('span');versus.className='home-war-scoreline';
-        versus.innerHTML='<b></b><span>VS</span><b></b>';
-        versus.children[0].textContent=String(leftScore);
-        versus.children[2].textContent=String(rightScore);
-        matchup.append(makeWarCountry(attacker,b.roundDamage?.attacker,'Current round',leftLast+'–'+rightLast),versus,makeWarCountry(defender,b.roundDamage?.defender,'Current round',rightLast+'–'+leftLast));
-        const total=Number(b.roundDamage?.attacker||0)+Number(b.roundDamage?.defender||0);
-        const pct=total>0?Number(b.roundDamage.attacker)/total*100:0;
-        const bar=document.createElement('div');bar.className='home-war-bar';
-        const fill=document.createElement('i');fill.style.width=pct+'%';bar.append(fill);
-        const percentages=document.createElement('div');percentages.className='home-war-percentages';
-        const lp=document.createElement('span');lp.textContent=total>0?Math.round(pct)+'%':'—';
-        const rp=document.createElement('span');rp.textContent=total>0?Math.round(100-pct)+'%':'—';
-        percentages.append(lp,rp);
-        const foot=document.createElement('div');foot.className='home-war-foot';
-        foot.innerHTML='<span></span>';
-        foot.children[0].textContent=b.currentRound?'ROUND '+b.currentRound+(b.roundsToWin?' / '+b.roundsToWin:''):'LIVE';
-        const open=document.createElement('span');open.className='home-war-open';open.textContent='DETAILS ↗';
-        foot.append(open);card.append(top,matchup,bar,percentages,foot);warsBox.append(card);
-      });
+      warsBox.append(...items.slice(0,5).map(battle=>{const card=makeWarCard(battle);card.classList.add('wr-mini');return card;}));
       if(!items.length)warsBox.innerHTML='<p class="home-muted">No active battles were returned by WarEra.</p>';
     }
   }else{
@@ -73,18 +42,8 @@ async function loadHomeDashboard(){
     ].slice(0,8);
     if(marketBox){
       marketBox.replaceChildren();
-      const columns=document.createElement('div');columns.className='home-market-columns';
-      ['ITEM','PRICE','24H'].forEach(label=>{const cell=document.createElement('span');cell.textContent=label;columns.append(cell);});
-      marketBox.append(columns);
-      displayItems.forEach(item=>{
-        const link=document.createElement('a');link.className='home-market-row';link.href='/market';
-        const name=document.createElement('strong');const icon=window.WarEraAssets?.itemIcon(item.code,{size:'sm',title:false,alt:''});if(icon)name.append(icon);name.append(document.createTextNode(item.name));
-        const price=document.createElement('span');price.textContent=Number(item.price).toLocaleString(undefined,{maximumFractionDigits:4});
-        const hasChange=Number.isFinite(item.change24h);
-        const change=document.createElement('b');change.className='home-change '+(hasChange?(item.change24h>0?'up':item.change24h<0?'down':'flat'):'pending');
-        change.textContent=hasChange?(item.change24h>0?'+':'')+item.change24h.toFixed(1)+'%':'—';
-        link.append(name,price,change);marketBox.append(link);
-      });
+      const list=ce('div','mk-list home-market-list');list.append(...displayItems.map(item=>makeEcoRow(item)));
+      marketBox.append(list);
       if(!movers.length&&displayItems.length){const note=document.createElement('p');note.className='home-market-note';note.textContent='24-hour changes will appear here after a full day of price history is collected.';marketBox.append(note);}
       if(!displayItems.length)marketBox.innerHTML='<p class="home-muted">Market prices are temporarily unavailable.</p>';
     }
@@ -550,21 +509,32 @@ function ctMoney(value){return value===null||value===undefined?'—':Number(valu
 function ctFadeIn(el){el.classList.add('ct-new');el.addEventListener('animationend',event=>{if(event.target===el&&event.animationName==='ctGlow')el.classList.remove('ct-new');});}
 
 function createContractsPanel(battle){
-  const el=btEl('aside','bt-panel ct');el.setAttribute('aria-label','Mercenary contracts');
-  const head=btEl('div','bt-panel-head');
-  const state=btEl('span','bt-status ct-state');
-  head.append(btEl('h4','','Contracts'),state);
-  const list=btEl('div','ct-list');
-  const note=btEl('p','profile-empty','Loading contracts…');
-  const openBox=btEl('div','ct-group'),endedTitle=btEl('span','bt-mini-label ct-ended-title','Finished'),endedBox=btEl('div','ct-group');
-  endedTitle.hidden=true;
-  list.append(note,openBox,endedTitle,endedBox);el.append(head,list);
+  // One column for each side, beside its own country. Both are filled from the same answer.
+  const makeColumn=side=>{
+    const who=battle[side]||{},key=side==='defender'?'d':'a',label=side==='defender'?'Defender':'Attacker';
+    const el=btEl('aside','bt-panel ct ct-side-'+key);el.setAttribute('aria-label','Mercenary contracts');
+    const head=btEl('div','bt-panel-head'),title=btEl('h4',''),name=btEl('span','ct-title'),state=btEl('span','bt-status ct-state');
+    name.append(btEl('span','ct-title-name',who.countryName||label),btEl('small','','Contracts'));
+    title.append(btHexFrame(btFlag(who),key,'bt-flag-mini'),name);head.append(title,state);
+    const list=btEl('div','ct-list');list.tabIndex=0;
+    const note=btEl('p','profile-empty','Loading contracts…');
+    const openBox=btEl('div','ct-group'),endedTitle=btEl('span','bt-mini-label ct-ended-title','Finished'),endedBox=btEl('div','ct-group');
+    endedTitle.hidden=true;
+    list.append(note,openBox,endedTitle,endedBox);el.append(head,list);
+    // The last contract in sight fades out while there is more to scroll to.
+    const fade=()=>list.classList.toggle('has-more',list.scrollHeight-list.scrollTop-list.clientHeight>6);
+    list.addEventListener('scroll',fade,{passive:true});
+    const watch=new ResizeObserver(fade);[list,openBox,endedBox].forEach(node=>watch.observe(node));
+    return {side,el,state,list,note,openBox,endedTitle,endedBox};
+  };
+  const columns=['attacker','defender'].map(makeColumn),el=columns[0].el;
 
-  const panel={battleId:battle.id,isActive:battle.isActive===true,el,list,paint:null,roundId:null,reloadedFor:null,changedAt:null};
+  const panel={battleId:battle.id,isActive:battle.isActive===true,el,columns,paint:null,roundId:null,reloadedFor:null,changedAt:null};
   const cards=new Map();
   let loaded=false;
 
-  function setState(live,text){state.className='bt-status ct-state'+(live?' bt-live':'');state.replaceChildren(btEl('i'),text);}
+  function setState(live,text){columns.forEach(({state})=>{state.className='bt-status ct-state'+(live?' bt-live':'');state.replaceChildren(btEl('i'),text);});}
+  function unavailable(){if(!loaded)columns.forEach(({note})=>{note.textContent='Contracts are unavailable right now.';});}
   function tick(){
     cards.forEach(card=>{
       const left=card.data.status==='active'?btCountdown(card.data.expiresAt):'';
@@ -636,11 +606,15 @@ function createContractsPanel(battle){
       if(loaded&&(isNew||closed))ctFadeIn(card.el);
     });
     const all=contracts.map(item=>cards.get(item.id)).sort((a,b)=>new Date(b.data.createdAt)-new Date(a.data.createdAt));
-    const open=all.filter(card=>card.data.status==='active'),ended=all.filter(card=>card.data.status!=='active');
-    btPlace(openBox,open.map(card=>card.el));btPlace(endedBox,ended.map(card=>card.el));
-    endedTitle.hidden=!ended.length;
-    note.hidden=open.length>0;
-    note.textContent=ended.length?'No open contracts right now.':'No contracts for this battle yet.';
+    columns.forEach(({side,note,openBox,endedTitle,endedBox})=>{
+      const mine=all.filter(card=>(card.data.side==='defender'?'defender':'attacker')===side);
+      const open=mine.filter(card=>card.data.status==='active'),ended=mine.filter(card=>card.data.status!=='active');
+      btPlace(openBox,open.map(card=>card.el));btPlace(endedBox,ended.map(card=>card.el));
+      endedTitle.hidden=!ended.length;
+      note.hidden=open.length>0;
+      note.textContent=ended.length?'No open contracts right now.':'No contracts for this side yet.';
+    });
+    columns.forEach(column=>column.el.classList.toggle('is-filled',all.length>0));
     loaded=true;tick();
   }
   // A new round or the end of the battle changes the whole page, so it is loaded
@@ -663,13 +637,13 @@ function createContractsPanel(battle){
         if(!el.isConnected)return;
         if(data.live)applyLive(data.live,data.fetchedAt);
         if(data.contracts)update(data.contracts);
-        else if(!loaded)note.textContent='Contracts are unavailable right now.';
+        else unavailable();
         if(data.contracts)setState(panel.isActive,panel.isActive?'Live':'Ended');
         else setState(false,'Retrying');
         if(!panel.isActive&&data.contracts)return;
       }catch{
         // What is on screen stays; the label says that it is not live now.
-        if(!loaded)note.textContent='Contracts are unavailable right now.';
+        unavailable();
         setState(false,'Retrying');wait=10000;
       }
     }
@@ -697,8 +671,11 @@ function isPlainClick(event){return event.button===0&&!event.metaKey&&!event.ctr
 // An ID on its own or inside a pasted WarEra link.
 function findBattleId(text){return String(text).toLowerCase().match(/(?:^|[^0-9a-f])([0-9a-f]{24})(?![0-9a-f])/)?.[1]??null;}
 function openBattle(id,hash=''){
-  window.history.pushState({tab:'war'},'','/war?battle='+encodeURIComponent(id)+hash);
-  loadCombatDetails(id);window.scrollTo({top:0,behavior:'smooth'});
+  const path='/war?battle='+encodeURIComponent(id)+hash;
+  // From the home page the War tab has to open first.
+  if(moduleContent.closest('[hidden]'))cgo(path);
+  else{window.history.pushState({tab:'war'},'',path);loadCombatDetails(id);}
+  window.scrollTo({top:0,behavior:'smooth'});
 }
 function openAllWars(){window.history.pushState({tab:'war'},'','/war');selectTab('war',false);window.scrollTo({top:0,behavior:'smooth'});}
 
@@ -847,7 +824,7 @@ function renderCombatDetails(data){
   const battle=data.battle||{};
   // A redraw of the same battle keeps the contracts column, with its scroll position.
   const keepContracts=contractsPanel?.battleId===battle.id&&contractsPanel.el.isConnected;
-  const contractsScroll=keepContracts?contractsPanel.list.scrollTop:0;
+  const contractsScroll=keepContracts?contractsPanel.columns.map(({list})=>list.scrollTop):[0,0];
   if(!keepContracts)contractsPanel=createContractsPanel(battle);
   contractsPanel.isActive=battle.isActive===true;contractsPanel.roundId=data.round?.id??null;
   // The same goes for the buttons, with the panel that is open and what was typed in it.
@@ -860,7 +837,7 @@ function renderCombatDetails(data){
 
   root.append(battleTools.el);
   const main=btEl('div','bt-main'),layout=btEl('div','bt-layout');
-  layout.append(main,contractsPanel.el);root.append(layout);
+  layout.append(contractsPanel.columns[0].el,main,contractsPanel.columns[1].el);root.append(layout);
 
   // Hero: two sides, score diamond, rounds, tug-of-war bar
   const paints=[];
@@ -1049,7 +1026,7 @@ function renderCombatDetails(data){
   };
   main.append(hitsWrap);
   moduleContent.append(root);
-  contractsPanel.list.scrollTop=contractsScroll;
+  contractsPanel.columns.forEach(({list},index)=>{list.scrollTop=contractsScroll[index];});
   paint(data);
   contractsPanel.paint=paint;
   if(!keepTools&&window.location.hash==='#analysis')battleTools.open('analysis',false);
@@ -1261,6 +1238,51 @@ function makeWarCountry(side,damage,label,record){
   country.append(flag,textWrap);
   return country;
 }
+// The battle card of /war. The home page shows the same card in a smaller size (.wr-mini in war.css).
+function makeWarCard(battle){
+  const attacker=battle.attacker||{},defender=battle.defender||{};
+  const leftDamage=Number(battle.roundDamage?.attacker);
+  const rightDamage=Number(battle.roundDamage?.defender);
+  const hasRoundDamage=battle.roundDamage?.attacker!==null&&battle.roundDamage?.attacker!==undefined&&battle.roundDamage?.defender!==null&&battle.roundDamage?.defender!==undefined&&Number.isFinite(leftDamage)&&Number.isFinite(rightDamage);
+  const total=hasRoundDamage?leftDamage+rightDamage:0;
+  const leftShare=total>0?Math.max(0,Math.min(100,leftDamage/total*100)):50;
+  const rightShare=100-leftShare;
+  const history=Array.isArray(battle.roundHistory)?battle.roundHistory:[];
+  const leftLast=history.filter(round=>round.winner==='attacker').length;
+  const rightLast=history.filter(round=>round.winner==='defender').length;
+  const leftWins=attacker.wonRounds!==null&&attacker.wonRounds!==undefined?Number(attacker.wonRounds):leftLast;
+  const rightWins=defender.wonRounds!==null&&defender.wonRounds!==undefined?Number(defender.wonRounds):rightLast;
+  const card=document.createElement('article');card.className='war-front-card';
+  const top=document.createElement('div');top.className='war-front-top';
+  const type=document.createElement('span');type.className='war-front-type';type.textContent=(battle.type||'BATTLE').replaceAll('_',' ').toUpperCase();
+  const live=document.createElement('span');live.className='war-front-live';live.innerHTML='<i></i> LIVE';
+  top.append(type,live);
+  const matchup=document.createElement('div');matchup.className='war-matchup war-matchup-score';
+  const vs=document.createElement('span');vs.className='war-vs war-vs-score';vs.innerHTML='<b></b><span>VS</span><b></b>';vs.children[0].textContent=String(leftWins);vs.children[2].textContent=String(rightWins);
+  matchup.append(makeWarCountry(attacker,leftDamage,'Current round',leftLast+'–'+rightLast),vs,makeWarCountry(defender,rightDamage,'Current round',rightLast+'–'+leftLast));
+  const barWrap=document.createElement('div');barWrap.className='war-damage-wrap';
+  const bar=document.createElement('div');bar.className='war-damage-bar';
+  const left=document.createElement('span');left.className='war-damage-left';left.style.width=leftShare+'%';
+  const right=document.createElement('span');right.className='war-damage-right';right.style.width=rightShare+'%';
+  if(!hasRoundDamage){left.style.opacity='.25';right.style.opacity='.25';}
+  bar.append(left,right);barWrap.append(bar);
+  const legend=document.createElement('div');legend.className='war-damage-legend';
+  const lp=document.createElement('span');lp.textContent=hasRoundDamage?Math.round(leftShare)+'%':'—';
+  const rp=document.createElement('span');rp.textContent=hasRoundDamage?Math.round(rightShare)+'%':'—';
+  legend.append(lp,rp);
+  const foot=document.createElement('div');foot.className='war-front-foot';
+  
+  const round=document.createElement('span');round.textContent=battle.currentRound?'ROUND '+battle.currentRound+(battle.roundsToWin?' / '+battle.roundsToWin:''):'ACTIVE';
+  
+  // DETAILS covers the whole card (war.css), so the card opens the battle and the flags above it open their countries.
+  const actions=document.createElement(battle.id?'a':'span');actions.className='war-front-open';actions.textContent='DETAILS ↗';
+  if(battle.id){
+    actions.href='/war?battle='+encodeURIComponent(battle.id);
+    actions.setAttribute('aria-label',(attacker.countryName||'Unknown')+' × '+(defender.countryName||'Unknown'));
+    actions.addEventListener('click',event=>{if(!isPlainClick(event))return;event.preventDefault();openBattle(battle.id);});
+  }
+  foot.append(round,actions);card.append(top,matchup,barWrap,legend,foot);wrDressCard(card,battle,total>0?leftShare:null);return card;
+}
 function renderWarOverview(items,fetchedAt,selectedBattleId=null,countryCount=0){
   // On a refresh the analyzer stays in the page, with its typed ID or its result.
   const openAnalyzer=moduleContent.querySelector('.war-analyzer-embed');
@@ -1307,50 +1329,7 @@ function renderWarOverview(items,fetchedAt,selectedBattleId=null,countryCount=0)
     empty.append(title,detail);show(empty);if(!openAnalyzer)moduleContent.append(analyzer);return;
   }
   const list=document.createElement('div');list.className='war-front-list';
-  selected.forEach(battle=>{
-    const attacker=battle.attacker||{},defender=battle.defender||{};
-    const leftDamage=Number(battle.roundDamage?.attacker);
-    const rightDamage=Number(battle.roundDamage?.defender);
-    const hasRoundDamage=battle.roundDamage?.attacker!==null&&battle.roundDamage?.attacker!==undefined&&battle.roundDamage?.defender!==null&&battle.roundDamage?.defender!==undefined&&Number.isFinite(leftDamage)&&Number.isFinite(rightDamage);
-    const total=hasRoundDamage?leftDamage+rightDamage:0;
-    const leftShare=total>0?Math.max(0,Math.min(100,leftDamage/total*100)):50;
-    const rightShare=100-leftShare;
-    const history=Array.isArray(battle.roundHistory)?battle.roundHistory:[];
-    const leftLast=history.filter(round=>round.winner==='attacker').length;
-    const rightLast=history.filter(round=>round.winner==='defender').length;
-    const leftWins=attacker.wonRounds!==null&&attacker.wonRounds!==undefined?Number(attacker.wonRounds):leftLast;
-    const rightWins=defender.wonRounds!==null&&defender.wonRounds!==undefined?Number(defender.wonRounds):rightLast;
-    const card=document.createElement('article');card.className='war-front-card';
-    const top=document.createElement('div');top.className='war-front-top';
-    const type=document.createElement('span');type.className='war-front-type';type.textContent=(battle.type||'BATTLE').replaceAll('_',' ').toUpperCase();
-    const live=document.createElement('span');live.className='war-front-live';live.innerHTML='<i></i> LIVE';
-    top.append(type,live);
-    const matchup=document.createElement('div');matchup.className='war-matchup war-matchup-score';
-    const vs=document.createElement('span');vs.className='war-vs war-vs-score';vs.innerHTML='<b></b><span>VS</span><b></b>';vs.children[0].textContent=String(leftWins);vs.children[2].textContent=String(rightWins);
-    matchup.append(makeWarCountry(attacker,leftDamage,'Current round',leftLast+'–'+rightLast),vs,makeWarCountry(defender,rightDamage,'Current round',rightLast+'–'+leftLast));
-    const barWrap=document.createElement('div');barWrap.className='war-damage-wrap';
-    const bar=document.createElement('div');bar.className='war-damage-bar';
-    const left=document.createElement('span');left.className='war-damage-left';left.style.width=leftShare+'%';
-    const right=document.createElement('span');right.className='war-damage-right';right.style.width=rightShare+'%';
-    if(!hasRoundDamage){left.style.opacity='.25';right.style.opacity='.25';}
-    bar.append(left,right);barWrap.append(bar);
-    const legend=document.createElement('div');legend.className='war-damage-legend';
-    const lp=document.createElement('span');lp.textContent=hasRoundDamage?Math.round(leftShare)+'%':'—';
-    const rp=document.createElement('span');rp.textContent=hasRoundDamage?Math.round(rightShare)+'%':'—';
-    legend.append(lp,rp);
-    const foot=document.createElement('div');foot.className='war-front-foot';
-    
-    const round=document.createElement('span');round.textContent=battle.currentRound?'ROUND '+battle.currentRound+(battle.roundsToWin?' / '+battle.roundsToWin:''):'ACTIVE';
-    
-    // DETAILS covers the whole card (war.css), so the card opens the battle and the flags above it open their countries.
-    const actions=document.createElement(battle.id?'a':'span');actions.className='war-front-open';actions.textContent='DETAILS ↗';
-    if(battle.id){
-      actions.href='/war?battle='+encodeURIComponent(battle.id);
-      actions.setAttribute('aria-label',(attacker.countryName||'Unknown')+' × '+(defender.countryName||'Unknown'));
-      actions.addEventListener('click',event=>{if(!isPlainClick(event))return;event.preventDefault();openBattle(battle.id);});
-    }
-    foot.append(round,actions);card.append(top,matchup,barWrap,legend,foot);wrDressCard(card,battle,total>0?leftShare:null);list.append(card);
-  });
+  list.append(...selected.map(makeWarCard));
   show(list);
   if(openAnalyzer)return;
   moduleContent.append(analyzer);
@@ -1398,6 +1377,55 @@ function sortEcoItems(items,key){
     if(an!==bn)return an?-1:1;
     return (a.name||a.code).localeCompare(b.name||b.code);
   });
+}
+// One item of the Market page, closed until it is pressed. The home page uses the same rows.
+// `metric` is the profit the list is sorted by; without it the row has no rank, profit or bar.
+function makeEcoRow(item,{metric,rank,best=0}={}){
+  const wrap=document.createElement('div');
+  wrap.className='eco-price-item';
+  const row=document.createElement('button');
+  row.type='button';
+  row.className='eco-price-row';
+  row.setAttribute('aria-expanded','false');
+  const identity=document.createElement('div');
+  identity.className='eco-price-identity';
+  if(metric!==undefined){const place=document.createElement('b');place.className='eco-rank';place.textContent=Number.isFinite(metric)?String(rank):'–';identity.append(place);}
+  const name=document.createElement('strong');
+  name.textContent=item.name || item.code;
+  const itemIcon=window.WarEraAssets?.itemIcon(item.code,{size:'sm',title:false,alt:''});
+  if(itemIcon)identity.append(itemIcon);
+  identity.append(name);
+  const valueWrap=document.createElement('div');
+  valueWrap.className='eco-price-value-wrap';
+  const price=document.createElement('strong');
+  price.className='eco-price-value';
+  price.textContent=ecoFormat(item.price);
+  valueWrap.append(price);
+  if(metric!==undefined){
+    const profit=document.createElement('small');
+    profit.className='eco-profit '+(Number.isFinite(metric)?(metric>0?'up':'down'):'pending');
+    profit.textContent=Number.isFinite(metric)?(metric>0?'+':'')+ecoFormat(metric,3)+' / PP':'not produced';
+    valueWrap.append(profit);
+  }
+  const change=document.createElement('span');
+  const hasChange=Number.isFinite(item.change24h);
+  change.className='eco-price-change '+(hasChange?(item.change24h>0?'up':item.change24h<0?'down':'flat'):'pending');
+  change.textContent=hasChange?(item.change24h>0?'+':'')+item.change24h.toFixed(1)+'%':'—';
+  const caret=document.createElement('i');caret.className='eco-caret';caret.setAttribute('aria-hidden','true');caret.textContent='▾';
+  row.append(identity,valueWrap,change,caret);
+  mkDressRow(wrap,row,item,best>0&&Number.isFinite(metric)?Math.max(0,metric)/best:null);
+  const panel=document.createElement('div');
+  panel.className='eco-detail';
+  panel.hidden=true;
+  row.addEventListener('click',()=>{
+    const open=panel.hidden;
+    panel.hidden=!open;
+    row.setAttribute('aria-expanded',String(open));
+    wrap.classList.toggle('open',open);
+    if(open&&!panel.dataset.loaded){panel.dataset.loaded='1';renderEcoDetail(panel,item);}
+  });
+  wrap.append(row,panel);
+  return wrap;
 }
 function renderEcoPrices(items,fetchedAt,historyReady){
   moduleContent.replaceChildren();
@@ -1467,53 +1495,7 @@ function renderEcoPrices(items,fetchedAt,historyReady){
     const rightColumn=makeMarketColumn();
     const splitAt=Math.ceil(sorted.length/2);
     sorted.forEach((item,index)=>{
-      const wrap=document.createElement('div');
-      wrap.className='eco-price-item';
-      const row=document.createElement('button');
-      row.type='button';
-      row.className='eco-price-row';
-      row.setAttribute('aria-expanded','false');
-      const identity=document.createElement('div');
-      identity.className='eco-price-identity';
-      if(profitSort){const rank=document.createElement('b');rank.className='eco-rank';rank.textContent=Number.isFinite(ecoSortValue(item,ecoSortKey))?String(index+1):'–';identity.append(rank);}
-      const name=document.createElement('strong');
-      name.textContent=item.name || item.code;
-      const itemIcon=window.WarEraAssets?.itemIcon(item.code,{size:'sm',title:false,alt:''});
-      if(itemIcon)identity.append(itemIcon);
-      identity.append(name);
-      const valueWrap=document.createElement('div');
-      valueWrap.className='eco-price-value-wrap';
-      const price=document.createElement('strong');
-      price.className='eco-price-value';
-      price.textContent=ecoFormat(item.price);
-      valueWrap.append(price);
-      if(profitSort){
-        const metric=ecoSortValue(item,ecoSortKey);
-        const profit=document.createElement('small');
-        profit.className='eco-profit '+(Number.isFinite(metric)?(metric>0?'up':'down'):'pending');
-        profit.textContent=Number.isFinite(metric)?(metric>0?'+':'')+ecoFormat(metric,3)+' / PP':'not produced';
-        valueWrap.append(profit);
-      }
-      const change=document.createElement('span');
-      const hasChange=Number.isFinite(item.change24h);
-      change.className='eco-price-change '+(hasChange?(item.change24h>0?'up':item.change24h<0?'down':'flat'):'pending');
-      change.textContent=hasChange?(item.change24h>0?'+':'')+item.change24h.toFixed(1)+'%':'—';
-      const caret=document.createElement('i');caret.className='eco-caret';caret.setAttribute('aria-hidden','true');caret.textContent='▾';
-      row.append(identity,valueWrap,change,caret);
-      const metric=profitSort?ecoSortValue(item,ecoSortKey):null;
-      mkDressRow(wrap,row,item,best>0&&Number.isFinite(metric)?Math.max(0,metric)/best:null);
-      const panel=document.createElement('div');
-      panel.className='eco-detail';
-      panel.hidden=true;
-      row.addEventListener('click',()=>{
-        const open=panel.hidden;
-        panel.hidden=!open;
-        row.setAttribute('aria-expanded',String(open));
-        wrap.classList.toggle('open',open);
-        if(open&&!panel.dataset.loaded){panel.dataset.loaded='1';renderEcoDetail(panel,item);}
-      });
-      wrap.append(row,panel);
-      (index<splitAt?leftColumn:rightColumn).append(wrap);
+      (index<splitAt?leftColumn:rightColumn).append(makeEcoRow(item,{metric:profitSort?ecoSortValue(item,ecoSortKey):undefined,rank:index+1,best}));
     });
     list.append(leftColumn,rightColumn);
   };

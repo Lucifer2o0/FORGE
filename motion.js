@@ -83,7 +83,7 @@
   });
 
   /* Pointer light on cards (one listener for the whole page). */
-  const CARDS='.home-tool-card,.home-war-card,.home-panel,.home-stat,.home-family-stat,.community-card,.war-front-card,.build-skill-card';
+  const CARDS='.home-tool-card,.home-panel,.home-stat,.home-family-stat,.community-card,.war-front-card,.build-skill-card';
   document.addEventListener('pointermove',e=>{
     if(e.pointerType!=='mouse')return;
     const c=e.target.closest?.(CARDS);if(!c)return;

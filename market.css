@@ -125,6 +125,13 @@ button.mk-spot{position:relative;isolation:isolate;overflow:hidden;width:100%;pa
 .mk-bit .build-skill-icon{width:22px;height:22px;color:#FFD9A0}
 .mk-gains{display:flex;flex-wrap:wrap;gap:8px 26px}
 
+/* The same rows on the home page: smaller, and the item opens in its place */
+.mk-list.home-market-list{display:grid;gap:8px}
+.home-market-list .eco-price-row{width:100%;min-height:62px;padding-block:7px}
+.home-market-list .eco-price-identity .mk-art{width:44px;height:44px;border-radius:13px}
+.home-market-list .mk-wash{width:112px;height:112px;margin-top:-56px}
+.home-market-list .mk-chart{height:200px}
+
 @media(max-width:620px){
   .eco-toolbar-controls:has(.eco-sort){flex-wrap:nowrap}.eco-toolbar-controls .eco-sort{flex:1;min-width:0}.eco-toolbar-controls .eco-sort select{flex:1;min-width:0;max-width:none}
   .mk-spots{gap:8px}

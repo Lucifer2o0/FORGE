@@ -28,5 +28,10 @@
 [dir=rtl] :is(.home-stat b,.home-family-stat b,.community-bonus strong,.co-count,.res-sum b,.pick-card b,.stmt-tile b,input[type=number]){unicode-bidi:plaintext}
 [dir=rtl] .res-sum b{text-align:right}
 [dir=rtl] input[type=number]{text-align:right}
+/* The attacker's contracts and hits stay on the left, on the side of its flag. */
+[dir=rtl] :is(.bt-layout,.bt-hits){direction:ltr}
+[dir=rtl] :is(.bt-main>*,.ct,.bt-hit-panel){direction:rtl}
+[dir=rtl] .bt-main>.bt-hits{direction:ltr}
 /* Two sides of a battle, charts over time and the token field read left to right in both languages. */
-[dir=rtl] :is(.war-matchup,.war-damage-legend,.wr-spot-pair,.home-war-matchup,.home-war-bar,.home-war-percentages,.war-front-card .war-vs,.war-damage-wrap,.bt-hero-top,.bt-tug,.bt-pips,.bt-stage,.bt-picker-row,.co-trend,.co-columns,.co-days,.mk-chart,.co-token-field,.scale-ends,#scale){direction:ltr}
+[dir=rtl] :is(.wr-mini,.war-matchup,.war-damage-legend,.wr-spot-pair,.war-front-card .war-vs,.war-damage-wrap,.bt-hero-top,.bt-tug,.bt-pips,.bt-stage,.bt-picker-row,.co-trend,.co-columns,.co-days,.mk-chart,.co-token-field,.scale-ends,#scale){direction:ltr}
+[dir=rtl] .wr-mini :is(.war-front-top,.war-front-foot){direction:rtl}

@@ -2,7 +2,8 @@
 /* Green and red were checked for contrast and colour blindness on the dark panels. */
 #module-content{--co-up:#35B57C;--co-down:#E0503F}
 /* Lit cards: an ember edge. The start card also has a spark that runs around it (coSpark in company.js). */
-.main:has(.co-card){overflow-x:clip}
+/* On .app-shell, not .main: the header reaches past .main to the edges of the screen. */
+.app-shell:has(.co-card){overflow-x:clip}
 .main-card:has(.co-card){padding:0!important;border-color:transparent!important;background:none!important;box-shadow:none!important}
 .main-card:has(.co-card)::before,.main-card:has(.co-card)::after{display:none}
 .co-card{--r:18px;position:relative;isolation:isolate;border:1px solid rgba(240,150,70,.42)!important;border-radius:var(--r)!important;box-shadow:0 0 28px rgba(227,103,46,.2),inset 0 0 34px rgba(227,103,46,.07)}

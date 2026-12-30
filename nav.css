@@ -34,6 +34,9 @@ nav.main .ni{width:20px!important;height:20px}
 
 /* An open menu covers everything on the page, search suggestions (z-index 1000) included. */
 .topbar,header.top{position:relative;z-index:1001}
+/* The header runs from one edge of the screen to the other, on wide screens too. */
+@media(min-width:1681px){.topbar{margin-inline:calc(50% - 50vw)}}
+@media(min-width:1201px){.top-in.wrap{max-width:none;padding-inline:44px}}
 
 /* ---------- Section cards: only where there is a mouse ---------- */
 .nav-card{display:none}

@@ -269,7 +269,7 @@ globalThis.FORGE_AR={
   'Battle analyzer':'محلل المعارك','Choose a battle':'اختر معركة','Contracts':'العقود','Damage per second':'الضرر في الثانية',
   '{} · latest hits':'{} · أحدث الضربات','{} · Combat profile':'{} · ملف القتال','Currently equipped':'العتاد الحالي','Build a loadout':'جهّز عتادك',
   'Equipment market · {} items':'سوق العتاد · {} قطعة','Damage & survivability simulator':'محاكي الضرر والصمود','Analyzer':'المحلل','Analyzer Tools':'أدوات التحليل',
-  'Analysis workspace':'التحليل','Analysis overview':'نظرة على التحليل','This pill so far':'الحبة حتى الآن','Damage dealt':'الضرر المحقق',
+  'Analysis workspace':'التحليل','Analysis overview':'نظرة على التحليل','Pill report':'تقرير الحبة','This pill so far':'الحبة حتى الآن','Damage dealt':'الضرر المحقق',
   'Damage per day':'الضرر في اليوم','Battles you fought in':'المعارك التي قاتلت فيها','Step 1':'الخطوة 1','Who is fighting?':'من الذي سيقاتل؟',
   'Your goal':'هدفك','Your fight':'معركتك','Gear to include':'العتاد المسموح به','Your day':'يومك',
   'Skill reset idea':'اقتراح لإعادة توزيع المهارات','Gear to use':'العتاد المستخدم','Cheapest build':'أرخص تجهيز','Max damage for profit build':'تجهيز أقصى ضرر مع ربح',

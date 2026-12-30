@@ -1,0 +1,94 @@
+/* Phones: readable text and nothing off the screen. Loaded last on every page, so it settles the sizes the other files set. */
+
+/* The Gear pages' header: links under Gear, Build and Community, for screens without a mouse (nav.js). */
+.nav-touch{display:none}
+@media not all and (min-width:761px) and (hover:hover){
+  .nav-touch.is-open{
+    display:grid;position:absolute;z-index:60;top:calc(100% + 6px);min-width:190px;padding:6px;
+    border:1px solid #5A3A22;border-radius:10px;background:#17110C;box-shadow:0 18px 40px rgba(0,0,0,.6);
+  }
+  nav.main{position:relative}
+  nav.main .nav-touch a{min-height:44px;font-size:14px}
+  nav.main .nav-touch a::after{content:none}
+  nav.main .has-touch-menu::before{content:'';position:absolute;inset-inline-end:-7px;bottom:20px;width:5px;height:5px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);opacity:.75}
+}
+
+@media(max-width:620px){
+  /* Safari zooms the page into any field with text under 16px. */
+  input:not([type=radio],[type=checkbox],[type=range]),select,textarea{font-size:16px!important}
+
+  /* Header */
+  .topbar .game-link,.top-in .open-link{padding:0 10px;font-size:12px;line-height:1.25;letter-spacing:.02em;text-align:center}
+  .top-in .open-link{display:inline-flex;align-items:center;justify-content:center;min-height:44px}
+  /* The language button scrolls away with the top of the page, so it never covers text. */
+  .lang-switch{position:absolute;top:130px;bottom:auto;left:auto;inset-inline-end:0;border:1px solid #A8834F;border-inline-end:0;border-radius:10px 0 0 10px}
+  [dir=rtl] .lang-switch{border-radius:0 10px 10px 0}
+  .logo small,.brand-t span,.hero-live,.home-live-tag,.footer-note{font-size:12px!important}
+  .home-panel-title a{padding-block:12px;font-size:12px}
+
+  /* Search a player */
+  .combat-intro,.main-card label:not([class]){font:400 14px/1.5 'IBM Plex Sans Arabic','Segoe UI',sans-serif;color:#CDBFA8}
+  .pl-words small,.pl-line em{font-size:12px!important}
+
+  /* War list */
+  .war-front-type,.war-front-live,.war-front-foot span,.war-toolbar-copy small{font-size:12px!important}
+  .war-vs-score span{font-size:10px!important}
+  .wr-mini .war-front-foot{justify-self:end;margin-inline-end:68px}
+  [dir=rtl] .wr-mini .war-front-foot{justify-self:start}
+
+  /* One battle */
+  .bt-hero :is(.bt-role,.bt-center-cap,.bt-mini-label,.bt-total,.bt-points span,.bt-next span),.bt-pip small{font-size:12px;letter-spacing:.02em}
+  .bt-status,.bt-key span,.bt-chip,.bt-badges small,.ct .profile-empty{font-size:12px!important}
+  .bt-badge{font-size:11px}
+  .bt-hit-stat span{font-size:12px;letter-spacing:0;text-transform:none}
+  .is-live .bt-hit:nth-child(n+3){opacity:.85}
+
+  /* Market */
+  .eco-sort,.eco-price-columns span,.eco-price-row small.eco-profit{font-size:12px;letter-spacing:.02em}
+  .eco-toolbar:has(.eco-sort){position:relative}
+  .eco-toolbar:has(.eco-sort)>.mk-stamp{flex-wrap:wrap;gap:2px 10px;min-height:44px;padding-inline-end:110px}
+  .eco-toolbar .eco-toolbar-controls:has(.eco-sort)>button{position:absolute;top:10px;inset-inline-end:0}
+  .mk-spot:only-child{flex-basis:100%}
+
+  /* Stats Optimizer */
+  .build-mode-options{grid-template-columns:1fr!important}
+  .build-mode-copy small,.build-plan-note,.build-group-heading p,.build-change-list li,.build-summary-line :is(span,b){font-size:13px!important;line-height:1.5}
+  .build-eyebrow,.build-stat-tile>div span,.build-plan-summary h4,.build-skill-name>span,.build-skill-cost,.build-secondary-button,.build-change-player{font-size:12px!important;letter-spacing:.02em}
+
+  /* Tracker, alliance and country */
+  .tr-days{overflow-x:visible}
+  .tr-days .co-column-area b,.tr-days .co-column-name,.al-flow-days :is(span:not(.is-minor),small),.ac-flag,.community-sort-label{font-size:12px!important;letter-spacing:0}
+
+  /* Gear Planner */
+  #ws .chg,main details>summary{min-height:44px}
+
+  /* Unit members: a card for each member with every number of the table */
+  .community-table-wrap{overflow:visible;border:0;background:none}
+  .community-table{display:block;min-width:0}
+  .community-table thead{display:none}
+  .community-table tbody{display:grid;gap:10px}
+  .community-table tbody tr{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px 8px;padding:12px;border:1px solid #3b3025;border-radius:14px;background-color:#130e0a}
+  .community-table tbody td{grid-column:span 2;min-width:0;padding:0;border:0;font-size:13px;white-space:normal}
+  .community-table tbody td:nth-child(1){grid-column:span 1;align-self:center;height:30px;line-height:30px;text-align:center}
+  .community-table tbody td:nth-child(2){grid-column:span 5}
+  .community-table tbody td:is(:nth-child(3),:nth-child(4)){grid-column:span 3}
+  .community-table tbody td:only-child{grid-column:1/-1}
+  .community-table td[data-label]:nth-child(n+3)::before{content:attr(data-label);display:block;margin-bottom:3px;color:#A89C88;font-size:12px;font-weight:400}
+  .community-table td .community-meter{min-width:0;gap:6px}
+  .community-table td .community-meter-value{min-width:0}
+  .community-table td .community-meter-track{flex:1 1 20px;width:auto;min-width:0}
+  .mu-page .community-table td.community-dmg.on{padding-bottom:9px;background-position:left bottom;background-color:transparent}
+  [dir=rtl] .mu-page .community-table td.community-dmg.on{background-position:right bottom;background-color:transparent}
+  .community-table td:is(.community-dmg,:has(.community-meter)) .mu-glyph{display:none}
+}
+@media(max-width:374px){
+  .topbar .game-link,.top-in .open-link{width:76px;padding:0 6px;white-space:normal}
+}
+@media(max-width:340px){
+  .mk-list .eco-price-row{grid-template-columns:minmax(0,1fr) auto 38px;column-gap:5px}
+  .mk-list .mk-bar{display:none!important}
+  .mk-list .mk-name strong,.community-table tbody td.community-dmg{font-size:12px!important}
+  .wr-mini .war-front-foot{display:none}
+  .bt-panel-head{flex-wrap:wrap}
+  .bt-side-text strong{font-size:12px}
+}

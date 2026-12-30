@@ -122,6 +122,39 @@
     trigger.addEventListener('click', () => { if (trigger.matches('button')) open(entry); else close(); });
   });
 
+  // The Gear pages have plain links and no menus of their own, so without a mouse Gear, Build and Community open one here.
+  if (nav.matches('nav.main')) {
+    const closeMenus = () => nav.querySelectorAll('.nav-touch.is-open').forEach(menu => {
+      menu.classList.remove('is-open');
+      menu.previousElementSibling.setAttribute('aria-expanded', 'false');
+    });
+    Object.entries(sections).forEach(([key, info]) => {
+      const trigger = nav.querySelector('.ni-' + key)?.closest('a');
+      if (!trigger || !info.links) return;
+      const menu = el('div', 'nav-touch');
+      info.links.forEach(item => {
+        const link = pageLink(item);
+        link.textContent = item.name;
+        menu.append(link);
+      });
+      trigger.classList.add('has-touch-menu');
+      trigger.setAttribute('aria-expanded', 'false');
+      trigger.after(menu);
+      trigger.addEventListener('click', event => {
+        if (canShow.matches) return;
+        event.preventDefault();
+        const opening = !menu.classList.contains('is-open');
+        closeMenus();
+        if (!opening) return;
+        menu.classList.add('is-open');
+        trigger.setAttribute('aria-expanded', 'true');
+        menu.style.left = Math.max(0, Math.min(trigger.offsetLeft, nav.clientWidth - menu.offsetWidth)) + 'px';
+      });
+    });
+    document.addEventListener('click', event => { if (!nav.contains(event.target)) closeMenus(); });
+    document.addEventListener('keydown', event => { if (event.key === 'Escape') closeMenus(); });
+  }
+
   nav.addEventListener('focusout', event => { if (event.relatedTarget && !current?.card.contains(event.relatedTarget)) close(); });
   document.addEventListener('keydown', event => { if (event.key === 'Escape') close(); });
   document.addEventListener('click', event => { if (!nav.contains(event.target)) close(); });

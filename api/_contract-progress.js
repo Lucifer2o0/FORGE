@@ -141,8 +141,11 @@ export function loadContractProgress(api, battleId, auctionId, getPlayer) {
     const auction = auctions.find(item => item._id === auctionId);
     if (!battle || !auction?.currentWinner) return null;
 
+    // Why the numbers are not the game's own, to tell a missing key from a refused one.
+    let why = "not listed";
     const records = await api.mercenaryContract.getContracts({ battleId, muId: auction.currentWinner, limit: 50 }).then(list).catch(error => {
-      if (Number(error?.data?.httpStatus) !== 401) console.warn("FORGE contract record failed:", error?.message ?? error);
+      why = process.env.WARERA_API_KEY ? "refused " + (Number(error?.data?.httpStatus) || "") : "no key";
+      if (why !== "no key") console.warn("FORGE contract record failed:", error?.message ?? error);
       return [];
     });
     const record = findRecord(records, auction);
@@ -152,6 +155,7 @@ export function loadContractProgress(api, battleId, auctionId, getPlayer) {
     const players = await mapLimit(fighters, 8, row => getPlayer(row.id));
     return {
       ...progress,
+      ...(progress.exact ? {} : { why: why.trim() }),
       damage: Math.round(progress.damage),
       possible: Math.round(progress.possible),
       target: num(auction.minimumDamage),

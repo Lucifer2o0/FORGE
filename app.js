@@ -91,6 +91,7 @@ async function loadHomeDashboard(){
   }else if(marketBox)marketBox.innerHTML='<p class="home-muted">Market prices are temporarily unavailable.</p>';
   if(statsResult.status==='fulfilled'){
     const d=statsResult.value;
+    if(d.sheikhdomMembers)document.querySelector('#home-members').textContent=d.sheikhdomMembers;
     const damage=document.querySelector('#home-total-damage');
     const wars=document.querySelector('#home-wars-together');
     if(damage)damage.textContent=d.totalDamage===null?'—':formatWarDamage(d.totalDamage);

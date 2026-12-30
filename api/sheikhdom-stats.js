@@ -38,8 +38,8 @@ export default async function handler(req,res) {
     const warValues=available.map(unit=>unit.warsFought);
     const warsFoughtTogether=warValues.every(value=>value!==null)?warValues.reduce((sum,value)=>sum+value,0):null;
     return send(res,200,{
-      sheikhdomMembers:37,
-      discordMembers:86,
+      sheikhdomMembers:units.every(unit=>unit?.members)?units.reduce((sum,unit)=>sum+unit.members,0):null,
+      discordMembers:105,
       totalDamage,
       warsFoughtTogether,
       units,

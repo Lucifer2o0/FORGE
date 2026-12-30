@@ -132,6 +132,7 @@
 .mu-page .community-table .community-build-eco{color:#FFD04F}
 .mu-page .community-table .community-build-balanced{color:#74C4FF}
 .mu-page .community-pill-active{color:#FFC2C9;font-weight:600}
+.mu-page .community-pill-debuff{color:#E8B45A;font-weight:600}
 .mu-page :is(.community-pill-ready){color:#B9AB95}
 .mu-page .community-reset-ready{color:#6FE3A0}
 .mu-page .community-table td.community-dmg:not(.on) .mu-glyph{color:#A66A45;filter:none}

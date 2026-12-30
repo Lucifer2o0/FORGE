@@ -1,4 +1,5 @@
 import { createAPIClient } from "@wareraprojects/api";
+import { pillWindow } from "./_battle-session.js";
 import { cached, getAllCountries, getGameConfig, mapLimit, MINUTE, refuse } from "./_shared.js";
 
 const api = createAPIClient({ apiKey: process.env.WARERA_API_KEY, timeoutMs: 20000 });
@@ -53,9 +54,7 @@ async function loadUnit(muId){
     const cooldownDays=finite(gameSettings?.resetSkillDaysCooldown??config?.resetSkillDaysCooldown);
     const resetReadyAt=resetAt&&cooldownDays!==null?new Date(new Date(resetAt).getTime()+cooldownDays*86400000).toISOString():null;
     const freeResets=finite(skillSheet?.leveling?.freeReset??user.leveling?.freeReset)??0;
-    const buffs=user.buffs??{};
-    const buffCodes=Array.isArray(buffs.buffCodes)?buffs.buffCodes:[];
-    const pillStatus=buffCodes.length&&buffs.buffEndAt?remaining(buffs.buffEndAt):buffs.buffEndAt?remaining(buffs.buffEndAt):"Ready";
+    const pillStats=config?.items?.cocain?.flatStats,pill=pillWindow(user.buffs,pillStats,Date.now());
     const combat=["attack","precision","criticalChance","criticalDamages","armor","dodge"].reduce((sum,key)=>sum+(finite(skills?.[key]?.level)??0),0);
     const eco=["energy","production","companies","management"].reduce((sum,key)=>sum+(finite(skills?.[key]?.level)??0),0);
     return {
@@ -64,7 +63,8 @@ async function loadUnit(muId){
       health:{current:finite(skills?.health?.currentBarValue),max:finite(skills?.health?.total??skills?.health?.value??gameSettings?.maxHealth)},
       hunger:{current:finite(skills?.hunger?.currentBarValue),max:finite(skills?.hunger?.total??skills?.hunger?.value??gameSettings?.maxHunger)},
       build:combat===eco?"Balanced":combat>eco?"War":"Eco",
-      pill:{status:pillStatus,active:buffCodes.length>0,codes:buffCodes},
+      // Without the pill's numbers its state is unknown, so the page shows a dash and not "Ready".
+      pill:{status:pill?remaining(pill.until):pillStats?"Ready":null,active:pill?.state==="active",debuff:pill?.state==="debuff"},
       skillsReset:{available:freeResets>0?true:resetReadyAt?Date.now()>=new Date(resetReadyAt).getTime():null,readyAt:freeResets>0?new Date().toISOString():resetReadyAt,lastResetAt:resetAt,freeResets},
       damage:finite(row?.totalDamagesCount),
       monthlyDamage:finite(row?.monthlyDamagesCount),

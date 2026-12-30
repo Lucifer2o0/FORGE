@@ -508,6 +508,106 @@ function ctMoney(value){return value===null||value===undefined?'—':Number(valu
 // column when a new round redraws the page does not play it again.
 function ctFadeIn(el){el.classList.add('ct-new');el.addEventListener('animationend',event=>{if(event.target===el&&event.animationName==='ctGlow')el.classList.remove('ct-new');});}
 
+// ---- The window of one contract: how much of its damage is done, what is left and who did it ----
+const CT_STATES={active:['','In progress'],completed:['is-done','Completed'],expired:['is-off','Not finished'],cancelled:['is-off','Cancelled'],unknown:['is-off','Result not known']};
+function ctVerdict(contract,share){
+  if(contract.state!=='active')return CT_STATES[contract.state]||CT_STATES.unknown;
+  if(share>=80)return ['is-near','Almost done'];
+  if(share+contract.possible/contract.target*100>=80)return ['','May be almost done'];
+  return ['',share>=50?'More than half done':'Still far from done'];
+}
+// card: the contract in the column, kept up to date by its own polling.
+function openContract(battleId,card){
+  document.querySelector('.ct-dialog')?.close();
+  const box=btEl('dialog','ct-dialog'),head=btEl('header',''),names=btEl('div','ct-dialog-names'),close=btEl('button','ct-dialog-close','×'),body=btEl('div','ct-dialog-body');
+  close.type='button';close.setAttribute('aria-label','Close');close.addEventListener('click',()=>box.close());
+  const unitOf=()=>{const id=card.data.winnerUnitId;return id?card.units[id]||{name:'Military unit'}:null;};
+  const logo=btEl('span','ct-dialog-logo'),title=btEl('h3',''),fight=btEl('span','ct-dialog-fight');
+  fight.append(btFlag(card.data),btEl('span','','Fight for '+(card.data.countryName||'Unknown')));
+  names.append(btEl('small','','Mercenary contract'),title,fight);head.append(logo,names,close);
+
+  const verdict=btEl('strong','ct-verdict'),percent=btEl('b','ct-percent'),meter=btEl('div','ct-meter'),done=btEl('i'),maybe=btEl('i','is-maybe'),amount=btEl('span'),left=btEl('span');
+  meter.append(done,maybe);meter.setAttribute('role','progressbar');meter.setAttribute('aria-label','Contract damage');
+  const top=btEl('div','ct-progress-top'),foot=btEl('div','ct-progress-foot'),progress=btEl('section','ct-progress');
+  top.append(verdict,percent);foot.append(amount,left);progress.append(top,meter,foot);
+  const facts=btEl('div','ct-facts'),fact=label=>{const tile=btEl('div',''),value=btEl('b','');tile.append(value,btEl('span','',label));facts.append(tile);return value;};
+  const target=fact('Damage needed'),price=fact('Contract money'),rate=fact('per 1K damage'),started=fact('Started');
+  const people=btEl('section','ct-people'),rows=btEl('div',''),note=btEl('p','ct-note'),shown=new Map();
+  people.append(btEl('h4','','Damage by player'),rows);
+  body.append(progress,facts,people,note);box.append(head,body);
+
+  function person(row){
+    const el=btEl('a','ct-person'),who=btEl('div','ct-person-who'),value=btEl('div','ct-person-value'),damage=btEl('b',''),share=btEl('small',''),track=btEl('span','ct-person-track'),bar=btEl('i'),maybe=btEl('i','is-maybe');
+    el.href='/player?id='+encodeURIComponent(row.id);
+    el.addEventListener('click',event=>{if(event.metaKey||event.ctrlKey||event.shiftKey||event.button!==0)return;event.preventDefault();box.close();cgo(el.getAttribute('href'));window.scrollTo({top:0,behavior:'smooth'});});
+    who.append(btEl('strong','',row.username||'Player'),WarEraAssets.playerRank(row.level,row.militaryRank,{mini:true}));
+    value.append(damage,share);track.append(bar,maybe);el.append(avatarImg(row.avatarUrl,''),who,value,track);
+    return {el,damage,share,bar,maybe};
+  }
+  function drawTerms(){
+    const data=card.data,unit=unitOf(),best=data.bids.at(-1);
+    title.textContent=unit?unit.name:'No unit yet';
+    logo.replaceChildren(unit?avatarImg(unit.avatarUrl,''):btFlag(data));
+    target.textContent=formatWarDamage(data.minimumDamage);
+    price.textContent=ctMoney(best?best.payout:data.budget);rate.textContent=ctMoney(best?best.perK:data.perK);
+  }
+  function draw(contract){
+    const share=contract.target?Math.min(100,contract.damage/contract.target*100):0,extra=contract.target?Math.min(100-share,contract.possible/contract.target*100):0;
+    const [tone,text]=ctVerdict(contract,share),rest=Math.max(0,contract.target-contract.damage),whole=Math.floor(share);
+    progress.className='ct-progress '+tone;verdict.textContent=text;
+    percent.textContent=(extra>=1?'≥ ':'')+whole+'%';meter.setAttribute('aria-valuenow',whole);
+    done.style.width=share+'%';maybe.style.width=extra+'%';
+    amount.textContent=formatWarDamage(contract.damage)+' of '+formatWarDamage(contract.target);
+    left.textContent=rest?(extra>=1?'At most '+formatWarDamage(rest)+' left':formatWarDamage(rest)+' left'):'All damage done';
+    started.textContent=btAgo(contract.startedAt);
+    const part=value=>contract.target?Math.min(100,value/contract.target*100):0,sum=contract.fighters.reduce((total,row)=>total+row.damage,0);
+    const ids=new Set(contract.fighters.map(row=>row.id));shown.forEach((view,id)=>{if(!ids.has(id)){view.el.remove();shown.delete(id);}});
+    btPlace(rows,contract.fighters.map(row=>{
+      let view=shown.get(row.id);if(!view){view=person(row);shown.set(row.id,view);}
+      view.damage.textContent=row.damage?formatWarDamage(row.damage):'up to '+formatWarDamage(row.possible);
+      view.share.textContent=!row.damage?'':row.damage/sum<.01?'<1%':Math.round(row.damage/sum*100)+'%';
+      view.bar.style.width=part(row.damage)+'%';view.maybe.style.width=part(row.possible)+'%';return view.el;
+    }));
+    people.hidden=!contract.fighters.length;
+    note.textContent=contract.possible>0?'The striped part is damage by players who also fought before this contract. The game does not show how much of it counts.'
+      :!contract.fighters.length?'No damage in this contract yet.':contract.exact?'':'Worked out from the battle’s public numbers, so it can differ a little from the game.';
+  }
+  // A contract that no unit has taken has no damage to show.
+  function drawAuction(){
+    const data=card.data,open=data.status==='active';
+    progress.className='ct-progress'+(open?'':' is-off');people.hidden=true;meter.hidden=foot.hidden=true;percent.textContent='';
+    verdict.textContent=open?'Waiting for a unit':CT_ENDED[data.status]||'Closed';started.textContent='—';
+    note.textContent=open?'The damage counts once a unit wins this contract.':'No unit took this contract, so there is no damage to show.';
+  }
+  async function poll(){
+    if(!box.isConnected)return;
+    let wait=5000;
+    if(!document.hidden){
+      drawTerms();
+      if(card.data.status!=='won')drawAuction();
+      else try{
+        const response=await fetch('/api/combat-details?id='+encodeURIComponent(battleId)+'&view=contract&contract='+encodeURIComponent(card.data.id),{headers:{Accept:'application/json'}});
+        const data=await response.json();
+        if(!box.isConnected)return;
+        if(!response.ok)throw new Error(data.error);
+        box.dataset.loaded='1';meter.hidden=foot.hidden=false;draw(data.contract);
+        // The slower way of working it out is asked less often.
+        if(data.contract.state!=='active')wait=60000;else if(!data.contract.exact)wait=15000;
+      }catch{
+        if(!box.dataset.loaded){verdict.textContent='Contract data is unavailable right now.';people.hidden=true;}
+        wait=15000;
+      }
+    }
+    setTimeout(poll,wait);
+  }
+  verdict.textContent='Loading…';people.hidden=true;meter.hidden=foot.hidden=true;started.textContent='—';
+  document.body.append(box);box.setAttribute('aria-label','Mercenary contract');
+  const leave=()=>box.close();window.addEventListener('popstate',leave);
+  box.addEventListener('click',event=>{if(event.target===box)box.close();});
+  box.addEventListener('close',()=>{window.removeEventListener('popstate',leave);box.remove();});
+  box.showModal();poll();
+}
+
 function createContractsPanel(battle){
   // One column for each side, beside its own country. Both are filled from the same answer.
   const makeColumn=side=>{
@@ -568,11 +668,15 @@ function createContractsPanel(battle){
     const tags=[data.payerName?'Paid by '+data.payerName:'',data.professionalsOnly?'Professionals only':''].filter(Boolean);
     if(tags.length)card.append(btEl('small','ct-tags',tags.join(' · ')));
     const rows=btEl('div','ct-bids'),empty=btEl('p','ct-none','No bids yet');
-    card.append(rows,empty);
-    return {el:card,status,rows,empty,bids:new Map(),data};
+    const more=btEl('button','ct-more','Contract details');more.type='button';more.setAttribute('aria-haspopup','dialog');
+    card.append(rows,empty,more);
+    const view={el:card,status,rows,empty,bids:new Map(),data,units:{}};
+    // The whole card opens it, except the units, which are links to their own page.
+    card.addEventListener('click',event=>{if(!event.target.closest('a'))openContract(battle.id,view);});
+    return view;
   }
   function updateCard(card,data,units,animate){
-    card.data=data;
+    card.data=data;card.units=units;
     const open=data.status==='active';
     card.el.classList.toggle('is-open',open);
     card.el.classList.toggle('is-won',data.status==='won');

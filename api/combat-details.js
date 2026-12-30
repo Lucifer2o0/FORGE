@@ -1,6 +1,7 @@
 import { createAPIClient } from "@wareraprojects/api";
 import { cached, getAllCountries, getFinishedRound, HOUR, mapLimit, MINUTE, refuse } from "./_shared.js";
 import { loadBattleContracts } from "./_battle-contracts.js";
+import { loadContractProgress } from "./_contract-progress.js";
 import { getTeamFields, getTournament } from "./_tournament-team.js";
 
 const api = createAPIClient({
@@ -109,11 +110,24 @@ export default async function handler(req, res) {
     res.setHeader("Allow", "GET");
     return send(res, 405, { error: "Method not allowed." });
   }
-  if (refuse(req, res, { params: ["id", "view"] })) return;
+  if (refuse(req, res, { params: ["id", "view", "contract"] })) return;
 
   const battleId = typeof req.query?.id === "string" ? req.query.id.trim().toLowerCase() : "";
   if (!/^[a-f0-9]{24}$/i.test(battleId)) {
     return send(res, 400, { error: "Enter a valid 24-character WarEra battle ID." });
+  }
+
+  if (req.query.view === "contract") {
+    const contractId = typeof req.query.contract === "string" ? req.query.contract.trim().toLowerCase() : "";
+    if (!/^[a-f0-9]{24}$/.test(contractId)) return send(res, 400, { error: "Unknown contract." });
+    try {
+      const contract = await loadContractProgress(api, battleId, contractId, getPlayer);
+      return contract ? send(res, 200, { contract, fetchedAt: new Date().toISOString() }) : send(res, 404, { error: "Contract not found." });
+    } catch (error) {
+      if (Number(error?.data?.httpStatus ?? error?.cause?.status) === 429) return send(res, 429, { error: "WarEra API rate limit reached. Please wait and try again." });
+      console.error("FORGE contract lookup failed:", error?.message ?? error);
+      return send(res, 502, { error: "Contract data is temporarily unavailable." });
+    }
   }
 
   if (req.query.view !== undefined) {

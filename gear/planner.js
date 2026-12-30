@@ -212,7 +212,7 @@ function renderSkillPlan(plan, r, c){
   var pNow = profitOf(r, c).profit, pNew = profitOf(n, plan.c).profit;
   var dl = h('dl','sp-sum');
   var objName = { damage:'Best value score', maxdmg:'Max damage', profit:'Max profit', loot:'Max loot', dmgprofit:'Max damage for profit' }[c.objective] || 'Objective';
-  [[objName, c.objective === 'profit' ? '+' + eur(plan.v - plan.now) + ' more' : gain(plan.v, plan.now) + ' better'], [loot ? 'Cases' : 'Damage', loot ? f2(r.hits * c.p.lootChance / 100) + ' → ' + f2(n.hits * plan.p.lootChance / 100) + ' (' + gain(n.hits * plan.p.lootChance, r.hits * c.p.lootChance) + ')'
+  [[objName, c.objective === 'profit' ? '+' + eur(plan.v - plan.now) + ' more' : gain(plan.v, plan.now) + ' better'], [loot ? 'Cases' : 'Damage', loot ? f2(r.landed * c.p.lootChance / 100) + ' → ' + f2(n.landed * plan.p.lootChance / 100) + ' (' + gain(n.hits * plan.p.lootChance, r.hits * c.p.lootChance) + ')'
                                     : int(r.dmg) + ' → ' + int(n.dmg) + ' (' + gain(n.dmg, r.dmg) + ')'],
    ['Cost', eur(r.cost) + ' → ' + eur(n.cost)],
    ['Profit', (pNow >= 0 ? '+' : '') + eur(pNow) + ' → ' + (pNew >= 0 ? '+' : '') + eur(pNew)]]
@@ -336,7 +336,7 @@ function renderStatement(r, c){
 function renderPicks(r, c){
   var P = r.picks, loot = c.objective === 'loot', mx = P.max, va = P.value;
   var wrap = h('div','picks');
-  var sc = function(x){ return loot ? x.hits : x.dmg; };
+  var sc = function(x){ return loot ? x.landed : x.dmg; };
   var unit = loot ? 'hits' : 'damage';
   var perK = function(x){ return sc(x) > 0 ? x.cost / (sc(x) / 1000) : 0; };
   var same = mx === va || Math.abs(mx.cost - va.cost) < 1e-9;
@@ -389,7 +389,7 @@ function vsWorn(x, c){
 }
 function renderOptions(r, c){
   var P = r.picks, m = c.market, loot = c.objective === 'loot';
-  var sc = function(x){ return loot ? x.hits : x.dmg; };
+  var sc = function(x){ return loot ? x.landed : x.dmg; };
   var perK = function(x){ return sc(x) > 0 ? x.cost / (sc(x) / 1000) : 0; };
   var wrap = h('details','adv bo'); wrap.open = OPTIONS_OPEN;
   wrap.addEventListener('toggle', function(){ OPTIONS_OPEN = wrap.open; });

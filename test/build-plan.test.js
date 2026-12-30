@@ -76,3 +76,22 @@ test("mastery: one point per level past 50, 1, 2, 4 then 8 points on one skill, 
     else assert.ok(withPoints.fight.plan[key] > without.fight.plan[key], mode);
   }
 });
+
+test("a missed hit brings no case: cases follow Precision up to 100%, and Looter buys it", async () => {
+  const engine = page.GearEngine, sel = [null, null, null, null, null, null, null, "bread"];
+  const cases = precision => {
+    const c = { p: { attack: 100, precision, criticalChance: 0, criticalDamage: 100, armor: 0, dodge: 0, health: 100, hunger: 4, lootChance: 10 }, rank: 0, country: 0, pillMult: 1, pillFirst: 1, hours: 24, bounty: 0, market };
+    return engine.profitOf(engine.evalSel(...sel, c, true), c).cases;
+  };
+  assert.ok(Math.abs(cases(50) / cases(100) - 0.5) < 1e-9);assert.equal(cases(120), cases(100));
+  assert.ok((await page.bpPlan("looter", profile, { market, factories }, 200, {})).levels.precision > 0);
+});
+
+test("Looter: about the same profit, then the build with the most cases", async () => {
+  const strict = vm.createContext({ setTimeout });
+  for (const file of ["../gear/engine.js", "../token.js", "../company.js", "../build-plan.js"]) vm.runInContext(readFileSync(new URL(file, import.meta.url), "utf8").replace("BP_SAME_PROFIT=.01", "BP_SAME_PROFIT=0"), strict);
+  const plan = async context => (await context.bpPlan("looter", profile, { market, factories }, 120, {})).fight.plan;
+  const most = await plan(page), profit = await plan(strict);
+  assert.ok(most.cases > profit.cases, `${most.cases} cases, ${profit.cases} before`);
+  assert.ok(most.profit > profit.profit * 0.98, `${most.profit} profit, ${profit.profit} before`);
+});

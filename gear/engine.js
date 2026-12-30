@@ -242,26 +242,28 @@ function spoilsCurve(c){
   for (var i = 0; i < n; i++){ var d = Math.exp(lo + (hi - lo) * i / (n - 1)), sp = spoilsFor(d, c); pts.push([Math.log(d), sp ? sp.value : 0]); }
   return { lo:lo, step:(hi - lo) / (n - 1), pts:pts };
 }
-function profitFast(dmg, hits, cost, c){
+/* only hits that land roll for a case: `landed` is the hits minus the misses */
+function profitFast(dmg, landed, cost, c){
   var m = c.market, sp = 0, k = c.spoilsCurve;
   if (k && dmg > 0){ var x = (Math.log(dmg) - k.lo) / k.step, i = Math.max(0, Math.min(k.pts.length - 2, Math.floor(x))), t = Math.max(0, Math.min(1, x - i)); sp = k.pts[i][1] + (k.pts[i+1][1] - k.pts[i][1]) * t; }
-  var cases = (Number(m.case1) > 0 ? hits * c.p.lootChance / 100 * m.case1 : 0) + (Number(m.case2) > 0 ? hits * c.p.lootChance / 10000 * m.case2 : 0);
+  var cases = (Number(m.case1) > 0 ? landed * c.p.lootChance / 100 * m.case1 : 0) + (Number(m.case2) > 0 ? landed * c.p.lootChance / 10000 * m.case2 : 0);
   return sp + cases + (c.bounty > 0 ? dmg / 1000 * c.bounty : 0) - cost;
 }
 /* everything the build brings in during the window, minus what it wears out */
 function profitOf(r, c){
   var m = c.market, sp = spoilsFor(r.dmg, c);
-  var caseIn = (Number(m.case1) > 0 ? r.hits * c.p.lootChance / 100 * m.case1 : 0) + (Number(m.case2) > 0 ? r.hits * c.p.lootChance / 10000 * m.case2 : 0);
+  var caseIn = (Number(m.case1) > 0 ? r.landed * c.p.lootChance / 100 * m.case1 : 0) + (Number(m.case2) > 0 ? r.landed * c.p.lootChance / 10000 * m.case2 : 0);
   var bountyIn = c.bounty > 0 ? r.dmg / 1000 * c.bounty : 0;
   var spoils = sp ? sp.value : 0;
   return { spoils:spoils, spoilItems:sp ? sp.items : null, spoilsKnown:!!sp, cases:caseIn, casesKnown:Number(m.case1) > 0, bounty:bountyIn,
            income:spoils + caseIn + bountyIn, profit:spoils + caseIn + bountyIn - r.cost };
 }
 
+function landChance(p, gl){ return Math.min(p.precision + (gl ? gl.stat : 0), 100) / 100; }
 /* average damage of one hit before the ammo, pill, rank and country multipliers */
 function baseHit(p, w, h, gl){
   var prec = p.precision + (gl ? gl.stat : 0);
-  var hitP = Math.min(prec,100) / 100;
+  var hitP = landChance(p, gl);
   var attack = p.attack + (w ? w.attack : 0) + Math.max(0, prec - 100) * GAME.overflow;
   var cc = p.criticalChance + (w ? w.crit : 0);
   var critP = Math.min(cc,100) / 100;
@@ -271,7 +273,7 @@ function baseHit(p, w, h, gl){
 /* How far the damage of the starting bars swings with luck, as a share of it: 9 fights out of 10 end within ± this.
    The bars pay for a fixed number of hits that are not dodged, so dodges add free hits by chance, and each hit can miss or crit. */
 function burstSwing(p, w, h, gl, startHits, effD){
-  var hitP = Math.min(p.precision + (gl ? gl.stat : 0), 100) / 100, cc = p.criticalChance + (w ? w.crit : 0), critP = Math.min(cc, 100) / 100;
+  var hitP = landChance(p, gl), cc = p.criticalChance + (w ? w.crit : 0), critP = Math.min(cc, 100) / 100;
   var crit = 1 + (p.criticalDamage + (h ? h.stat : 0) + Math.max(0, cc - 100) * GAME.overflow) / 100;
   var mean = hitP * (1 - critP + critP * crit) + (1 - hitP) * GAME.missMult;
   var square = hitP * (1 - critP + critP * crit * crit) + (1 - hitP) * GAME.missMult * GAME.missMult;
@@ -291,7 +293,7 @@ function evalSel(w,h,gl,ch,pa,bo,am,fd,c,full){
   var startPool = p.health + p.hunger * heal;
   var regen = 1 + GAME.regenPerHour * c.hours;
   var startHits = startPool / hpLoss, hits = startHits * regen;
-  var dmg = hits * perHit;
+  var dmg = hits * perHit, landed = hits * landChance(p, gl);
 
   var wearW = hits * GAME.wear / 100, wearO = wearW * (1 - effD);
   var foodN = p.hunger * regen;
@@ -314,8 +316,8 @@ function evalSel(w,h,gl,ch,pa,bo,am,fd,c,full){
   /* the part of the up-front price that counts against the money limit (pill, ammo and food can be left out) */
   var upLimit = upfront - (c.limitAmmo === false ? upAmmo : 0) - (c.limitFood === false ? upFood : 0) - (c.limitPill === false ? cPill : 0);
 
-  if (!full){ R.dmg = dmg; R.cost = cost; R.hits = hits; R.upfront = upfront; R.upLimit = upLimit; R.wearO = wearO; return R; }
-  return { upfront:upfront, upLimit:upLimit, perHit:perHit, hits:hits, startHits:startHits, dmg:dmg, startDmg:startHits*perHit/c.pillMult*c.pillFirst, startSwing:burstSwing(p, w, h, gl, startHits, effD), cost:cost,
+  if (!full){ R.dmg = dmg; R.cost = cost; R.hits = hits; R.landed = landed; R.upfront = upfront; R.upLimit = upLimit; R.wearO = wearO; return R; }
+  return { upfront:upfront, upLimit:upLimit, perHit:perHit, hits:hits, landed:landed, startHits:startHits, dmg:dmg, startDmg:startHits*perHit/c.pillMult*c.pillFirst, startSwing:burstSwing(p, w, h, gl, startHits, effD), cost:cost,
            wearW:wearW, wearO:wearO, foodN:foodN, food:fd, ammo:am,
            cWeapon:cWeapon, cEquip:cEquip, cAmmo:cAmmo, cFood:cFood, cPill:cPill, cScrap:cScrap, effA:effA, effD:effD, A:A, D:D,
            mult:mult, ammoB:ammoB, sel:{ weapon:w, helmet:h, gloves:gl, chest:ch, pants:pa, boots:bo } };
@@ -386,19 +388,20 @@ function optimize(c){
   L.boots = stepFrontier(slotAll('boots'), function(b){ return softcap(c.p.dodge + st(b)); }, pr, netPrice);
   /* Weapon + helmet + gloves only change the damage per hit and the price. For each 1% step of damage per hit the
      cheapest sets are kept, with none and with the most dodge (dodge spares the helmet and gloves, not the weapon),
-     both up front and after scraps; so is the strongest set. Knives are apart: they fire no ammo. */
+     both up front and after scraps; so is the strongest set. Knives are apart: they fire no ammo. Sets that land more of
+     their hits are apart too: they bring more cases. */
   var dodgeMax = Math.max.apply(null, L.boots.map(function(b){ return softcap(c.p.dodge + st(b)); })), sets = {}, top = null;
   L.weapon.forEach(function(w){ L.helmet.forEach(function(he){ L.gloves.forEach(function(gl){
-    var hit = baseHit(c.p, w, he, gl), other = pr(he) + pr(gl), otherNet = netPrice(he) + netPrice(gl), wn = netPrice(w), wear = 1 - dodgeMax;
+    var hit = baseHit(c.p, w, he, gl), land = landChance(c.p, gl), other = pr(he) + pr(gl), otherNet = netPrice(he) + netPrice(gl), wn = netPrice(w), wear = 1 - dodgeMax;
     var costs = [pr(w) + other, pr(w) + wear * other, wn + otherNet, wn + wear * otherNet];
-    var key = (w && isKnife(w) ? 'k' : 'w') + Math.floor(Math.log(Math.max(hit, 1e-9)) / (c.hitStep || GAME.hitStep)), slot = sets[key] || (sets[key] = []);
-    for (var i = 0; i < 4; i++) if (!slot[i] || costs[i] < slot[i].costs[i] || (costs[i] === slot[i].costs[i] && hit > slot[i].hit)) slot[i] = { w:w, h:he, gl:gl, hit:hit, costs:costs };
-    if (!top || hit > top.hit || (hit === top.hit && costs[0] < top.costs[0])) top = { w:w, h:he, gl:gl, hit:hit, costs:costs };
+    var key = (w && isKnife(w) ? 'k' : 'w') + Math.floor(Math.log(Math.max(hit, 1e-9)) / (c.hitStep || GAME.hitStep)) + '/' + Math.floor(Math.log(Math.max(land, 1e-9)) / (c.hitStep || GAME.hitStep)), slot = sets[key] || (sets[key] = []);
+    for (var i = 0; i < 4; i++) if (!slot[i] || costs[i] < slot[i].costs[i] || (costs[i] === slot[i].costs[i] && hit > slot[i].hit)) slot[i] = { w:w, h:he, gl:gl, hit:hit, land:land, costs:costs };
+    if (!top || hit > top.hit || (hit === top.hit && costs[0] < top.costs[0])) top = { w:w, h:he, gl:gl, hit:hit, land:land, costs:costs };
   }); }); });
   var OFF = [];
   Object.keys(sets).reduce(function(all, k){ return all.concat(sets[k]); }, [top]).sort(function(a,b){ return b.hit - a.hit || a.costs[0] - b.costs[0]; })
     .forEach(function(x){
-      if (!OFF.some(function(y){ return (isKnife(y.w || {}) || !isKnife(x.w || {})) && y.costs.every(function(v, i){ return v <= x.costs[i] + 1e-9; }); })) OFF.push(x);
+      if (!OFF.some(function(y){ return (isKnife(y.w || {}) || !isKnife(x.w || {})) && y.land >= x.land && y.costs.every(function(v, i){ return v <= x.costs[i] + 1e-9; }); })) OFF.push(x);
     });
   var ammoAll = ['light','ammo','heavy'].filter(function(key){ return Number.isFinite(Number(c.market.ammo[key])) && Number(c.market.ammo[key]) > 0; });
   var ammoKeys = c.objective === 'maxdmg' ? ammoAll : ammoAll.filter(function(key){ return key === 'light'; });
@@ -420,7 +423,7 @@ function optimize(c){
       for (var ai = 0; ai < ams.length; ai++){ var am = ams[ai];
       for (var fi = 0; fi < foods.length; fi++){ var fd = foods[fi];
         evalSel(w,h,gl,ch,pa,bo,am,fd,c,false);
-        visit(loot ? R.hits : R.dmg, R.cost, [w,h,gl,ch,pa,bo,am,fd], R.upLimit, R);
+        visit(loot ? R.landed : R.dmg, R.cost, [w,h,gl,ch,pa,bo,am,fd], R.upLimit, R);
       }}
     }}}}
   }
@@ -449,7 +452,7 @@ function optimize(c){
     fitLimit = true;
     if (X.dmg > 0 && cost / (X.dmg / 1000) > maxPerK) return;
     if (X.wearO > maxSets) return;
-    var pf = profitFast(X.dmg, X.hits, cost, c);
+    var pf = profitFast(X.dmg, X.landed, cost, c);
     /* the strongest build (Max damage) ignores the loss limit; every other pick respects it */
     var eps = 1e-9 * Math.max(1, score);
     if (score > bestScore + eps || (Math.abs(score - bestScore) <= eps && cost < bestCost)){ bestScore = score; bestCost = cost; best = sel.slice(); bestDmg = X.dmg; bestPf = pf; }
@@ -487,7 +490,7 @@ function optimize(c){
       if (upfront > limit) return;
       if (X.dmg > 0 && cost / (X.dmg / 1000) > maxPerK) return;
       if (X.wearO > maxSets) return;
-      if (profitFast(X.dmg, X.hits, cost, c) < fl) return;
+      if (profitFast(X.dmg, X.landed, cost, c) < fl) return;
       var e = 1e-9 * Math.max(1, score);
       if (score > sBest + e || (Math.abs(score - sBest) <= e && cost < sCost)){ sBest = score; sCost = cost; scaled = sel.slice(); }
     });
@@ -514,8 +517,8 @@ function optimize(c){
   rows = rows.filter(function(r){ return Math.abs(r.cost - profitRes.cost) > 1e-9; });
   rows.push(valueRes); if (res !== valueRes) rows.push(res); if (Math.abs(profitRes.cost - valueRes.cost) > 1e-9 && Math.abs(profitRes.cost - res.cost) > 1e-9) rows.push(profitRes);
   rows.sort(function(a,b){ return a.cost - b.cost; });
-  var scoreOf = function(r){ return c.objective === 'loot' ? r.hits : r.dmg; };
-  var scoreR = function(r){ return buildScore(r.dmg, profitFast(r.dmg, r.hits, r.cost, c), r.cost, lambda); };
+  var scoreOf = function(r){ return c.objective === 'loot' ? r.landed : r.dmg; };
+  var scoreR = function(r){ return buildScore(r.dmg, profitFast(r.dmg, r.landed, r.cost, c), r.cost, lambda); };
   var maxValue = Math.max.apply(null, rows.concat([valueRes, res, profitRes]).map(scoreR)) || 1;
   rows.concat([valueRes, res, profitRes]).forEach(function(r){ r.valueIndex = Math.round(scoreR(r) / maxValue * 100); });
   res.picks = { max:res, value:valueRes, profit:profitRes, frontier:rows };
@@ -589,12 +592,12 @@ function skillsFor(setup, base, sel, c){
 function selOf(r){ return [r.sel.weapon, r.sel.helmet, r.sel.gloves, r.sel.chest, r.sel.pants, r.sel.boots, r.ammo, r.food]; }
 /* how good a build is for the chosen objective (the same order the search uses); -Infinity if it breaks a filter */
 function objScore(r, c, fast){
-  var pf = fast ? profitFast(r.dmg, r.hits, r.cost, c) : profitOf(r, c).profit, limitOk = !(c.limit > 0) || r.upfront <= c.limit;
+  var pf = fast ? profitFast(r.dmg, r.landed, r.cost, c) : profitOf(r, c).profit, limitOk = !(c.limit > 0) || r.upfront <= c.limit;
   if (!limitOk) return -Infinity;
   if (c.objective === 'maxdmg') return r.dmg;
   var minProfit = Number.isFinite(c.minProfit) ? c.minProfit : -Infinity;
   if (pf < minProfit) return -Infinity;
-  if (c.objective === 'loot') return r.hits * c.p.lootChance;
+  if (c.objective === 'loot') return r.landed * c.p.lootChance;
   if (c.objective === 'profit') return pf;
   if (c.objective === 'dmgprofit') return scaleOk(pf, c) ? r.dmg : -Infinity;
   var lambda = Number.isFinite(c.lambda) && c.lambda >= 0 ? c.lambda : GAME.scoreLambda;

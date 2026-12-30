@@ -3,6 +3,7 @@
 // Loaded before app.js; no page access here.
 
 const BP_ECO=['energy','production','companies','management'];
+const BP_SAME_PROFIT=.01;  // Looter: profits this close count as equal, more cases then win
 const BP_WORKER_BONUS=2;   // each Management point adds 2% to the output of your own workers
 
 function bpLevels(profile,key){
@@ -105,13 +106,14 @@ function bpSplit(setup,sel,c,tables){
   const zero=Object.fromEntries(setup.skills.map(s=>[s.f.key,s.opts[0]]));
   const cc={...c,p:{...c.p}};
   const run=pick=>{for(const s of setup.skills)cc.p[s.f.p]=(pick[s.f.key]||zero[s.f.key]).value+s.extra;return GearEngine.evalSel(...sel,cc,false);};
-  const table=(part,items,value)=>{
-    const key=part+parts[part].map(s=>s.extra)+items.map(item=>JSON.stringify(item)).join();
+  const table=(part,items,value,aim='')=>{
+    const key=part+aim+parts[part].map(s=>s.extra)+items.map(item=>JSON.stringify(item)).join();
     return tables[key]??=GearEngine.skillTable(parts[part],setup.pool,pick=>value(run(pick)));
   };
-  const damage=table('a',sel.slice(0,3),r=>r.dmg/r.hits),hits=table('s',[...sel.slice(3,6),sel[7]],r=>r.hits);
+  // Attack points buy damage, or Precision first: only hits that land bring cases.
+  const attacks=[table('a',sel.slice(0,3),r=>r.dmg/r.hits),table('a',sel.slice(0,3),r=>r.dmg*r.landed/r.hits**2,'both'),table('a',sel.slice(0,3),r=>r.landed/r.hits+1e-9*r.dmg/r.hits,'land')],hits=table('s',[...sel.slice(3,6),sel[7]],r=>r.hits);
   let best=null;
-  for(const loot of parts.l[0].opts)for(let points=0;points+loot.cost<=setup.pool;points++){
+  for(const loot of parts.l[0].opts)for(const damage of attacks)for(let points=0;points+loot.cost<=setup.pool;points++){
     const hit=damage[setup.pool-loot.cost-points],survive=hits[points];if(!hit||!survive)continue;   // too few points for the locked skills
     const pick={...hit.pick,...survive.pick,lootChance:loot};
     const result=run(pick),score=GearEngine.objScore(result,cc,true);
@@ -149,8 +151,8 @@ async function bpFight(mode,profile,market,pool,locked,masteryPoints){
     const aim={...base,...goal,market:coarse,hitStep:.1};
     bpSetMastery(setup,setup.lockedMastery);
     await bpPause();
-    const starts=mixes.map(sel=>bpSplit(setup,sel,aim,tables)).sort((a,b)=>b.score-a.score).slice(0,12);
-    let top=null;
+    const starts=mixes.map(sel=>bpSplit(setup,sel,aim,tables)).sort((a,b)=>b.score-a.score).slice(0,24);
+    let top=null;const found=[];
     for(const start of starts){
       let {sel,pick,score}=start,p;
       bpSetMastery(setup,setup.lockedMastery);
@@ -159,13 +161,17 @@ async function bpFight(mode,profile,market,pool,locked,masteryPoints){
         if(masteryPoints)bpClimbMastery(setup,pick,sel,aim,masteryPoints);
         ({pick,p}=GearEngine.climbSkills(setup,pick,sel,aim));
         const gear=search({...aim,p});
-        if(!top||gear.score>top.score)top={...gear,pick,p,mastery:setup.mastery};
+        const build={...gear,pick,p,mastery:setup.mastery};found.push(build);
+        if(!top||gear.score>top.score)top=build;
         if(!(gear.score>score+Math.abs(score)*1e-3))break;
         const next=bpSplit(setup,gear.sel,aim,tables);
         score=gear.score;sel=gear.sel;if(next.score>score)pick=next.pick;
       }
     }
-    return top;
+    if(mode!=='looter')return top;
+    // Looter: of the builds that earn about the same, the one that brings the most cases.
+    const cases=build=>build.result.landed*build.p.lootChance,near=top.score-Math.abs(top.score)*BP_SAME_PROFIT;
+    return found.filter(build=>build.score>=near).reduce((a,b)=>cases(b)>cases(a)?b:a);
   };
   let goal=mode==='war'?{objective:'dmgprofit',scaleRef:{floor:0}}:{objective:'profit'},found=await best(goal);
   if(!Number.isFinite(found.score)){

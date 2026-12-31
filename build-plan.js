@@ -88,101 +88,82 @@ function bpFightResult(result,c){
 }
 const bpPause=()=>new Promise(done=>setTimeout(done,0));   // lets the page draw between two searches
 
-// A few stat rolls of every item are enough while skills and gear are still moving; the last search uses them all.
-function bpCoarse(market){
-  const gear={};
-  for(const [slot,list] of Object.entries(market.gear)){
-    const rolls={};[...list].sort((a,b)=>a.price-b.price).forEach(item=>(rolls[item.id]??=[]).push(item));
-    gear[slot]=Object.values(rolls).flatMap(all=>all.length<6?all:[0,1,2,3,4].map(i=>all[Math.round(i*(all.length-1)/4)]));
-  }
-  return {...market,gear};
-}
-
-// The best skills for fixed gear: every split of the points between damage, survival and loot is tried, with the best
-// levels inside each part. The attack skills only depend on weapon, helmet and gloves and the survival skills only on
-// the rest, so `tables` keeps each part for the next set of gear.
-function bpSplit(setup,sel,c,tables){
-  const parts={a:[],s:[],l:[]};setup.skills.forEach(s=>parts[s.f.g].push(s));
-  const zero=Object.fromEntries(setup.skills.map(s=>[s.f.key,s.opts[0]]));
-  const cc={...c,p:{...c.p}};
-  const run=pick=>{for(const s of setup.skills)cc.p[s.f.p]=(pick[s.f.key]||zero[s.f.key]).value+s.extra;return GearEngine.evalSel(...sel,cc,false);};
-  const table=(part,items,value,aim='')=>{
-    const key=part+aim+parts[part].map(s=>s.extra)+items.map(item=>JSON.stringify(item)).join();
-    return tables[key]??=GearEngine.skillTable(parts[part],setup.pool,pick=>value(run(pick)));
+// The best build for a fight: skills, mastery, gear, food and factory points are searched together, because each changes
+// what the others are worth. A walk takes small random steps, and a worse step is taken less and less often. Most walks
+// start from nothing, the last ones from the best build so far. The random numbers are always the same ones, so the
+// same player gets the same build. test/build-plan.test.js checks it against every split of a small budget.
+// ecos: what points left for the factories bring in, [{cost,income}]. worth(result,profit,income,loot) scores a build,
+// heat is how much worth a walk may lose at first.
+const BP_WALKS=10,BP_STEPS=2e5;
+async function bpWalk(setup,c,masteryPoints,ecos,worth,heat,from){
+  let seed=1;const rnd=n=>{seed=Math.imul(seed^seed>>>15,1|seed)+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>7,61|seed)^seed;return ((t^t>>>14)>>>0)/4294967296*n;},int=n=>Math.floor(rnd(n));
+  const skills=setup.skills;
+  const lists=['weapon','helmet','gloves','chest','pants','boots'].map(slot=>c.market.gear[slot].length?[...c.market.gear[slot]].sort((a,b)=>a.price-b.price):[null]);
+  const foods=Object.keys(GearEngine.GAME.food).filter(code=>c.market.food[code]>0),free=skills.map((s,i)=>i).filter(i=>!skills[i].locked);
+  const cc={...c,objective:'profit',p:{...c.p}};
+  const selection=s=>{const items=s.gear.map((n,i)=>lists[i][n]);return [...items,items[0]&&!GearEngine.isKnife(items[0])?'light':null,foods[s.food]];};
+  const value=s=>{
+    skills.forEach((skill,i)=>{cc.p[skill.f.p]=skill.opts[s.level[i]].value+skill.fixed+s.mastery[i]*skill.step;});
+    const result=GearEngine.evalSel(...selection(s),cc,false);
+    return worth(result,GearEngine.objScore(result,cc,true),ecos[s.eco].income,cc.p.lootChance);
   };
-  // Attack points buy damage, or Precision first: only hits that land bring cases.
-  const attacks=[table('a',sel.slice(0,3),r=>r.dmg/r.hits),table('a',sel.slice(0,3),r=>r.dmg*r.landed/r.hits**2,'both'),table('a',sel.slice(0,3),r=>r.landed/r.hits+1e-9*r.dmg/r.hits,'land')],hits=table('s',[...sel.slice(3,6),sel[7]],r=>r.hits);
-  let best=null;
-  for(const loot of parts.l[0].opts)for(const damage of attacks)for(let points=0;points+loot.cost<=setup.pool;points++){
-    const hit=damage[setup.pool-loot.cost-points],survive=hits[points];if(!hit||!survive)continue;   // too few points for the locked skills
-    const pick={...hit.pick,...survive.pick,lootChance:loot};
-    const result=run(pick),score=GearEngine.objScore(result,cc,true);
-    if(!best||score>best.score)best={score,pick,sel};
+  const fits=s=>skills.reduce((sum,skill,i)=>sum+skill.opts[s.level[i]].cost,ecos[s.eco].cost)<=setup.pool&&s.mastery.reduce((sum,levels)=>sum+bpMasteryCost(levels),0)<=masteryPoints;
+  const nothing={level:skills.map(()=>0),mastery:skills.map(s=>setup.lockedMastery[s.f.key]),gear:lists.map(()=>0),food:0,eco:0};
+  nothing.value=value(nothing);
+  let top=from?{...from,value:value(from)}:nothing;
+  const done=()=>{
+    const pick=Object.fromEntries(skills.map((s,i)=>[s.f.key,s.opts[top.level[i]]])),mastery=Object.fromEntries(skills.map((s,i)=>[s.f.key,top.mastery[i]]));
+    value(top);const result=GearEngine.evalSel(...selection(top),cc,true);
+    return {state:top,pick,mastery,result,c:cc};
+  };
+  if(!free.length)return done();
+  for(let walk=from?BP_WALKS-2:0;walk<BP_WALKS;walk++){
+    const again=walk>=BP_WALKS-2,hot=again?heat/10:heat;
+    let now=again?top:nothing;
+    for(let i=0;i<BP_STEPS;i++){
+      if(i%2e4===0)await bpPause();
+      const next={level:[...now.level],mastery:[...now.mastery],gear:[...now.gear],food:now.food,eco:now.eco},kind=rnd(1);
+      const move=(list,n,max)=>{const at=free[int(free.length)];list[at]=Math.max(0,Math.min(max(at),list[at]+n));};
+      const last=at=>skills[at].opts.length-1;
+      if(kind<.5){move(next.level,1,last);if(rnd(1)<.8)move(next.level,rnd(1)<.2?-2:-1,last);if(rnd(1)<.3)move(next.level,rnd(1)<.5?1:-1,last);}
+      else if(kind<.6){move(next.mastery,1,()=>BP_MASTERY_MAX);for(let n=int(4);n>0;n--)move(next.mastery,-1,()=>BP_MASTERY_MAX);}
+      else if(kind<.63)next.food=int(foods.length);
+      else if(kind<.7){next.eco=int(ecos.length);move(next.level,rnd(1)<.5?1:-1,last);}
+      else{const slot=int(6),size=lists[slot].length;next.gear[slot]=rnd(1)<.3?int(size):Math.max(0,Math.min(size-1,next.gear[slot]+int(9)-4));}
+      if(!fits(next))continue;
+      next.value=value(next);
+      if(next.value>=now.value||rnd(1)<Math.exp((next.value-now.value)/(hot*(1-i/BP_STEPS)**3+1e-9)))now=next;
+      if(now.value>top.value)top=now;
+    }
   }
-  return best;
-}
-// One set of gear for every mix of rarities: weapon, helmet with gloves, and armor with boots.
-function bpMixes(market){
-  const typical=(slot,color)=>{const list=market.gear[slot].filter(item=>item.tier===color).sort((a,b)=>a.price-b.price);return list[list.length>>1];};
-  const colors=GearEngine.RARITY.map(rarity=>rarity.color),sets=slots=>colors.map(color=>slots.map(slot=>typical(slot,color))).filter(set=>set.every(Boolean));
-  const mixes=[];
-  for(const [weapon] of sets(['weapon']))for(const [helmet,gloves] of sets(['helmet','gloves']))for(const armor of sets(['chest','pants','boots']))
-    for(const food of Object.keys(GearEngine.GAME.food).filter(code=>market.food[code]>0))
-      mixes.push([weapon,helmet,gloves,...armor,GearEngine.isKnife(weapon)?null:'light',food]);
-  return mixes;
+  return done();
 }
 
-// Best fight skills and gear together. Every mix of rarities is tried first; the best few are then improved in turns:
-// the best gear for the skills, then the best skills for that gear, until nothing gets better.
-// Looter: the most profit. War: the most damage of the builds whose fights pay for themselves.
-async function bpFight(mode,profile,market,pool,locked,masteryPoints){
-  const player=GearEngine.normPlayer(profile),setup=bpFightSetup(profile,player,pool,locked),coarse=bpCoarse(market);
+// Best fight skills and gear together. Looter: the most profit. War: the most damage of the builds that do not make the
+// day lose money, with the factories and own work counted (ecos for the plan, ecoNow for the skills now).
+async function bpFight(mode,profile,market,pool,locked,masteryPoints,ecos,ecoNow){
+  const player=GearEngine.normPlayer(profile),setup=bpFightSetup(profile,player,pool,locked);
   const every=list=>Object.fromEntries(list.map(id=>[id,true]));
   const base=GearEngine.dayPlan({
     p:player.s,rank:(player.rankBonus||0)/100,country:0,bounty:0,pill:false,food:'auto',market,hitStep:.03,
-    use:every(GearEngine.SLOTS.map(slot=>slot.id)),rar:every(GearEngine.RARITY.map(rarity=>rarity.id)),scale:0,ecoNet:0
+    use:every(GearEngine.SLOTS.map(slot=>slot.id)),rar:every(GearEngine.RARITY.map(rarity=>rarity.id)),scale:0,ecoNet:0,daily:true
   });
-  const search=c=>{const result=GearEngine.optimize(c);return {c,result,sel:GearEngine.selOf(result),score:GearEngine.objScore(result,c,true)};};
   await bpPause();
-  const now=search({...base,objective:mode==='war'?'dmgprofit':'profit'});
+  const c={...base,...(mode==='war'?{objective:'dmgprofit',scaleRef:{floor:-ecoNow}}:{objective:'profit'})},now={c,result:GearEngine.optimize(c)};
   base.spoilsCurve=now.c.spoilsCurve;
-  const tables={},mixes=bpMixes(coarse);
-  const best=async goal=>{
-    const aim={...base,...goal,market:coarse,hitStep:.1};
-    bpSetMastery(setup,setup.lockedMastery);
-    await bpPause();
-    const starts=mixes.map(sel=>bpSplit(setup,sel,aim,tables)).sort((a,b)=>b.score-a.score).slice(0,24);
-    let top=null;const found=[];
-    for(const start of starts){
-      let {sel,pick,score}=start,p;
-      bpSetMastery(setup,setup.lockedMastery);
-      for(let round=0;round<5;round++){
-        await bpPause();
-        if(masteryPoints)bpClimbMastery(setup,pick,sel,aim,masteryPoints);
-        ({pick,p}=GearEngine.climbSkills(setup,pick,sel,aim));
-        const gear=search({...aim,p});
-        const build={...gear,pick,p,mastery:setup.mastery};found.push(build);
-        if(!top||gear.score>top.score)top=build;
-        if(!(gear.score>score+Math.abs(score)*1e-3))break;
-        const next=bpSplit(setup,gear.sel,aim,tables);
-        score=gear.score;sel=gear.sel;if(next.score>score)pick=next.pick;
-      }
-    }
-    if(mode!=='looter')return top;
+  const walk=(worth,heat,from)=>bpWalk(setup,base,masteryPoints,ecos,worth,heat,from);
+  let plan;
+  // A gold the day cannot pay weighs far more than the damage it buys, so only a player who loses in any case ends below 0.
+  if(mode==='war')plan=await walk((r,profit,income)=>r.dmg-5e3*Math.max(0,-income-profit),4e4);
+  else{
+    plan=await walk((r,profit)=>profit,50);
     // Looter: of the builds that earn about the same, the one that brings the most cases.
-    const cases=build=>build.result.landed*build.p.lootChance,near=top.score-Math.abs(top.score)*BP_SAME_PROFIT;
-    return found.filter(build=>build.score>=near).reduce((a,b)=>cases(b)>cases(a)?b:a);
-  };
-  let goal=mode==='war'?{objective:'dmgprofit',scaleRef:{floor:0}}:{objective:'profit'},found=await best(goal);
-  if(!Number.isFinite(found.score)){
-    // Fights that always cost money: the smallest loss instead.
-    goal={objective:'profit'};found=await best(goal);
+    const most=GearEngine.objScore(plan.result,plan.c,true),near=most-Math.abs(most)*BP_SAME_PROFIT;
+    plan=await walk((r,profit,income,loot)=>r.landed*loot/100-5*Math.max(0,near-profit),20,plan.state);
   }
-  await bpPause();
-  const plan=search({...base,...goal,p:found.p});
   return {
-    levels:Object.fromEntries(setup.skills.map(s=>[s.f.key,found.pick[s.f.key].level])),
-    spent:setup.skills.reduce((sum,s)=>sum+found.pick[s.f.key].cost,0),mastery:found.mastery,
+    levels:Object.fromEntries(setup.skills.map(s=>[s.f.key,plan.pick[s.f.key].level])),
+    spent:setup.skills.reduce((sum,s)=>sum+plan.pick[s.f.key].cost,0),mastery:plan.mastery,
     now:bpFightResult(now.result,now.c),plan:bpFightResult(plan.result,plan.c)
   };
 }
@@ -259,8 +240,14 @@ async function bpPlan(mode,profile,{market,factories},total,locked){
     if(masteryPool>eco.points){bpClimbMastery(setup,rest.pick,sel,day,masteryPool-eco.points);rest=GearEngine.skillsFor(setup,player.s,sel,day);}
     return {levels:{...Object.fromEntries(setup.skills.map(s=>[s.f.key,rest.pick[s.f.key].level])),...eco.levels},mastery:{...setup.mastery,...eco.mastery},eco:{now:eco.now,plan:eco.plan}};
   }
-  const fight=await bpFight(mode,profile,market,pool,locked,masteryPool);
+  // War: a few points in the factories can pay for more damage than they would do in the fight.
+  const ecos=[];
+  for(let cost=0;cost<=(mode==='war'?Math.min(pool,60):0);cost++){
+    const income=bpEco(profile,factories,cost,locked,0);
+    if(!ecos.length||income.plan.total>ecos.at(-1).income)ecos.push({cost:income.spent,income:income.plan.total});
+  }
+  const fight=await bpFight(mode,profile,market,pool,locked,masteryPool,ecos,bpEco(profile,factories,0,locked,0).now.total);
   // Points that would not help the fight go to the factories.
   const eco=bpEco(profile,factories,pool-fight.spent,locked,masteryPool-bpMasterySpent(fight.mastery));
-  return {levels:{...fight.levels,...eco.levels},mastery:{...fight.mastery,...eco.mastery},fight};
+  return {levels:{...fight.levels,...eco.levels},mastery:{...fight.mastery,...eco.mastery},fight,eco:{now:eco.now,plan:eco.plan}};
 }

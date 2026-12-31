@@ -802,6 +802,10 @@ button.eco-price-row:focus-visible{outline:2px solid var(--accent);outline-offse
 .build-goal-line b{font-size:15px;color:#e6d3b3}
 .build-goal-line span{font:13px 'IBM Plex Sans Arabic','Segoe UI',Tahoma,sans-serif;letter-spacing:0;color:#a89c88}
 .build-goal-line.is-main{border-color:#c8a57a}.build-goal-line.is-main b{font-size:20px}
+.build-gear-title{margin:18px 0 0;font:700 15px 'Cinzel',Georgia,serif;color:#e6d3b3}
+.build-gear{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;margin:10px 0 14px}
+.build-gear-item{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid #3a2f24;border-radius:7px;background:#0d0b09}
+.build-gear-item div{display:flex;flex-direction:column;gap:2px;font-size:13px;color:#a89c88}.build-gear-item strong{font-size:14px;color:#f2e8d5}
 
 /* War page: battle detail and battle list in the site's charcoal + antique bronze style.
    Attacker = bronze (--accent family), defender = copper, the same pairing the war bars use. */

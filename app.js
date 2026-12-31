@@ -1628,7 +1628,7 @@ function buildSkillPoints(level,key){const cost=buildSkillConfig(key)?.totalCost
 function buildSkillUnlocked(key,level){const need=buildSkillConfig(key)?.unlockAtLevel?.[level],have=Number(buildProfile?.level);return !Number.isFinite(need)||!Number.isFinite(have)||have>=need;}
 function cfmtSkill(v){return Number.isInteger(v)?String(v):String(Math.round(v*1000)/1000);}
 // What each direction aims for; the calculation is in build-plan.js.
-function buildModeNote(mode){return mode==='war'?'The most damage your fights can pay for: cases and war spoils cover the gear, ammo and food.':mode==='looter'?'The most money from wars. Damage does not matter here, only what you keep after the costs.':'The most money without fighting: your factories, your workers and your own work.';}
+function buildModeNote(mode){return mode==='war'?'The most damage without losing money over the day: cases, war spoils, your factories and your own work cover the gear, ammo and food.':mode==='looter'?'The most money from wars. Damage does not matter here, only what you keep after the costs.':'The most money without fighting: your factories, your workers and your own work.';}
 // armor / dodge reduction as the game shows it: points/(points+40) rounded to 2 decimals (82%)
 function softcap40(x){x=Math.max(0,Number(x)||0);return Math.round(x/(x+40)*100)/100;}
 function renderBuildStart(){buildProfile=null;renderPlayerGate('Type your WarEra username to load your skills.',loadBuildProfile);}
@@ -1841,12 +1841,13 @@ function renderBuildRecommendation(mode,result){
     const line=ce('div','build-goal-line'+(main?' is-main':'')),pct=main&&now>0?Math.round((plan/now-1)*100):null;
     line.append(ce('span','',label),ce('b','',cfmt(Math.round(now)||0)+' → '+cfmt(Math.round(plan)||0)+(pct===null?'':' ('+(pct>=0?'+':'')+pct+'%)')));section.append(line);
   });
+  if(result.fight)section.append(ce('h4','build-gear-title','Gear for this build'),buildGearList(result.fight.plan));
   const masteryPoints=bpMasteryPoints(p);
   if(masteryPoints)section.append(ce('p','build-note','The + after a level is mastery. This build uses '+bpMasterySpent(mastery)+' of '+masteryPoints+' mastery points. The first mastery level on a skill costs 1 point, the next ones 2, 4 and 8.'));
   const foot=document.createElement('p');foot.className='build-note';
 foot.textContent=mode==='eco'
     ?'An estimate for one day in gold: your skills now → this build. Factories count at the average price of the last 7 days, and only the ones you own. Energy is spent on your own work.'
-    :'An estimate for one day without a pill, in gold: your skills now → this build, each with its best gear at today’s prices. Bounties and country bonuses are not counted, so you may earn more.';
+    :'An estimate for a normal day without a pill, in gold: your skills now → this build, each with its best gear at today’s prices. It counts what 24 hours give back, not full health at the start. Bounties and country bonuses are not counted, so you may earn more.';
   section.append(foot);
   if(mode==='eco'&&result.hasFactories&&!result.workersKnown)section.append(ce('p','build-note','Your workers are not counted. Add your API token above to count them and their wages.'));
   if(mode!=='eco'&&!result.fight.plan.spoilsKnown)section.append(ce('p','build-note','War spoils did not load, so they are not counted.'));
@@ -1861,7 +1862,18 @@ function buildResultLines(mode,{fight,eco}){
     return [line('Profit per day','total',true),line('Your own work','work'),line('Factory engines','engines'),...(eco.now.workers||eco.plan.workers?[line('Workers and managers, after wages','workers')]:[]),line('Factories running','running')];
   }
   const line=(label,key,main)=>[label,fight.now[key],fight.plan[key],main],damage=line('Damage per day','damage',mode==='war'),profit=line('Profit from wars per day','profit',mode==='looter');
-  return [...(mode==='war'?[damage,profit]:[profit,damage]),line('Cases and war spoils','income'),line('Gear, ammo and food','cost')];
+  return [...(mode==='war'?[damage,profit]:[profit,damage]),line('Cases and war spoils','income'),line('Gear, ammo and food','cost'),...(mode==='war'&&eco.plan.total?[['Factories and your own work',eco.now.total,eco.plan.total]]:[])];
+}
+function buildGearList({sel,ammo,food}){
+  const box=ce('div','build-gear'),add=(code,name,stat,price)=>{
+    const item=ce('div','build-gear-item'),icon=window.WarEraAssets?.itemIcon(code,{size:'sm',title:false,alt:''}),text=ce('div');
+    if(icon)item.append(icon);
+    text.append(ce('strong','',name),ce('span','',stat));if(price)text.append(ce('span','',cfmt(price)+' gold'));item.append(text);box.append(item);
+  };
+  GearEngine.SLOTS.forEach(({id,label})=>{const item=sel[id];if(item)add(item.id,id==='weapon'?item.name:label,GearEngine.rarityOf(item.tier).label+' · '+GearEngine.STAT_TEXT[id](item),item.price);});
+  if(ammo)add({light:'lightAmmo',ammo:'ammo',heavy:'heavyAmmo'}[ammo],GearEngine.AMMO_NAME[ammo],'Ammo');
+  add(food,GearEngine.FOOD_NAME[food],'Food');
+  return box;
 }
 const form=document.querySelector('#player-search');
 const toast=document.querySelector('#toast');

@@ -291,7 +291,8 @@ function evalSel(w,h,gl,ch,pa,bo,am,fd,c,full){
   var hpLoss = Math.max(0.1, Math.floor(GAME.hitHp * (1 - effA) * 10 + 1e-9) / 10) * (1 - effD);
   var heal = GAME.food[fd] * p.health;
   var startPool = p.health + p.hunger * heal;
-  var regen = 1 + GAME.regenPerHour * c.hours;
+  /* c.daily: a day like every other, on what 24 hours give back, without a full bar at the start */
+  var regen = (c.daily ? 0 : 1) + GAME.regenPerHour * c.hours;
   var startHits = startPool / hpLoss, hits = startHits * regen;
   var dmg = hits * perHit, landed = hits * landChance(p, gl);
 

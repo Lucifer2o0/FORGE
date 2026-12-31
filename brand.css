@@ -1198,6 +1198,7 @@ footer{flex-wrap:wrap}
 .build-skill-mastery b{font-size:13px;line-height:1;color:#fff;font-variant-numeric:tabular-nums}
 .build-skill-area{scroll-margin-top:90px}
 .build-skill-name span{font-size:10px;color:#a89c88;margin-top:2px}
+.build-skill-name .build-skill-strategic{color:#8fd0e8}
 .build-skill-meter{grid-area:meter;display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:3px}
 .build-meter-segment{display:grid;place-items:center;height:30px;min-width:0;border-radius:4px;background:rgba(200,165,122,.08)}
 .build-meter-segment .build-skill-icon{display:none;font-size:15px;max-width:92%;color:var(--sk);filter:drop-shadow(1px 1px 0 rgba(0,0,0,.6))}

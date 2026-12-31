@@ -1754,6 +1754,7 @@ function renderBuildProfile(){
     subset.forEach(([key,label])=>{
       const skill=p.skills[key],card=document.createElement('article');card.className='build-skill-card';card.dataset.skill=key;
       const value=ce('b','build-skill-value'),name=ce('div','build-skill-name'),title=ce('strong','',label),mastery=ce('span','build-skill-mastery'),spent=ce('b');mastery.setAttribute('role','img');mastery.append(buildSkillIcon('mastery'),spent);title.append(mastery);name.append(title,ce('span','','PROFILE TOTAL '+(skill.total??'—')));
+      if(skill.strategic)name.append(ce('span','build-skill-strategic','+'+cfmtSkill(skill.strategic)+(BUILD_PERCENT.includes(key)?'%':'')+' FROM STRATEGIC RESOURCES'));
       const lock=ce('button','build-lock');lock.type='button';lock.setAttribute('aria-label','Lock '+label);
       lock.addEventListener('click',()=>{buildLocks[key]=!buildLocks[key];paintSkill();summary();});
       const meter=ce('div','build-skill-meter'),segments=[];meter.setAttribute('role','img');

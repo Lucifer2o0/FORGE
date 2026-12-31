@@ -1628,7 +1628,7 @@ function buildSkillPoints(level,key){const cost=buildSkillConfig(key)?.totalCost
 function buildSkillUnlocked(key,level){const need=buildSkillConfig(key)?.unlockAtLevel?.[level],have=Number(buildProfile?.level);return !Number.isFinite(need)||!Number.isFinite(have)||have>=need;}
 function cfmtSkill(v){return Number.isInteger(v)?String(v):String(Math.round(v*1000)/1000);}
 // What each direction aims for; the calculation is in build-plan.js.
-function buildModeNote(mode){return mode==='war'?'The most damage without losing money over the day: cases, war spoils, your factories and your own work cover the gear, ammo and food.':mode==='looter'?'The most money from wars. Damage does not matter here, only what you keep after the costs.':'The most money without fighting: your factories, your workers and your own work.';}
+function buildModeNote(mode){return mode==='war'?'The most damage without losing money over the day: cases, war spoils, your factories and your own work cover the gear, ammo and food.':mode==='looter'?'The most money in a day: wars first, plus your factories and your own work. Damage does not matter here.':'The most money without fighting: your factories, your workers and your own work.';}
 // armor / dodge reduction as the game shows it: points/(points+40) rounded to 2 decimals (82%)
 function softcap40(x){x=Math.max(0,Number(x)||0);return Math.round(x/(x+40)*100)/100;}
 function renderBuildStart(){buildProfile=null;renderPlayerGate('Type your WarEra username to load your skills.',loadBuildProfile);}
@@ -1722,7 +1722,7 @@ function renderBuildProfile(){
   const plan=document.createElement('aside');plan.className='build-plan-panel';
   const planTitle=document.createElement('h3');planTitle.textContent='BUILD DIRECTION';
   const modes=document.createElement('div');modes.className='build-mode-options';
-  [['war','WAR','Highest damage at the lowest cost'],['eco','ECO','Most money from factories and workers'],['looter','LOOTER','Most money from wars']].forEach(([value,labelText,desc])=>{
+  [['war','WAR','Highest damage at the lowest cost'],['eco','ECO','Most money from factories and workers'],['looter','LOOTER','Most money in a day, mainly from wars']].forEach(([value,labelText,desc])=>{
     const label=document.createElement('label');label.className='build-mode-option';
     const radio=document.createElement('input');radio.type='radio';radio.name='build-mode';radio.value=value;radio.checked=value==='war';
     const body=document.createElement('span');body.className='build-mode-copy';const strong=document.createElement('b');strong.textContent=labelText;const small=document.createElement('small');small.textContent=desc;body.append(strong,small);label.append(radio,body);modes.append(label);
@@ -1862,8 +1862,8 @@ function buildResultLines(mode,{fight,eco}){
     const line=(label,key,main)=>[label,eco.now[key],eco.plan[key],main];
     return [line('Profit per day','total',true),line('Your own work','work'),line('Factory engines','engines'),...(eco.now.workers||eco.plan.workers?[line('Workers and managers, after wages','workers')]:[]),line('Factories running','running')];
   }
-  const line=(label,key,main)=>[label,fight.now[key],fight.plan[key],main],damage=line('Damage per day','damage',mode==='war'),profit=line('Profit from wars per day','profit',mode==='looter');
-  return [...(mode==='war'?[damage,profit]:[profit,damage]),line('Cases and war spoils','income'),line('Gear, ammo and food','cost'),...(mode==='war'&&eco.plan.total?[['Factories and your own work',eco.now.total,eco.plan.total]]:[])];
+  const line=(label,key,main)=>[label,fight.now[key],fight.plan[key],main],damage=line('Damage per day','damage',mode==='war'),profit=line('Profit from wars per day','profit');
+  return [...(mode==='war'?[damage,profit]:[['Profit per day',fight.now.profit+eco.now.total,fight.plan.profit+eco.plan.total,true],profit,damage]),line('Cases and war spoils','income'),line('Gear, ammo and food','cost'),...(eco.plan.total?[['Factories and your own work',eco.now.total,eco.plan.total]]:[])];
 }
 function buildGearList({sel,ammo,food}){
   const box=ce('div','build-gear'),add=(code,name,stat,price)=>{

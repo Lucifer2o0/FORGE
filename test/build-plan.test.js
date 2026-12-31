@@ -88,12 +88,18 @@ test("a missed hit brings no case: cases follow Precision up to 100%, and Looter
   assert.ok((await page.bpPlan("looter", profile, { market, factories }, 200, {})).levels.precision > 0);
 });
 
-test("Looter: about the same profit, then the build with the most cases", async () => {
+test("Looter: the most profit of the whole day, so the factories get points too", async () => {
   const strict = load(code => code.replace("BP_SAME_PROFIT=.01", "BP_SAME_PROFIT=0"));
-  const plan = async context => (await context.bpPlan("looter", profile, { market, factories }, 120, {})).fight.plan;
-  const most = await plan(page), profit = await plan(strict);
-  assert.ok(most.cases > profit.cases, `${most.cases} cases, ${profit.cases} before`);
-  assert.ok(most.profit > profit.profit * 0.98, `${most.profit} profit, ${profit.profit} before`);
+  const plan = context => context.bpPlan("looter", profile, { market, factories }, 120, {}), day = build => build.fight.plan.profit + build.eco.plan.total;
+  const close = await plan(page), most = await plan(strict);
+  assert.ok(close.levels.companies > 0);
+  assert.ok(close.eco.plan.total >= most.eco.plan.total && day(close) > day(most) * 0.98, `${day(close)} a day, at most ${day(most)}`);
+});
+
+test("every fight skill locked: the gear is still chosen", async () => {
+  const locked = Object.fromEntries(["attack", "precision", "criticalChance", "criticalDamages", "armor", "dodge", "health", "hunger", "lootChance"].map(key => [key, { level: 2 }]));
+  const { fight } = await page.bpPlan("looter", profile, { market: { ...market, case1: 12 }, factories }, 80, locked);
+  assert.ok(Object.values(fight.plan.sel).some(item => !item.id.endsWith("1") && item.id !== "knife"), JSON.stringify(fight.plan.sel));
 });
 
 test("/build counts a normal day: what 24 hours give back, without a full bar at the start", () => {

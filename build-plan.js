@@ -3,7 +3,7 @@
 // Loaded before app.js; no page access here.
 
 const BP_ECO=['energy','production','companies','management'];
-const BP_SAME_PROFIT=.01;  // Looter: profits this close count as equal, more cases then win
+const BP_SAME_PROFIT=.01;  // Looter: profits this close count as equal, more income from the factories then wins
 const BP_WORKER_BONUS=2;   // each Management point adds 2% to the output of your own workers
 
 function bpLevels(profile,key){
@@ -92,7 +92,7 @@ const bpPause=()=>new Promise(done=>setTimeout(done,0));   // lets the page draw
 // what the others are worth. A walk takes small random steps, and a worse step is taken less and less often. Most walks
 // start from nothing, the last ones from the best build so far. The random numbers are always the same ones, so the
 // same player gets the same build. test/build-plan.test.js checks it against every split of a small budget.
-// ecos: what points left for the factories bring in, [{cost,income}]. worth(result,profit,income,loot) scores a build,
+// ecos: what points left for the factories bring in, [{cost,income}]. worth(result,profit,income) scores a build,
 // heat is how much worth a walk may lose at first.
 const BP_WALKS=10,BP_STEPS=2e5;
 async function bpWalk(setup,c,masteryPoints,ecos,worth,heat,from){
@@ -105,7 +105,7 @@ async function bpWalk(setup,c,masteryPoints,ecos,worth,heat,from){
   const value=s=>{
     skills.forEach((skill,i)=>{cc.p[skill.f.p]=skill.opts[s.level[i]].value+skill.fixed+s.mastery[i]*skill.step;});
     const result=GearEngine.evalSel(...selection(s),cc,false);
-    return worth(result,GearEngine.objScore(result,cc,true),ecos[s.eco].income,cc.p.lootChance);
+    return worth(result,GearEngine.objScore(result,cc,true),ecos[s.eco].income);
   };
   const fits=s=>skills.reduce((sum,skill,i)=>sum+skill.opts[s.level[i]].cost,ecos[s.eco].cost)<=setup.pool&&s.mastery.reduce((sum,levels)=>sum+bpMasteryCost(levels),0)<=masteryPoints;
   const nothing={level:skills.map(()=>0),mastery:skills.map(s=>setup.lockedMastery[s.f.key]),gear:lists.map(()=>0),food:0,eco:0};
@@ -116,14 +116,13 @@ async function bpWalk(setup,c,masteryPoints,ecos,worth,heat,from){
     value(top);const result=GearEngine.evalSel(...selection(top),cc,true);
     return {state:top,pick,mastery,result,c:cc};
   };
-  if(!free.length)return done();
   for(let walk=from?BP_WALKS-2:0;walk<BP_WALKS;walk++){
     const again=walk>=BP_WALKS-2,hot=again?heat/10:heat;
     let now=again?top:nothing;
     for(let i=0;i<BP_STEPS;i++){
       if(i%2e4===0)await bpPause();
       const next={level:[...now.level],mastery:[...now.mastery],gear:[...now.gear],food:now.food,eco:now.eco},kind=rnd(1);
-      const move=(list,n,max)=>{const at=free[int(free.length)];list[at]=Math.max(0,Math.min(max(at),list[at]+n));};
+      const move=(list,n,max)=>{const at=free[int(free.length)];if(at===undefined)return;list[at]=Math.max(0,Math.min(max(at),list[at]+n));};
       const last=at=>skills[at].opts.length-1;
       if(kind<.5){move(next.level,1,last);if(rnd(1)<.8)move(next.level,rnd(1)<.2?-2:-1,last);if(rnd(1)<.3)move(next.level,rnd(1)<.5?1:-1,last);}
       else if(kind<.6){move(next.mastery,1,()=>BP_MASTERY_MAX);for(let n=int(4);n>0;n--)move(next.mastery,-1,()=>BP_MASTERY_MAX);}
@@ -139,7 +138,7 @@ async function bpWalk(setup,c,masteryPoints,ecos,worth,heat,from){
   return done();
 }
 
-// Best fight skills and gear together. Looter: the most profit. War: the most damage of the builds that do not make the
+// Best fight skills and gear together. Looter: the most profit over the day, factories and own work included. War: the most damage of the builds that do not make the
 // day lose money, with the factories and own work counted (ecos for the plan, ecoNow for the skills now).
 async function bpFight(mode,profile,market,pool,locked,masteryPoints,ecos,ecoNow){
   const player=GearEngine.normPlayer(profile),setup=bpFightSetup(profile,player,pool,locked);
@@ -156,10 +155,11 @@ async function bpFight(mode,profile,market,pool,locked,masteryPoints,ecos,ecoNow
   // A gold the day cannot pay weighs far more than the damage it buys, so only a player who loses in any case ends below 0.
   if(mode==='war')plan=await walk((r,profit,income)=>r.dmg-5e3*Math.max(0,-income-profit),4e4);
   else{
-    plan=await walk((r,profit)=>profit,50);
-    // Looter: of the builds that earn about the same, the one that brings the most cases.
-    const most=GearEngine.objScore(plan.result,plan.c,true),near=most-Math.abs(most)*BP_SAME_PROFIT;
-    plan=await walk((r,profit,income,loot)=>r.landed*loot/100-5*Math.max(0,near-profit),20,plan.state);
+    plan=await walk((r,profit,income)=>profit+income,50);
+    // Looter: of the builds that earn about the same, the one that gets the most from factories and own work: it is
+    // sure money, and real looters keep Companies at 2 to 4.
+    const most=GearEngine.objScore(plan.result,plan.c,true)+ecos[plan.state.eco].income,near=most-Math.abs(most)*BP_SAME_PROFIT;
+    plan=await walk((r,profit,income)=>profit+2*income-5*Math.max(0,near-profit-income),20,plan.state);
   }
   return {
     levels:Object.fromEntries(setup.skills.map(s=>[s.f.key,plan.pick[s.f.key].level])),
@@ -240,9 +240,9 @@ async function bpPlan(mode,profile,{market,factories},total,locked){
     if(masteryPool>eco.points){bpClimbMastery(setup,rest.pick,sel,day,masteryPool-eco.points);rest=GearEngine.skillsFor(setup,player.s,sel,day);}
     return {levels:{...Object.fromEntries(setup.skills.map(s=>[s.f.key,rest.pick[s.f.key].level])),...eco.levels},mastery:{...setup.mastery,...eco.mastery},eco:{now:eco.now,plan:eco.plan}};
   }
-  // War: a few points in the factories can pay for more damage than they would do in the fight.
+  // Every useful number of points for the factories and what it brings in: it adds to a Looter's profit and pays for War damage.
   const ecos=[];
-  for(let cost=0;cost<=(mode==='war'?Math.min(pool,60):0);cost++){
+  for(let cost=0;cost<=pool;cost++){
     const income=bpEco(profile,factories,cost,locked,0);
     if(!ecos.length||income.plan.total>ecos.at(-1).income)ecos.push({cost:income.spent,income:income.plan.total});
   }

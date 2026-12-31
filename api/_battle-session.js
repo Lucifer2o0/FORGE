@@ -1,7 +1,7 @@
 import { cached, getAllCountries, getGameConfig, HOUR, mapLimit, MINUTE } from "./_shared.js";
 import { getTeamFields } from "./_tournament-team.js";
 
-// What one player did in the last 24 hours and during their last pill.
+// What one player did today and during their last pill.
 //
 // WarEra has no list of a player's hits by time, so this adds up what it does have:
 //   battleLootSummary: damage and rewards of one player in one battle; it is created at their first hit there
@@ -36,6 +36,13 @@ export function damageCeiling(total, history, from) {
   const day = iso(from).slice(0, 10);
   const before = history.filter(row => row?.day < day && Number.isFinite(row.value)).at(-1);
   return before && Number.isFinite(total) ? Math.max(0, total - before.value) : null;
+}
+
+// How much the player's whole wealth (coins, items, gear and factories at market price) changed since the end of
+// yesterday, UTC. The game saves it once a day, so no other window can have it. null when yesterday is not saved.
+export function wealthToday(now, history, today) {
+  const yesterday = iso(Date.parse(today) - DAY).slice(0, 10), before = history.find(row => row?.day === yesterday)?.value;
+  return Number.isFinite(now) && Number.isFinite(before) ? now - before : null;
 }
 
 // fights: [{ battle, parts: [{ first, last, damage }] }], one part for each round or for the whole battle.
@@ -126,19 +133,21 @@ function rewards(summary) {
 
 export async function loadBattleSession(api, userId) {
   const now = Date.now(), dayStart = now - DAY;
-  const [user, skills, equipment, config, history, battles, countries] = await Promise.all([
+  const [user, skills, equipment, config, history, wealth, battles, countries] = await Promise.all([
     api.user.getUserLite({ userId }),
     api.user.getUserSkills({ userId }).catch(() => null),
     api.inventory.fetchCurrentEquipment({ userId }).catch(() => null),
     getGameConfig(api),
     api.rankingSnapshot.getHistory({ entityId: userId, rankingType: "userDamages", range: "7d" }).catch(() => []),
+    api.rankingSnapshot.getHistory({ entityId: userId, rankingType: "userWealth", range: "7d" }).catch(() => []),
     recentBattles(api, dayStart),
     getAllCountries(api).catch(() => [])
   ]);
   if (!user) return null;
 
   const pill = pillWindow(user.buffs, config?.items?.cocain?.flatStats, now);
-  const windows = { day: { from: dayStart, to: now }, ...(pill ? { pill } : {}) };
+  const today = iso(now).slice(0, 10);
+  const windows = { today: { from: Date.parse(today), to: now }, ...(pill ? { pill } : {}) };
 
   // Asked together, these go out as one batch, which WarEra counts as one request.
   let failed = 0;
@@ -160,7 +169,6 @@ export async function loadBattleSession(api, userId) {
 
   const total = Number.isFinite(user.stats?.damagesCount) ? user.stats.damagesCount : null;
   const days = Array.isArray(history) ? history : [];
-  const today = iso(now).slice(0, 10);
   const daily = days.slice(1).map((row, index) => ({ day: row.day, damage: Math.max(0, row.value - days[index].value) }));
   if (total !== null && days.length && days.at(-1).day < today) daily.push({ day: today, damage: Math.max(0, total - days.at(-1).value) });
 
@@ -170,6 +178,7 @@ export async function loadBattleSession(api, userId) {
     windows: Object.fromEntries(Object.entries(windows).map(([key, window]) => [key, {
       ...sumWindow(fights, window, damageCeiling(total, days, window.from)),
       from: iso(window.from), to: iso(window.to),
+      ...(key === "today" ? { wealth: wealthToday(user.rankings?.userWealth?.value, Array.isArray(wealth) ? wealth : [], today) } : {}),
       ...(window.state ? { state: window.state, until: iso(window.until) } : {})
     }])),
     health: bar(skills?.skills?.health),

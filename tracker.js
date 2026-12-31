@@ -1,4 +1,4 @@
-// Damage Tracker (/tracker): what one player did in the last 24 hours or during their pill.
+// Damage Tracker (/tracker): what one player did today or during their pill.
 // Loaded before app.js; uses its helpers (ce, avatarImg, viewId…) when a page opens.
 
 const TR_REFRESH=60000;
@@ -26,7 +26,8 @@ function trResult(data,current,market,food,company=null){
   earned.push(['Bounty and contracts',sum(battle=>battle.gold)]);
   earned.push(['Cases',used(sum(battle=>battle.case1),'case1','Cases')+used(sum(battle=>battle.case2),'case2','Elite cases')]);
   earned.push(['Items won',sum(battle=>battle.items.reduce((total,item)=>total+price(trPrice(item,market),'Some items won'),0))]);
-  if(data.windows.pill)spent.push(['Pill',product('cocain','Pill')]);
+  // A pill taken before this window was paid for before it.
+  if(data.windows.pill&&new Date(data.windows.pill.from)>=new Date(current.from))spent.push(['Pill',product('cocain','Pill')]);
   if(gear&&hits){
     if(gear.ammo)spent.push(['Ammo',used(hits,gear.ammo,'Ammo')]);
     // Each hit takes 1% of the weapon, and 1% of the rest when it is not dodged. Worn-out pieces give scraps back.
@@ -51,7 +52,14 @@ function trResult(data,current,market,food,company=null){
     // Wages can be higher than the income: then the factories are a cost.
     if(factories<0)spent.push(['Factories, after wages',-factories]);else earned.push(['Factories',factories]);
   }
-  return {fight,factories,earned,spent,income:total(earned),cost:total(spent),net:total(earned)-total(spent),missing:[...missing],gearKnown:Boolean(gear)};
+  // Today the game's own count of the player's wealth gives the real total. What the lines above do not explain is
+  // everything else: own work, missions, trades, gifts, and the error of the estimates.
+  let other=null;
+  if(Number.isFinite(current.wealth)){
+    other=current.wealth-total(earned)+total(spent);
+    if(other<0)spent.push(['Everything else',-other]);else earned.push(['Everything else',other]);
+  }
+  return {fight,factories,other,earned,spent,income:total(earned),cost:total(spent),net:total(earned)-total(spent),missing:[...missing],gearKnown:Boolean(gear)};
 }
 
 /* ---------- Page ---------- */
@@ -94,8 +102,8 @@ async function loadTracker(id){
       const response=await fetch('/api/war-overview?view=session&user='+encodeURIComponent(id),{headers:{Accept:'application/json'}});
       const data=await response.json();if(view!==viewId)return;if(!response.ok)throw new Error(data.error||'Could not load your damage.');
       username=data.player.username;if(first)savePlayer({id,username});
-      // A pill that has ended since the last refresh leaves only the 24 hours.
-      if(!data.windows[choice])choice=data.windows.pill?'pill':'day';
+      // A pill that has ended since the last refresh leaves today.
+      if(!data.windows[choice])choice='today';
       const draw=key=>{
         const focused=document.activeElement;choice=key;renderTracker(data,market,company,tokens.node,key,draw);
         if(tokens.node.contains(focused))focused.focus({preventScroll:true});
@@ -120,7 +128,7 @@ function renderTracker(data,market,company,tokenNode,key,draw){
   head.append(identity,coButton('build-change-player','CHANGE PLAYER',()=>cgo('/tracker')));
 
   const tabs=ce('div','tr-tabs');tabs.setAttribute('role','group');tabs.setAttribute('aria-label','Time to count');
-  [['pill',pill?.state==='debuff'?'Last pill':'This pill'],['day','Last 24 hours']].forEach(([name,label])=>{
+  [['today','Today'],['pill',pill?.state==='debuff'?'Last pill':'This pill']].forEach(([name,label])=>{
     const button=coButton('tr-tab',label,()=>draw(name));button.dataset.window=name;button.setAttribute('aria-pressed',String(name===key));
     if(!windows[name]){button.disabled=true;button.title='No pill in use right now';}
     tabs.append(button);
@@ -160,19 +168,19 @@ function trTitle(text,icon){const title=ce('h3','co-title'),picture=ce('span','n
 // Profit or loss of the chosen time, with every part of it.
 function trReport(data,market,company,tokenNode,key,redraw){
   const current=data.windows[key],over=key==='pill'&&current.state==='debuff',box=ce('section','tr-report co-card');
-  const title=trTitle(over?'Pill report':key==='pill'?'This pill so far':'Profit and loss','war');
+  const title=trTitle(over?'Pill report':key==='pill'?'This pill so far':key==='today'&&Number.isFinite(current.wealth)?'Everything today':'Profit and loss','war');
   if(market===undefined||company===undefined){box.append(title,ce('p','tr-empty','Counting your profit…'));return box;}
   if(!market){box.append(title,ce('p','tr-empty','Prices are unavailable right now, so profit cannot be counted. Try again later.'));return box;}
   let food='steak';try{food=localStorage.getItem('sheikhdom.food')||food;}catch{/* private mode */}
   if(food!=='none'&&!TR_FOODS[food])food='steak';
   const result=trResult(data,current,market,food,company),net=Math.round(result.net),loss=net<0;
   // Within 10% the estimated costs can flip the answer.
-  const close=Math.abs(net)<=Math.max(result.income,result.cost)*.1;
-  if(!close)box.classList.add(loss?'is-loss-card':'is-gain-card');
+  const real=result.other!==null,close=!real&&Math.abs(net)<=Math.max(result.income,result.cost)*.1;
+  if(!close&&net)box.classList.add(loss?'is-loss-card':'is-gain-card');
   const verdict=ce('div','tr-verdict'),lines=ce('div','tr-lines');
-  verdict.append(title,ce('p','tr-word',close?'Too close to call, about '+(loss?'down':'up'):loss?'You lost about':'You made a profit of about'),ce('strong','tr-net',cfmt(Math.abs(net))+' gold'),
+  verdict.append(title,ce('p','tr-word',real?(loss?'Your wealth is down':'Your wealth is up'):close?'Too close to call, about '+(loss?'down':'up'):loss?'You lost about':'You made a profit of about'),ce('strong','tr-net',cfmt(Math.abs(net))+' gold'),
     ce('p','tr-when','Earned '+cfmt(Math.round(result.income))+', spent '+cfmt(Math.round(result.cost))));
-  if(result.factories!==null)verdict.append(ce('p','tr-when','Fighting '+coSigned(result.fight,0)+', factories '+coSigned(result.factories,0)));
+  if(result.factories!==null)verdict.append(ce('p','tr-when','Fighting '+coSigned(result.fight,0)+', factories '+coSigned(result.factories,0)+(real?', everything else '+coSigned(result.other,0):'')));
   const live=current.battles.filter(row=>row.battle.isActive).length;
   if(live)verdict.append(ce('p','tr-when',(live===1?'1 battle is':live+' battles are')+' still live, so you may win more items.'));
   [['Earned',result.earned,result.income],['Spent',result.spent,result.cost]].forEach(([name,list,total])=>{
@@ -183,7 +191,14 @@ function trReport(data,market,company,tokenNode,key,redraw){
   [...Object.entries(TR_FOODS).map(([code,[name]])=>[code,name]),['none','No food']].forEach(([code,name])=>{const option=ce('option','',name);option.value=code;option.selected=code===food;select.append(option);});
   select.addEventListener('change',()=>{try{localStorage.setItem('sheikhdom.food',select.value);}catch{/* private mode */}redraw();});
   pick.append(select);
-  box.append(verdict,lines,pick,coNote('An estimate. Earned items and cases are counted at today’s market price. Ammo, gear wear and food are worked out from your hits and the gear you wear now, because the game does not show what you really used.'));
+  box.append(verdict,lines,pick);
+  if(real){
+    const link=ce('a','','See every day');link.href='/player?id='+encodeURIComponent(data.player.id);
+    link.addEventListener('click',event=>{if(!isPlainClick(event))return;event.preventDefault();cgo(link.getAttribute('href'));window.scrollTo({top:0});});
+    box.append(coNote('The total is the game’s own count: how much your coins, items, gear and factories changed in value today. When market prices move it changes too, even if you did nothing. The game does not refresh it every minute. ',link),
+      coNote('Everything else: your own work, missions, market trades, gifts, changes in market prices and any other gold in or out. They are counted together, not one by one.'));
+  }else box.append(coNote(key==='today'?'Your wealth did not load, so only fighting and factories are counted.':'Only fighting and factories are counted here, because the game saves your wealth once a day. Press Today to count everything.'));
+  box.append(coNote('Fighting is an estimate. Earned items and cases are counted at today’s market price. Ammo, gear wear and food are worked out from your hits and the gear you wear now, because the game does not show what you really used.'));
   if(!company)box.append(coNote('Your factories did not load, so they are not counted.'));
   else if(company.factories.length&&company.workers!=='ok')box.append(coNote('Factories: only the engines are counted. Add your API token to count your workers and their wages.'));
   if(!result.gearKnown)box.append(coNote('Your gear did not load, so its cost is not counted.'));

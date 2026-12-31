@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { damageCeiling, pillWindow, sumWindow } from "../api/_battle-session.js";
+import { damageCeiling, pillWindow, sumWindow, wealthToday } from "../api/_battle-session.js";
 
 const HOUR = 3600000, now = Date.parse("2026-12-27T10:00:00Z");
 const at = hours => new Date(now + hours * HOUR).toISOString();
@@ -35,4 +35,11 @@ test("damage ceiling uses the last day before the window", () => {
   assert.equal(damageCeiling(170, history, Date.parse("2026-12-26T12:00:00Z")), 70);
   assert.equal(damageCeiling(170, history, Date.parse("2026-12-27T01:00:00Z")), 20);
   assert.equal(damageCeiling(170, [], now), null);
+});
+
+test("wealth is compared with yesterday only", () => {
+  const history = [{ day: "2026-12-25", value: 50 }, { day: "2026-12-26", value: 100 }];
+  assert.equal(wealthToday(80, history, "2026-12-27"), -20);
+  assert.equal(wealthToday(80, history, "2026-12-28"), null);
+  assert.equal(wealthToday(undefined, history, "2026-12-27"), null);
 });

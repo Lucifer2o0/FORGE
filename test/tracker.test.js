@@ -58,3 +58,15 @@ test("factories add their share of a day, or cost it when wages are higher", () 
   assert.equal(losing.income, alone.income);
   assert.ok(Math.abs(losing.cost - alone.cost - 8) < 1e-9);
 });
+
+test("today's real total is the change in wealth, and the rest is everything else", () => {
+  const day = { from: "2026-12-27T04:00:00Z", to: pill.to, battles: [{ battle, damage: 1000 }] }, before = page.trResult(data, day, market, "none");
+  assert.ok(!before.spent.some(([name]) => name === "Pill"));   // taken before this window
+  assert.equal(before.other, null);
+  for (const wealth of [500, 0, -500]) {
+    const result = page.trResult(data, { ...day, wealth }, market, "none");
+    assert.ok(Math.abs(result.net - wealth) < 1e-9);
+    assert.ok(Math.abs(result.fight + result.other - wealth) < 1e-9);
+    assert.ok([...result.earned, ...result.spent].every(([, value]) => value >= 0));
+  }
+});

@@ -42,6 +42,11 @@ The GitHub repository is connected to Vercel. Pushes to `main` trigger productio
 - `/api/gear-market` prices each item and product at the median of its last 30 WarEra sales (10 for Mythic gear), with a separate price for every stat roll in `rolls` (`[...stats, price, sales]`, 0 sales = estimated from the item's other sales) (needs `WARERA_API_KEY`, otherwise the RealMarijn 7-day median is used), built live and cached by the CDN for 5 minutes. `?refresh=1` (needs `Authorization: Bearer $CRON_SECRET`) stores a copy in Vercel Blob, served only when the live build fails.
 - Vercel Cron refreshes that copy daily. `.github/workflows/refresh-data.yml` refreshes it every 30 minutes once the repository secret `CRON_SECRET` is set (same value as on Vercel).
 
+## Site statistics (/admin)
+
+- `pulse.js` reports visits, page speed (LCP) and errors to `/api/sheikhdom-stats?view=site`; `/admin` shows them. No cookies, player names or tokens are stored, and days are kept for 90 days.
+- Needs an Upstash Redis store connected to the Vercel project (`KV_REST_API_URL`, `KV_REST_API_TOKEN`) and `ADMIN_KEY`, the page's password (12 characters or more). Without them nothing is stored and nobody gets in.
+
 ## Known limits
 
 - War currently displays country IDs; country-name resolution is not yet wired.

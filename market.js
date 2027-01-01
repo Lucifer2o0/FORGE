@@ -1,10 +1,10 @@
 // The look of the Market page (/market): the three highlights, the rows, and the card that opens under an item.
 // Loaded after war.js and before app.js. app.js loads the prices, sorts them and builds the rows; nothing here changes a number or the order.
 
-// The colours of an item, taken from its picture in the game: [light, deep].
+// The colours of an item, taken from its picture in the game: [light, deep]. The Elite case is grey there, on a red tile.
 const MK_TONES={
   iron:['#9CC8EE','#2F6AA3'],lead:['#9DB0E0','#3B4E8C'],steel:['#8FDCF5','#1F7FA6'],concrete:['#C6D2E0','#566A82'],limestone:['#EFE3C2','#8A7848'],scraps:['#A9C6D6','#3F6577'],
-  petroleum:['#B79CFF','#5330B5'],oil:['#8E9BFF','#3140AE'],coca:['#98EA62','#36841A'],cocain:['#FF7485','#B51C3A'],case1:['#93E670','#2F8020'],case2:['#95AEFF','#2F4BB4'],
+  petroleum:['#B79CFF','#5330B5'],oil:['#8E9BFF','#3140AE'],coca:['#98EA62','#36841A'],cocain:['#FF7485','#B51C3A'],case1:['#93E670','#2F8020'],case2:['#FF7B6E','#A3221D'],
   bread:['#FFBC69','#B9651A'],grain:['#FFD566','#A97410'],steak:['#FF9166','#AF3C1B'],fish:['#66DEE2','#127685'],cookedFish:['#FF8B7E','#BB3636'],livestock:['#F0B196','#934E32'],
   lightAmmo:['#FFE26E','#A47C08'],ammo:['#FFCB52','#AD6F08'],heavyAmmo:['#FFAD52','#B45408'],wood:['#E9AC70','#8C5420'],woodenCase:['#E2BE8E','#80602F'],paper:['#DCE8FF','#5E79B4']
 };

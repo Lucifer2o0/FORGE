@@ -46,3 +46,20 @@ test("scraps are crafted only when that beats selling them", () => {
   assert.equal(rich.best.total, 2 * (40 - 8) + 12 * 0.25);   // two sales, less the steel, plus the scraps left
   assert.equal(use({ products, items: [rifle] }, 5).best, null);
 });
+
+test("a case is worth the average of what comes out, and never less than the scraps", () => {
+  const worth = JSON.parse(JSON.stringify(page.crCase({ products: { scraps: 0.25, case1: 4 }, items: [rifle, helmet] }, "case1")));
+  const rare = (30 * (13.5 + 17 + 20 + 35) / 4 + 14 * 13.5) / 44;
+  const average = 0.62 * 1.5 + 0.3 * 4.5 + 0.071 * rare + 0.0085 * 40.5 + 0.0004 * 121.5 + 0.0001 * 364.5;
+  assert.ok(Math.abs(worth.average - average) < 1e-9);
+  assert.equal(page.crCase({ products: { scraps: 0.25 }, items: [] }, "case1"), null);
+  assert.ok(Math.abs(page.crCase({ products: { scraps: 0.25, case2: 4 }, items: [] }, "case2").results.reduce((sum, [, chance]) => sum + chance, 0) - 1) < 1e-9);
+});
+
+test("the chance that opening pays more follows the number of cases", () => {
+  const coin = { price: 1, results: [[0, 0.75], [4.0001, 0.25]] };   // a win pays for four cases
+  assert.ok(Math.abs(page.crCaseChance(coin, 1) - 0.25) < 1e-6);
+  assert.ok(Math.abs(page.crCaseChance(coin, 3) - (1 - 0.75 ** 3)) < 1e-6);
+  const bad = { price: 2, results: [[1, 0.9], [3, 0.1]] };
+  assert.ok(page.crCaseChance(bad, 1000) < 1e-6);
+});

@@ -6,6 +6,16 @@
 const CR_COST={Common:[6,1],Uncommon:[18,2],Rare:[54,4],Epic:[162,8],Legendary:[486,16],Mythic:[1458,32]};
 const CR_STATS={attack:'Attack',criticalChance:'Crit chance',criticalDamages:'Crit damage',armor:'Armor',precision:'Precision',dodge:'Dodge'};
 const CR_SHOWN=10;
+// What each case gives, in % from Common to Mythic.
+// From the game's own case windows (the public game config does not hold them).
+const CR_CASES={case1:['Basic case',[62,30,7.1,.85,.04,.01]],case2:['Elite case',[0,50,32,15,2.5,.5]]};
+const CR_CASE_ASK={case1:'What can come out of a basic case?',case2:'What can come out of an Elite case?'};
+const CR_CLOSE=.05;   // the prices are estimates, so a smaller difference is called even
+const CR_MOST_CASES=1000;
+const crWeight=item=>item.slot==='weapon'?30:14;
+// The pieces of a rarity with the worth of every stat roll: its price, or its scraps when those are worth more.
+const crPieces=(market,rarity,back)=>market.items.filter(item=>item.rarity===rarity&&item.price>0)
+  .map(item=>({item,values:(item.rolls?.length?item.rolls.map(roll=>roll.at(-2)):[item.price]).map(price=>Math.max(price,back))}));
 
 // Every craft the game offers: 36 chosen pieces and a random one for each rarity. null without scraps and steel prices.
 // A new piece gives all its scraps back when dismantled, so no result is worth less than them and a craft never loses more than its steel.
@@ -13,18 +23,16 @@ const CR_SHOWN=10;
 // shortcut: every stat value counts as equally likely; change it if the real odds are measured.
 function crPlan(market){
   const {scraps,steel}=market.products??{};if(!(scraps>0&&steel>0))return null;
-  const weight=item=>item.slot==='weapon'?30:14;
   const mean=values=>values.reduce((sum,value)=>sum+value,0)/values.length;
   return Object.entries(CR_COST).flatMap(([rarity,[needScraps,needSteel]])=>{
     const back=needScraps*scraps;
     const entry=(item,steelCount,results)=>{
-      const share=results.reduce((sum,{item})=>sum+weight(item),0),mix=of=>results.reduce((sum,{item,values})=>sum+weight(item)*of(values),0)/share;
+      const share=results.reduce((sum,{item})=>sum+crWeight(item),0),mix=of=>results.reduce((sum,{item,values})=>sum+crWeight(item)*of(values),0)/share;
       const steelCost=steelCount*steel,cost=back+steelCost,average=mix(mean);
       return {key:item?.code??'random-'+rarity,rarity,item,scraps:needScraps,steel:steelCount,back,steelCost,cost,average,net:average-cost,
         chance:mix(values=>values.filter(value=>value>cost).length/values.length)};
     };
-    const pieces=market.items.filter(item=>item.rarity===rarity&&item.price>0)
-      .map(item=>({item,values:(item.rolls?.length?item.rolls.map(roll=>roll.at(-2)):[item.price]).map(price=>Math.max(price,back))}));
+    const pieces=crPieces(market,rarity,back);
     if(!pieces.length)return [];
     return [...pieces.map(piece=>entry(piece.item,needSteel*2,[piece])),entry(null,needSteel,pieces)];
   });
@@ -43,6 +51,34 @@ function crUse(plan,owned){
     return {entry,crafts,steel:crafts*entry.steel,steelCost:crafts*entry.steelCost,left:owned-crafts*entry.scraps,total:sell+crafts*entry.net};
   });
   return {sell,best:options.sort((a,b)=>b.total-a.total)[0]??null};
+}
+
+// Opening a case or selling it closed: {price, average, drops:[{rarity, odds, average, back}], results:[[worth, chance]]}. null without its price or the scraps price.
+function crCase(market,code){
+  const price=market.products?.[code],scraps=market.products?.scraps;if(!(price>0&&scraps>0))return null;
+  const results=[];
+  const drops=Object.entries(CR_COST).flatMap(([rarity,[needScraps]],i)=>{
+    const odds=CR_CASES[code][1][i],back=needScraps*scraps;if(!odds)return [];
+    const pieces=crPieces(market,rarity,back),share=pieces.reduce((sum,{item})=>sum+crWeight(item),0);
+    const own=pieces.length?pieces.flatMap(({item,values})=>values.map(value=>[value,crWeight(item)/share/values.length])):[[back,1]];
+    own.forEach(([value,chance])=>results.push([value,chance*odds/100]));
+    return [{rarity,odds,back,average:own.reduce((sum,[value,chance])=>sum+value*chance,0)}];
+  });
+  return {price,drops,results,average:results.reduce((sum,[value,chance])=>sum+value*chance,0)};
+}
+// The chance that opening `count` cases gives more than selling them. Adds the results up on a line from 0 to the selling price;
+// a result between two steps is shared between them, which keeps the average exact.
+function crCaseChance({price,results},count){
+  const steps=1000,step=price*count/steps;
+  let one=new Float64Array(steps+1),total=new Float64Array(steps+1);total[0]=1;
+  for(const [value,chance] of results){
+    const at=value/step,low=Math.floor(at);
+    if(low<=steps)one[low]+=chance*(1-at+low);
+    if(low<steps)one[low+1]+=chance*(at-low);
+  }
+  const add=(a,b)=>{const sum=new Float64Array(steps+1);for(let i=0;i<=steps;i++)if(a[i])for(let j=0;i+j<=steps;j++)sum[i+j]+=a[i]*b[j];return sum;};
+  for(let left=count;left;left>>=1){if(left&1)total=add(total,one);if(left>1)one=add(one,one);}
+  return Math.min(1,Math.max(0,1-total.reduce((sum,chance)=>sum+chance,0)));
 }
 
 /* ---------- Page ---------- */
@@ -64,17 +100,50 @@ function crTable(lines){
 async function loadCraft(){
   const view=++viewId;
   moduleContent.replaceChildren(ce('div','empty-state','Loading gear prices…'));
-  let plan=null;
-  try{plan=crPlan(await getSuggestionData('/api/gear-market'));}catch{/* said below */}
+  let plan=null,market=null;
+  try{market=await getSuggestionData('/api/gear-market');plan=crPlan(market);}catch{/* said below */}
   if(view!==viewId)return;
   if(!plan?.length){
     const box=ce('div','empty-state');box.append(ce('p','','Gear prices are unavailable right now. Try again later.'),coButton('build-secondary-button','TRY AGAIN',loadCraft));
     moduleContent.replaceChildren(box);return;
   }
-  renderCraft(plan);
+  renderCraft(plan,market);
 }
 
-function renderCraft(plan){
+// One slim row: the case, how many, and the answer. What can come out stays folded.
+function crCaseCard(market){
+  const cases=Object.keys(CR_CASES).map(code=>[code,crCase(market,code)]).filter(([,value])=>value);if(!cases.length)return null;
+  const card=ce('section','co-panel co-card cr-cases'),row=ce('div','cr-case-row'),kinds=ce('div','cr-case-kinds'),field=ce('label','cr-case-count'),input=ce('input'),answer=ce('div','cr-case-answer'),more=ce('details','cr-case-more'),drops=ce('div','cr-drops'),summary=ce('summary');
+  let [code,chosen]=cases[0];
+  kinds.setAttribute('role','group');kinds.setAttribute('aria-label','Case');answer.setAttribute('aria-live','polite');
+  const buttons=cases.map(([key,value])=>{const button=coButton('cr-case','',()=>{code=key;chosen=value;draw();});mkTone(button,key).append(mkArt(key),ce('span','',CR_CASES[key][0]));kinds.append(button);return button;});
+  input.type='number';input.min='1';input.max=CR_MOST_CASES;input.step='1';input.inputMode='numeric';input.value='10';field.append(ce('span','','How many'),input);
+  function draw(){
+    buttons.forEach((button,i)=>button.setAttribute('aria-pressed',String(cases[i][0]===code)));
+    drops.replaceChildren(...chosen.drops.map(drop=>{
+      const box=ce('div','cr-drop '+crTone(drop.rarity)),odds=ce('strong','',drop.odds+'%'),worth=ce('b','',crMoney(drop.average)),back=ce('b','',crMoney(drop.back)),lines=ce('dl');odds.dir=worth.dir=back.dir='ltr';
+      for(const [label,value] of [['Average worth',worth],['Its scraps',back]]){const line=ce('div'),amount=ce('dd');amount.append(value);line.append(ce('dt','',label),amount);lines.append(line);}
+      box.append(ce('span','',drop.rarity),odds,lines);return box;
+    }));
+    summary.textContent=CR_CASE_ASK[code];
+    const count=Math.min(CR_MOST_CASES,Math.floor(Number(input.value)));
+    if(!(count>0)){answer.className='cr-case-answer';answer.replaceChildren(ce('p','tr-empty','Type how many cases you have.'));return;}
+    const sell=chosen.price*count,open=chosen.average*count,gap=open-sell,way=Math.abs(gap)<sell*CR_CLOSE?'even':gap>0?'open':'sell',chance=crCaseChance(chosen,count)*100;
+    answer.className='cr-case-answer is-'+way;
+    const verdict=ce('div','cr-verdict'),note=ce('small');
+    note.textContent=way==='even'?'Opening is only a gamble':way==='sell'?'Opening loses about '+crMoney(-gap):'Opening gains about '+crMoney(gap);
+    verdict.append(ce('strong','',way==='even'?'About the same':way==='sell'?'Sell them closed':'Open them'),note);
+    const fact=(label,value)=>{const box=ce('span','cr-fact'),number=ce('b','',value);number.dir='ltr';box.append(ce('small','',label),number);return box;};
+    answer.replaceChildren(verdict,fact('Sell closed',crMoney(sell)),fact('Open, on average','≈'+crMoney(open)),fact('Chance opening pays more',chance<1?'<1%':chance>99?'>99%':'≈'+Math.round(chance)+'%'));
+  }
+  input.addEventListener('input',draw);
+  input.addEventListener('change',()=>{if(Number(input.value)>CR_MOST_CASES){input.value=CR_MOST_CASES;draw();}});
+  more.append(summary,drops,ce('p','co-note','Sell a piece when its price is above its scraps, and dismantle it when it is not. The odds are the game’s own. Market tax is not counted.'));
+  row.append(kinds,field,answer);card.append(trTitle('Open your cases or sell them?','market'),row,more);draw();
+  return card;
+}
+
+function renderCraft(plan,market){
   const ranked=[...plan].sort((a,b)=>b.net-a.net);
   let chosen=ranked[0],filter=null,all=false;
   const picker=ce('section','co-panel co-card'),rarities=ce('div','tr-tabs cr-rarities'),pieces=ce('div','cr-pieces'),result=ce('div');
@@ -174,5 +243,6 @@ function renderCraft(plan){
 
   picker.append(trTitle('Should I craft it?','craft'),rarities,pieces,result);
   drawPicker();drawResult();drawMade();drawStock();drawList();
-  moduleContent.replaceChildren(picker,made,stock,list);
+  const cases=crCaseCard(market);
+  moduleContent.replaceChildren(...[cases,picker,made,stock,list].filter(Boolean));
 }

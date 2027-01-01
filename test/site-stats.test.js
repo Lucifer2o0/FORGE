@@ -70,6 +70,10 @@ test("visits, speed and errors are counted; tokens, bots and invented pages are 
   const error = { type: "error", page: "player", message: "Bad wae_secret123 for 69960a20e855fe967a7e1a99", where: "/app.js:5" };
   await call("POST", { body: error });
   await call("POST", { body: { ...error, message: "Bad wae_other for 69ed6134628029d73e5a3cc4" } });
+  const id = "69960a20e855fe967a7e1a99", player = { type: "player", id, name: "Tooony" };
+  for (const page of ["gear", "gear", "tracker"]) await call("POST", { body: { ...player, page } });
+  await call("POST", { body: { ...player, page: "gear", id: "69ed6134628029d73e5a3cc4", name: "Ali\u202e" } });
+  await call("POST", { body: { ...player, page: "gear", id: "n|x" } });
   await call("POST", { body: { type: "view", page: "<script>" } });
   await call("POST", { body: "not json" });
   await call("POST", { body: "null" });
@@ -84,6 +88,10 @@ test("visits, speed and errors are counted; tokens, bots and invented pages are 
   assert.deepEqual(body.countries, [{ name: "EG", count: 3 }]);
   assert.deepEqual(body.devices, [{ name: "phone", count: 3 }]);
   assert.deepEqual(body.sources, [{ name: "google", count: 1 }]);
+  assert.deepEqual(body.players, { total: 2, top: [
+    { id, name: "Tooony", count: 3, pages: [{ name: "gear", count: 2 }, { name: "tracker", count: 1 }] },
+    { id: "69ed6134628029d73e5a3cc4", name: "Ali", count: 1, pages: [{ name: "gear", count: 1 }] }
+  ] });
   assert.equal(body.errors.length, 1);
   assert.equal(body.errors[0].count, 2);
   assert.equal(body.errors[0].message, "Bad [token] for #");

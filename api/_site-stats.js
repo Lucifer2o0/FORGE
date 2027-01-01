@@ -3,15 +3,16 @@ import { clientIp } from "./_shared.js";
 
 // Visits, speed and errors of the site itself, for the private /admin page. pulse.js sends them.
 // Kept in Upstash Redis through its REST API, because Vercel Blob allows only 2,000 writes a month on the free plan.
-// The free Redis plan allows 500,000 commands a month: a visit costs 6, each page after it 2.
+// The free Redis plan allows 500,000 commands a month: a visit costs 6, each page after it 2, a searched player 4.
 //
-// One day (Cairo time) has three keys:
+// One day (Cairo time) has four keys:
 //   site:d:<day>  counters: v|page|country|device, r|source, s|page|milliseconds
 //   site:u:<day>  the day's visitors, as a HyperLogLog: it counts them (about 1% off) and cannot list them
+//   site:p:<day>  players searched for: n|page|id is how many times, i|id the name. Never who searched
 //   site:x:<day>  errors: n|id is how many times, i|id the last time it happened
 
 const KEEP_SECONDS = 90 * 24 * 3600;
-const MAX_ERROR_FIELDS = 1000;
+const MAX_FIELDS = { error: 1000, player: 5000 };
 const PERIODS = [1, 7, 30, 90];
 const PAGES = ["home", "gear", "market", "build", "company-optimizer", "player", "war", "tracker", "craft", "military-units", "alliances", "country"];
 const SOURCES = { google: /(^|\.)google\./, discord: /(^|\.)discord(app)?\.com$/, facebook: /(^|\.)(facebook\.com|fb\.com|messenger\.com)$/, instagram: /(^|\.)instagram\.com$/, reddit: /(^|\.)reddit\.com$/, x: /^(t\.co|(.+\.)?(x|twitter)\.com)$/, youtube: /(^|\.)youtube\.com$/, tiktok: /(^|\.)tiktok\.com$/, telegram: /(^|\.)(t\.me|telegram\.org)$/, warera: /(^|\.)warera\.(io|wiki|tools|app)$/ };
@@ -68,6 +69,11 @@ export function commandsFor(req, event, now = Date.now()) {
     if (!(event.ms > 0 && event.ms < 120000)) return null;
     return [["HINCRBY", counters, "s|" + page + "|" + Math.min(Math.ceil(event.ms / 100) * 100, 20000), 1]];
   }
+  if (event.type === "player") {
+    const players = "site:p:" + day, name = String(event.name ?? "").replace(/\p{C}/gu, "").trim().slice(0, 40);
+    if (!/^[a-f0-9]{24}$/.test(event.id) || !name) return null;
+    return [["HINCRBY", players, "n|" + page + "|" + event.id, 1], ["HSET", players, "i|" + event.id, name], ["EXPIRE", players, KEEP_SECONDS]];
+  }
   if (event.type === "error") {
     const message = cleanText(event.message, 300), where = cleanText(event.where, 120), id = hash(message + "|" + where).slice(0, 12);
     if (!message) return null;
@@ -87,8 +93,8 @@ export async function recordEvent(req) {
   if (!text || text.length > 4000) return;
   const event = JSON.parse(text), commands = commandsFor(req, event);
   if (!commands) return;
-  // Invented errors must not fill the storage.
-  if (event.type === "error" && (await redis([["HLEN", commands[0][1]]]))[0] >= MAX_ERROR_FIELDS) return;
+  // Invented errors and players must not fill the storage.
+  if (MAX_FIELDS[event.type] && (await redis([["HLEN", commands[0][1]]]))[0] >= MAX_FIELDS[event.type]) return;
   await redis(commands);
 }
 
@@ -138,9 +144,9 @@ export async function readSiteStats(period, now = Date.now()) {
   if (!redisUrl()) return { connected: false };
   const count = PERIODS.includes(Number(period)) ? Number(period) : 7, days = daysBack(count, now);
   const visitorKeys = days.map(day => "site:u:" + day);
-  const rows = await redis([...days.map(day => ["HGETALL", "site:d:" + day]), ...days.map(day => ["HGETALL", "site:x:" + day]), ...visitorKeys.map(key => ["PFCOUNT", key]), ["PFCOUNT", ...visitorKeys]]);
+  const rows = await redis([...days.map(day => ["HGETALL", "site:d:" + day]), ...days.map(day => ["HGETALL", "site:x:" + day]), ...visitorKeys.map(key => ["PFCOUNT", key]), ["PFCOUNT", ...visitorKeys], ...days.map(day => ["HGETALL", "site:p:" + day])]);
 
-  const pages = new Map(), countries = new Map(), devices = new Map(), sources = new Map(), times = new Map(), pageTimes = new Map(), errors = new Map();
+  const pages = new Map(), countries = new Map(), devices = new Map(), sources = new Map(), times = new Map(), pageTimes = new Map(), errors = new Map(), players = new Map();
   const perDay = days.map((day, index) => {
     let views = 0, failed = 0;
     for (const [field, value] of pairs(rows[index])) {
@@ -158,13 +164,20 @@ export async function readSiteStats(period, now = Date.now()) {
       else Object.assign(known, JSON.parse(value));   // days go forward, so the last one stays
       errors.set(id, known);
     }
+    for (const [field, value] of pairs(rows[count * 3 + 1 + index])) {
+      const [kind, ...rest] = field.split("|"), id = rest.at(-1), player = players.get(id) ?? { id, name: "", count: 0, pages: new Map() };
+      if (kind === "n") { player.count += Number(value); add(player.pages, rest[0], Number(value)); }
+      else player.name = value;
+      players.set(id, player);
+    }
     return { day, visitors: rows[count * 2 + index], views, errors: failed };
   });
   return {
     connected: true, days: perDay,
-    totals: { visitors: rows.at(-1), views: perDay.reduce((sum, day) => sum + day.views, 0), errors: perDay.reduce((sum, day) => sum + day.errors, 0), speed: speedOf(times) },
+    totals: { visitors: rows[count * 3], views: perDay.reduce((sum, day) => sum + day.views, 0), errors: perDay.reduce((sum, day) => sum + day.errors, 0), speed: speedOf(times) },
     pages: sorted(pages).map(page => ({ ...page, speed: speedOf(pageTimes.get(page.name) ?? new Map()) })),
     countries: sorted(countries), devices: sorted(devices), sources: sorted(sources),
+    players: { total: players.size, top: [...players.values()].sort((a, b) => b.count - a.count).slice(0, 50).map(player => ({ ...player, pages: sorted(player.pages) })) },
     errors: [...errors.values()].filter(error => error.message).sort((a, b) => b.at - a.at).slice(0, 50)
   };
 }

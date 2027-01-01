@@ -44,7 +44,7 @@ The GitHub repository is connected to Vercel. Pushes to `main` trigger productio
 
 ## Site statistics (/admin)
 
-- `pulse.js` reports visits, page speed (LCP) and errors to `/api/sheikhdom-stats?view=site`; `/admin` shows them. No cookies, player names or tokens are stored, and days are kept for 90 days.
+- `pulse.js` reports visits, page speed (LCP), errors and the players searched for to `/api/sheikhdom-stats?view=site`; `/admin` shows them. No cookies, tokens or anything about who searched are stored, and days are kept for 90 days.
 - Needs an Upstash Redis store connected to the Vercel project (`KV_REST_API_URL`, `KV_REST_API_TOKEN`) and `ADMIN_KEY`, one password of 12 characters or more for each admin: `tony:password, ali:password` (no commas in a password). Redeploy after changing it. Ten wrong tries lock a network out for 15 minutes. Without them nothing is stored and nobody gets in.
 
 ## Known limits

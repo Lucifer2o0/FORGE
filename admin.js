@@ -31,7 +31,7 @@
     }
   }
 
-  function draw({days:rows,totals,pages,countries,sources,devices,errors}){
+  function draw({days:rows,totals,pages,countries,sources,devices,players,errors}){
     const tile=(name,value,hint,cls='')=>make('div','tile '+cls,make('span','',name),make('b','',value),make('small','',hint));
     const grade=!totals.speed?'لسه مفيش قياسات':totals.speed.ms<=2500?'سريع':totals.speed.ms<=4000?'محتاج تحسين':'بطيء';
     $('tiles').replaceChildren(
@@ -45,6 +45,11 @@
       make('p','',[PAGES[error.page],country(error.country),DEVICES[error.device],error.browser].join(' · ')),
       make('p','','آخر مرة: '+new Date(error.at).toLocaleString('ar-EG-u-nu-latn',{dateStyle:'medium',timeStyle:'short',timeZone:'Africa/Cairo'})),
       ...(error.where?[make('code','where',error.where)]:[]))):[make('p','empty','مفيش أخطاء في الفترة دي.')]));
+    $('players').replaceChildren(players.total?make('ol','players',...players.top.map(player=>{
+      const link=make('a','',make('bdi','',player.name));link.href='/player?id='+player.id;
+      return make('li','',link,make('b','',number(player.count)+'×'),make('small','',player.pages.map(page=>PAGES[page.name]+' '+number(page.count)).join(' · ')));
+    })):make('p','empty','لسه مفيش بحث عن لاعبين في الفترة دي.'));
+    $('players-total').textContent=players.total>players.top.length?'أكتر '+players.top.length+' من '+number(players.total)+' لاعب':players.total?number(players.total)+' لاعب':'';
     bars('pages',pages,name=>PAGES[name],page=>page.speed?seconds(page.speed):'');
     bars('countries',countries,country);bars('sources',sources,name=>SOURCES[name]);bars('devices',devices,name=>DEVICES[name]);
   }

@@ -50,3 +50,10 @@ code{direction:ltr;unicode-bidi:isolate;overflow-wrap:anywhere;font:14px ui-mono
 .where{display:inline-block;color:var(--muted);font-size:13px}
 .note{margin:16px 0}
 @media(max-width:760px){#tiles{grid-template-columns:1fr 1fr}.grid{grid-template-columns:minmax(0,1fr)}.tile{padding:14px}.tile b{font-size:28px}.day{font-size:11px}}
+h2 small{font:14px 'IBM Plex Sans Arabic',sans-serif;color:var(--muted)}
+.players{margin:0;padding:0;list-style:none;columns:2;column-gap:32px}
+.players li{break-inside:avoid;display:grid;grid-template-columns:1fr auto;gap:0 12px;padding:8px 0;border-bottom:1px solid var(--line)}
+.players a{color:#F3DDB0;overflow-wrap:anywhere}
+.players b{direction:ltr}
+.players small{grid-column:1/-1;color:var(--muted)}
+@media(max-width:760px){.players{columns:1}}

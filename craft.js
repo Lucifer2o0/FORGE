@@ -1,0 +1,143 @@
+// Craft Profit (/craft): what a piece of gear costs to craft, what it sells for, and what to do with the piece that came out.
+// Loaded after company.js and tracker.js, whose buttons, titles and tables it uses.
+
+// Scraps and steel of one craft, from the game's own craft window (the public game config does not hold them).
+// That is for a random piece of the rarity. Choosing the piece takes the same scraps and twice the steel.
+const CR_COST={Common:[6,1],Uncommon:[18,2],Rare:[54,4],Epic:[162,8],Legendary:[486,16],Mythic:[1458,32]};
+const CR_STATS={attack:'Attack',criticalChance:'Crit chance',criticalDamages:'Crit damage',armor:'Armor',precision:'Precision',dodge:'Dodge'};
+const CR_SHOWN=10;
+
+// Every craft the game offers: 36 chosen pieces and a random one for each rarity. null without scraps and steel prices.
+// A new piece gives all its scraps back when dismantled, so no result is worth less than them and a craft never loses more than its steel.
+// shortcut: every stat value, and every slot of a random craft, counts as equally likely; change it if the real odds are measured.
+function crPlan(market){
+  const {scraps,steel}=market.products??{};if(!(scraps>0&&steel>0))return null;
+  const mean=values=>values.reduce((sum,value)=>sum+value,0)/values.length;
+  return Object.entries(CR_COST).flatMap(([rarity,[needScraps,needSteel]])=>{
+    const back=needScraps*scraps;
+    const entry=(item,steelCount,results)=>{
+      const steelCost=steelCount*steel,cost=back+steelCost,average=mean(results.map(mean));
+      return {key:item?.code??'random-'+rarity,rarity,item,scraps:needScraps,steel:steelCount,back,steelCost,cost,average,net:average-cost,
+        chance:mean(results.map(values=>values.filter(value=>value>cost).length/values.length))};
+    };
+    const pieces=market.items.filter(item=>item.rarity===rarity&&item.price>0)
+      .map(item=>({item,values:(item.rolls?.length?item.rolls.map(roll=>roll.at(-2)):[item.price]).map(price=>Math.max(price,back))}));
+    if(!pieces.length)return [];
+    return [...pieces.map(({item,values})=>entry(item,needSteel*2,[values])),entry(null,needSteel,pieces.map(piece=>piece.values))];
+  });
+}
+// The price of one stat roll: {price, sales}; sales 0 is an estimate. null when it is not known.
+function crRoll(item,stats){
+  const roll=item.rolls?.find(roll=>stats.every((value,i)=>roll[i]===value));
+  return roll?{price:roll.at(-2),sales:roll.at(-1)}:null;
+}
+
+/* ---------- Page ---------- */
+const crMoney=value=>(Math.abs(value)<0.005?0:value).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
+const crSigned=value=>(value>=0.005?'+':'')+crMoney(value);
+const crName=entry=>entry.item?entry.item.name:'Random '+entry.rarity;
+const crTone=rarity=>'wa-r-'+rarity.toLowerCase();
+function crArt(entry){
+  const art=entry.item&&WarEraAssets.itemIcon(entry.item.code,{alt:' ',title:false});
+  if(art)return art;
+  const box=ce('span','wa-item cr-any '+crTone(entry.rarity),'?');box.setAttribute('aria-hidden','true');return box;
+}
+function crTable(lines){
+  const table=ce('dl','tr-table');
+  lines.forEach(([name,value,total])=>{const line=ce('div',total?'is-total':''),amount=ce('dd','',value);amount.dir='ltr';line.append(ce('dt','',name),amount);table.append(line);});
+  return table;
+}
+
+async function loadCraft(){
+  const view=++viewId;
+  moduleContent.replaceChildren(ce('div','empty-state','Loading gear prices…'));
+  let plan=null;
+  try{plan=crPlan(await getSuggestionData('/api/gear-market'));}catch{/* said below */}
+  if(view!==viewId)return;
+  if(!plan?.length){
+    const box=ce('div','empty-state');box.append(ce('p','','Gear prices are unavailable right now. Try again later.'),coButton('build-secondary-button','TRY AGAIN',loadCraft));
+    moduleContent.replaceChildren(box);return;
+  }
+  renderCraft(plan);
+}
+
+function renderCraft(plan){
+  const ranked=[...plan].sort((a,b)=>b.net-a.net);
+  let chosen=ranked[0],filter=null,all=false;
+  const picker=ce('section','co-panel co-card'),rarities=ce('div','tr-tabs cr-rarities'),pieces=ce('div','cr-pieces'),result=ce('div');
+  const made=ce('section','co-panel co-card'),list=ce('section','co-panel co-card');
+  rarities.setAttribute('role','group');rarities.setAttribute('aria-label','Rarity');pieces.setAttribute('role','group');pieces.setAttribute('aria-label','Piece');
+  const choose=entry=>{chosen=entry;drawPicker();drawResult();drawMade();};
+  const press=(button,on)=>{button.setAttribute('aria-pressed',String(on));return button;};
+  const keepFocus=(box,draw)=>{const at=[...box.children].indexOf(document.activeElement);draw();if(at>=0)box.children[at]?.focus({preventScroll:true});};
+
+  function drawPicker(){
+    keepFocus(rarities,()=>rarities.replaceChildren(...Object.keys(CR_COST).filter(rarity=>plan.some(entry=>entry.rarity===rarity)).map(rarity=>
+      press(coButton('tr-tab '+crTone(rarity),rarity,()=>choose(plan.find(entry=>entry.rarity===rarity&&entry.item?.slot===chosen.item?.slot)??plan.find(entry=>entry.rarity===rarity))),rarity===chosen.rarity))));
+    keepFocus(pieces,()=>pieces.replaceChildren(...plan.filter(entry=>entry.rarity===chosen.rarity).map(entry=>{
+      const button=press(coButton('cr-piece','',()=>choose(entry)),entry===chosen);
+      button.append(crArt(entry),ce('span','',entry.item?entry.item.slot==='weapon'?entry.item.name:entry.item.slot[0].toUpperCase()+entry.item.slot.slice(1):'Random'));return button;
+    })));
+  }
+
+  function drawResult(){
+    const field=ce('label','cr-field'),input=ce('input'),answer=ce('div');
+    input.type='number';input.min='0';input.step='any';input.inputMode='decimal';input.value=chosen.average.toFixed(2);
+    field.append(ce('span','','Selling price'),input,ce('small','','Starts at the average of recent sales. Type your own price.'));
+    const draw=()=>{
+      const price=Number(input.value),known=input.value!==''&&price>=0,net=price-chosen.cost,box=ce('div','tr-report co-card'+(known?net>=0?' is-gain-card':' is-loss-card':'')),left=ce('div'),lines=ce('div','tr-lines');
+      const number=ce('strong','tr-net',known?crSigned(net):'—');number.dir='ltr';
+      left.append(ce('p','tr-word',known?net>=0?'Craft it: you gain':'Don’t craft it: you lose':'Type a selling price'),number);
+      lines.append(crTable([[cfmt(chosen.scraps)+' scraps',crMoney(chosen.back)],[cfmt(chosen.steel)+' steel',crMoney(chosen.steelCost)],['Cost to craft',crMoney(chosen.cost),true]]),
+        crTable([['Sell above',crMoney(chosen.cost)],['Chance of profit','≈'+Math.round(chosen.chance*100)+'%'],['Most you can lose',crMoney(chosen.steelCost)]]));
+      box.append(left,lines,ce('p','co-note','The stats are luck. If they come out bad, dismantle the new piece: all its scraps come back, and only the steel is lost.'));
+      answer.replaceChildren(box);
+    };
+    input.addEventListener('input',draw);draw();
+    result.replaceChildren(field,answer);
+  }
+
+  function drawMade(){
+    made.replaceChildren(trTitle('What came out?','craft'));
+    if(!chosen.item){made.append(ce('p','tr-empty','Choose the piece you got above, then its stats.'));return;}
+    const item=chosen.item,keys=Object.keys(item.stats??{}),row=ce('div','cr-stats'),answer=ce('div');
+    if(!item.rolls?.length||!keys.length){made.append(ce('p','tr-empty','Not enough recent sales to price the stats of this piece.'));return;}
+    const selects=keys.map((key,i)=>{
+      const field=ce('label','cr-field'),select=ce('select');
+      select.append(new Option('Choose',''),...[...new Set(item.rolls.map(roll=>roll[i]))].sort((a,b)=>a-b).map(value=>new Option(value,value)));
+      field.append(ce('span','',CR_STATS[key]??key),select);row.append(field);select.addEventListener('change',draw);return select;
+    });
+    function draw(){
+      if(selects.some(select=>!select.value)){answer.replaceChildren(ce('p','tr-empty','Choose its stats to see if you should sell it or dismantle it.'));return;}
+      const roll=crRoll(item,selects.map(select=>Number(select.value)));
+      if(!roll){answer.replaceChildren(ce('p','tr-empty','Not enough recent sales to price the stats of this piece.'));return;}
+      const sell=roll.price>chosen.back,best=Math.max(roll.price,chosen.back),box=ce('div','tr-report co-card '+(sell?'is-gain-card':'is-loss-card')),left=ce('div'),lines=ce('div','tr-lines'),number=ce('strong','tr-net',crMoney(best));
+      number.dir='ltr';left.append(ce('p','tr-word',sell?'Sell it for about':'Dismantle it: its scraps are worth'),number);
+      lines.append(crTable([['Selling price',(roll.sales?'':'≈')+crMoney(roll.price)],['Value of its scraps',crMoney(chosen.back)]]),
+        crTable([['After the cost of choosing it',crSigned(best-chosen.cost)],['After the cost of a random craft',crSigned(best-(chosen.cost-chosen.steelCost/2))]]));
+      box.append(left,lines,ce('p','co-note',roll.sales?'Median of recent sales with the same stats.':'Few recent sales have these stats, so this price is an estimate.'));
+      answer.replaceChildren(box);
+    }
+    draw();made.append(ce('p','tr-empty',item.name),row,answer);
+  }
+
+  function drawList(){
+    const rows=ranked.filter(entry=>!filter||entry.rarity===filter),tabs=ce('div','tr-tabs cr-rarities'),body=ce('div','cr-list');
+    tabs.setAttribute('role','group');tabs.setAttribute('aria-label','Show');
+    [null,...Object.keys(CR_COST)].forEach(rarity=>tabs.append(press(coButton('tr-tab '+(rarity?crTone(rarity):''),rarity??'All',()=>{filter=rarity;all=false;drawList();list.querySelector('[aria-pressed=true]').focus({preventScroll:true});}),rarity===filter)));
+    rows.slice(0,all?rows.length:CR_SHOWN).forEach(entry=>{
+      const row=coButton('cr-row','',()=>{choose(entry);picker.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});}),name=ce('span','cr-name'),net=ce('strong',entry.net>=0?'is-up':'is-down',crSigned(entry.net));
+      net.dir='ltr';name.append(ce('b','',crName(entry)));
+      const fact=(label,value)=>{const box=ce('span','cr-fact'),number=ce('b','',value);number.dir='ltr';box.append(ce('small','',label),number);return box;};
+      row.append(crArt(entry),name,fact('Cost',crMoney(entry.cost)),fact('Average sale',crMoney(entry.average)),fact('Chance of profit','≈'+Math.round(entry.chance*100)+'%'),fact('Most you can lose',crMoney(entry.steelCost)),net);
+      body.append(row);
+    });
+    list.replaceChildren(trTitle('Best gear to craft now','craft'),ce('p','tr-empty','Average profit of one craft, best first. Press a row to open it above.'),tabs,body);
+    if(rows.length>CR_SHOWN)list.append(coButton('build-secondary-button cr-more',all?'Show less':'Show all '+rows.length,()=>{all=!all;drawList();list.querySelector('.cr-more').focus({preventScroll:true});}));
+    list.append(ce('p','co-note','An estimate: the game does not publish its odds, so every stat value, and every slot of a random craft, counts as equally likely. Your country’s market tax on scraps and steel is not counted.'));
+  }
+
+  picker.append(trTitle('Should I craft it?','craft'),rarities,pieces,result);
+  drawPicker();drawResult();drawMade();drawList();
+  moduleContent.replaceChildren(picker,made,list);
+}

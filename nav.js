@@ -12,7 +12,10 @@
       {key: 'gear', tab: 'gear/', name: 'Gear Planner'},
       {key: 'tracker', tab: 'tracker', name: 'Damage Tracker'}
     ]},
-    market: {title: 'Market', line: 'Live prices and factory profit.', points: ['Price of every item, with its change', 'Price history for each item', 'Which product earns the most']},
+    market: {title: 'Market', line: 'Live prices and factory profit.', points: ['Price of every item, with its change', 'Which product earns the most', 'If crafting gear makes or loses gold'], links: [
+      {key: 'prices', tab: 'market', name: 'Market Prices'},
+      {key: 'craft', tab: 'craft', name: 'Craft Profit'}
+    ]},
     build: {title: 'Build', line: 'Optimizers for your skills and factories.', points: ['Where to spend your skill points', 'What every factory and worker earns', 'Worker moves and products that earn more'], links: [
       {key: 'stats', tab: 'build', name: 'Stats Optimizer'},
       {key: 'company', tab: 'company-optimizer', name: 'Company Optimizer'}

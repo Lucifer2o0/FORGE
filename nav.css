@@ -12,6 +12,8 @@
 .ni-community{--ni:url(/img/nav/community.svg)}
 .ni-war{--ni:url(/img/nav/war.svg)}
 .ni-tracker{--ni:url(/img/nav/tracker.svg)}
+.ni-prices{--ni:url(/img/nav/prices.svg)}
+.ni-craft{--ni:url(/img/nav/craft.svg)}
 .ni-units{--ni:url(/img/nav/units.svg)}
 .ni-alliances{--ni:url(/img/nav/alliances.svg)}
 .ni-stats{--ni:url(/img/nav/stats.svg)}
@@ -27,10 +29,10 @@ nav.main .ni{width:20px!important;height:20px}
   .top-nav .nav-dropdown .community-toggle .nav-caret{position:absolute;inset-inline-end:-5px;bottom:18px;margin:0}
 }
 
-/* The first menu opens to the right, so it stays on the screen. */
-.top-nav #gear-menu .nav-dropdown-menu{inset-inline-start:0;inset-inline-end:auto}
-/* Keeps the header on one line now that Gear has an arrow too. */
-@media(min-width:1201px) and (max-width:1365px){.top-nav{gap:20px}.topbar .game-link{padding:0 22px}}
+/* The first two menus open to the right, so they stay on the screen. */
+.top-nav :is(#gear-menu,#market-menu) .nav-dropdown-menu{inset-inline-start:0;inset-inline-end:auto}
+/* Keeps the header on one line now that Gear and Market have an arrow too. */
+@media(min-width:1201px) and (max-width:1399px){.top-nav{gap:20px}.topbar .game-link{padding:0 22px}}
 
 /* An open menu covers everything on the page, search suggestions (z-index 1000) included. */
 .topbar,header.top{position:relative;z-index:1001}
@@ -56,6 +58,7 @@ nav.main .ni{width:20px!important;height:20px}
   .nav-card.has-links{cursor:default}
   .nav-card-map{position:relative;height:128px;background:#0F0B08 url(/img/nav/community-card.svg) center -6px/328px 128px no-repeat}
   .nav-card-map-build{background-image:url(/img/nav/build-map.svg)}
+  .nav-card-map-market{background-image:url(/img/nav/market-map.svg)}
   .nav-card-map-gear{background-image:url(/img/nav/gear-map.svg)}
   .nav-card .nav-card-branch{
     position:absolute;top:30px;left:calc(50% - 155px);display:grid;justify-items:center;align-content:start;gap:7px;width:110px;min-height:0;height:88px;padding:0;
@@ -67,7 +70,7 @@ nav.main .ni{width:20px!important;height:20px}
   .nav-card-hex::before{content:"";position:absolute;inset:2px;background:#241B13;clip-path:inherit}
   .nav-card .nav-card-hex .ni{position:relative;width:26px!important;height:26px;transform:none}
   .nav-card-name{font-size:14px;font-weight:600;line-height:1.3;white-space:nowrap;color:#F3DDB0;opacity:0;transform:translateY(-4px);transition:opacity .18s ease,transform .18s ease}
-  :is(.nav-card-map-gear,.nav-card-map-build) .nav-card-name{white-space:normal;text-align:center;font-size:13px;line-height:1.2}
+  :is(.nav-card-map-gear,.nav-card-map-build,.nav-card-map-market) .nav-card-name{white-space:normal;text-align:center;font-size:13px;line-height:1.2}
   .nav-card .nav-card-branch:is(:hover,:focus-visible){color:#FFC48A;outline:0}
   .nav-card-branch:is(:hover,:focus-visible) .nav-card-hex{background:#FF9C52;transform:scale(1.1)}
   .nav-card-branch:is(:hover,:focus-visible) .nav-card-hex::before{background:#4A2110}

@@ -29,7 +29,7 @@
       "destination": "/admin.html"
     },
     {
-      "source": "/(market|build|company-optimizer|player|war|tracker|analyzer|military-units|alliances|country)",
+      "source": "/(market|build|company-optimizer|player|war|tracker|craft|analyzer|military-units|alliances|country)",
       "destination": "/index.html"
     }
   ],

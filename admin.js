@@ -3,7 +3,7 @@
   const API='/api/sheikhdom-stats?view=admin',$=id=>document.getElementById(id);
   const make=(tag,cls,...content)=>{const node=document.createElement(tag);if(cls)node.className=cls;node.append(...content);return node;};
   const number=value=>Number(value).toLocaleString('en-US'),seconds=speed=>speed?(speed.ms/1000).toFixed(1)+' ث':'—';
-  const PAGES={home:'الرئيسية',gear:'Gear Planner',market:'Market',build:'Stats Optimizer','company-optimizer':'Company Optimizer',player:'صفحة لاعب',war:'War',tracker:'Damage Tracker','military-units':'Military Units',alliances:'Alliances',country:'صفحة بلد'};
+  const PAGES={home:'الرئيسية',gear:'Gear Planner',market:'Market',build:'Stats Optimizer','company-optimizer':'Company Optimizer',player:'صفحة لاعب',war:'War',tracker:'Damage Tracker',craft:'Craft Profit','military-units':'Military Units',alliances:'Alliances',country:'صفحة بلد'};
   const SOURCES={direct:'مباشر أو مش معروف',other:'مواقع تانية',google:'Google',discord:'Discord',facebook:'Facebook',instagram:'Instagram',reddit:'Reddit',x:'X',youtube:'YouTube',tiktok:'TikTok',telegram:'Telegram',warera:'مواقع WarEra'};
   const DEVICES={phone:'موبايل',computer:'كمبيوتر'};
   const regions=new Intl.DisplayNames(['ar'],{type:'region'}),country=code=>code==='??'?'مش معروفة':regions.of(code);

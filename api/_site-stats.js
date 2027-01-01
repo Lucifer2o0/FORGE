@@ -13,7 +13,7 @@ import { clientIp } from "./_shared.js";
 const KEEP_SECONDS = 90 * 24 * 3600;
 const MAX_ERROR_FIELDS = 1000;
 const PERIODS = [1, 7, 30, 90];
-const PAGES = ["home", "gear", "market", "build", "company-optimizer", "player", "war", "tracker", "military-units", "alliances", "country"];
+const PAGES = ["home", "gear", "market", "build", "company-optimizer", "player", "war", "tracker", "craft", "military-units", "alliances", "country"];
 const SOURCES = { google: /(^|\.)google\./, discord: /(^|\.)discord(app)?\.com$/, facebook: /(^|\.)(facebook\.com|fb\.com|messenger\.com)$/, instagram: /(^|\.)instagram\.com$/, reddit: /(^|\.)reddit\.com$/, x: /^(t\.co|(.+\.)?(x|twitter)\.com)$/, youtube: /(^|\.)youtube\.com$/, tiktok: /(^|\.)tiktok\.com$/, telegram: /(^|\.)(t\.me|telegram\.org)$/, warera: /(^|\.)warera\.(io|wiki|tools|app)$/ };
 
 const hash = text => createHash("sha256").update(text).digest("hex");

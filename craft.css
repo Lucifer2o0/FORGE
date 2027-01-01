@@ -1,0 +1,36 @@
+/* Craft Profit (/craft). Builds on the panels of company.css and the tabs, report and tables of tracker.css. */
+.cr-rarities{flex-wrap:wrap;margin-top:16px}
+.cr-rarities .tr-tab[class*=wa-r-]{color:color-mix(in srgb,var(--wa-rc) 70%,#fff)}
+.cr-rarities .tr-tab[class*=wa-r-][aria-pressed=true]{border-color:var(--wa-rc);background:color-mix(in srgb,var(--wa-rc) 26%,transparent);color:#fff}
+.cr-pieces{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin-bottom:18px}
+.cr-piece{display:grid;justify-items:center;gap:8px;min-width:0;padding:12px 4px;border:1px solid rgba(240,150,70,.26);border-radius:12px;background:rgba(20,14,9,.7);color:#CDBFA8;font:600 14px 'IBM Plex Sans Arabic',sans-serif;cursor:pointer}
+.cr-piece:hover,.cr-row:hover{border-color:var(--ember-light)}
+.cr-piece[aria-pressed=true]{border-color:var(--ember-light);background:rgba(227,103,46,.24);color:var(--gold-hi)}
+.cr-piece:focus-visible,.cr-row:focus-visible{outline:2px solid var(--ember-light);outline-offset:2px}
+.cr-any{color:var(--wa-rc);font:700 20px/1 'Cinzel',Georgia,serif}
+.cr-field{display:grid;gap:6px;margin-bottom:16px;color:#CDBFA8;font:600 14px 'IBM Plex Sans Arabic',sans-serif;letter-spacing:0;text-transform:none}
+.cr-field small{color:var(--text-muted);font-size:13px;font-weight:400}
+.cr-field :is(input,select){width:100%;max-width:240px;min-height:44px;padding:0 12px;border:1px solid rgba(240,150,70,.4);border-radius:10px;background:#0d0b09;color:var(--text);font:600 17px 'IBM Plex Sans Arabic',sans-serif}
+.cr-field :is(input,select):focus-visible{outline:2px solid var(--ember-light);outline-offset:2px}
+.cr-stats{display:flex;flex-wrap:wrap;gap:0 16px;margin-top:14px}
+.cr-stats .cr-field{flex:0 1 200px}
+.tr-report>.co-note{grid-column:1/-1}
+.cr-list{display:grid;gap:8px;margin-bottom:14px}
+.cr-row{display:grid;grid-template-columns:40px minmax(120px,1.4fr) repeat(4,minmax(0,1fr)) minmax(90px,auto);align-items:center;gap:6px 14px;width:100%;padding:10px 16px;border:1px solid rgba(240,150,70,.26);border-radius:12px;background:rgba(20,14,9,.7);color:var(--text);font:15px 'IBM Plex Sans Arabic',sans-serif;text-align:start;cursor:pointer}
+.cr-fact{display:grid;gap:2px;min-width:0;justify-items:start}
+.cr-fact small{color:var(--text-muted);font-size:12px}
+.cr-fact b{font-weight:600;font-variant-numeric:tabular-nums}
+.cr-row>strong{font:700 20px/1.1 'Cinzel',Georgia,serif;font-variant-numeric:tabular-nums;text-align:end;justify-self:end}
+.cr-row .is-up{color:#5FD3A0}.cr-row .is-down{color:#FF8A75}
+.cr-more{margin-bottom:14px}
+@media(max-width:760px){
+  .cr-rarities{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .cr-rarities .tr-tab{padding:0 4px}
+  .cr-pieces{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .cr-field :is(input,select){max-width:none}
+  .cr-stats .cr-field{flex:1 1 130px}
+  .cr-row>strong{grid-column:3;grid-row:1}
+  .cr-row{grid-template-columns:40px minmax(0,1fr) minmax(0,1fr);padding:12px}
+  .cr-name{grid-column:2;grid-row:1}
+  .cr-fact:nth-of-type(odd){grid-column:1/3}
+}

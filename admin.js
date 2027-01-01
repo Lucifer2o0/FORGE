@@ -1,6 +1,6 @@
 // The private /admin page. Arabic only, so it does not use i18n.js.
 (()=>{
-  const KEY='sheikhdom.admin',$=id=>document.getElementById(id);
+  const API='/api/sheikhdom-stats?view=admin',$=id=>document.getElementById(id);
   const make=(tag,cls,...content)=>{const node=document.createElement(tag);if(cls)node.className=cls;node.append(...content);return node;};
   const number=value=>Number(value).toLocaleString('en-US'),seconds=speed=>speed?(speed.ms/1000).toFixed(1)+' ث':'—';
   const PAGES={home:'الرئيسية',gear:'Gear Planner',market:'Market',build:'Stats Optimizer','company-optimizer':'Company Optimizer',player:'صفحة لاعب',war:'War',tracker:'Damage Tracker','military-units':'Military Units',alliances:'Alliances',country:'صفحة بلد'};
@@ -8,19 +8,17 @@
   const DEVICES={phone:'موبايل',computer:'كمبيوتر'};
   const regions=new Intl.DisplayNames(['ar'],{type:'region'}),country=code=>code==='??'?'مش معروفة':regions.of(code);
   const dayName=day=>new Date(day+'T12:00:00Z').toLocaleDateString('ar-EG-u-nu-latn',{day:'numeric',month:'short',timeZone:'UTC'});
-  let key='',days=7,run=0;
-  try{key=localStorage.getItem(KEY)??'';}catch{/* storage is blocked: the password is asked every time */}
-  const keep=value=>{key=value;try{if(value)localStorage.setItem(KEY,value);else localStorage.removeItem(KEY);}catch{/* same */}};
+  let days=7,run=0;
 
   function showLogin(text=''){$('login').hidden=false;$('board').hidden=$('logout').hidden=true;$('state').textContent=text;$('key').focus();}
-  async function load(){
+  async function load(){   // the session is in a cookie that no script can read
     const mine=++run;$('state').textContent='بيحمّل…';
     for(const button of $('periods').children)button.setAttribute('aria-pressed',String(Number(button.dataset.days)===days));
     try{
-      const response=await fetch('/api/sheikhdom-stats?view=site&days='+days,{headers:{Authorization:'Bearer '+encodeURIComponent(key)}});
+      const response=await fetch(API+'&days='+days);
       if(mine!==run)return;
-      if(response.status===401){keep('');showLogin('كلمة السر غلط.');return;}
-      if(response.status===429)throw new Error('محاولات كتير. استنى دقيقة وجرّب تاني.');
+      if(response.status===401){showLogin();return;}
+      if(response.status===429)throw new Error('طلبات كتير. استنى دقيقة وجرّب تاني.');
       if(!response.ok)throw new Error('الأرقام مش متاحة دلوقتي. جرّب تاني بعد شوية.');
       const data=await response.json();if(mine!==run)return;
       $('login').hidden=true;$('logout').hidden=false;$('board').hidden=!data.connected;
@@ -69,8 +67,19 @@
     })),make('p','max','أعلى يوم: '+number(Math.max(...rows.map(row=>row.visitors)))+' زائر'));
   }
 
-  $('login').addEventListener('submit',event=>{event.preventDefault();keep($('key').value.trim());$('key').value='';load();});
-  $('logout').addEventListener('click',()=>{run++;keep('');showLogin();});
+  $('login').addEventListener('submit',async event=>{
+    event.preventDefault();$('state').textContent='بيدخل…';
+    try{
+      const {status}=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain'},body:$('key').value.trim()});
+      if(status===204){$('key').value='';load();return;}
+      $('state').textContent=status===401?'كلمة السر غلط.':status===429?'محاولات كتير غلط. الدخول مقفول ربع ساعة.':'الدخول مش متاح دلوقتي. جرّب تاني بعد شوية.';
+    }catch{$('state').textContent='مفيش اتصال بالموقع.';}
+  });
+  $('logout').addEventListener('click',async()=>{
+    run++;
+    try{const response=await fetch(API,{method:'DELETE'});if(!response.ok)throw new Error();showLogin();}
+    catch{$('state').textContent='الخروج مانفعش. جرّب تاني.';}
+  });
   $('periods').addEventListener('click',event=>{if(event.target.dataset.days){days=Number(event.target.dataset.days);load();}});
-  if(key)load();else showLogin();
+  load();
 })();

@@ -1,6 +1,6 @@
 import { createAPIClient } from "@wareraprojects/api";
 import { refuse } from "./_shared.js";
-import { isAdmin, readSiteStats, recordEvent } from "./_site-stats.js";
+import { isAdmin, readSiteStats, recordEvent, signedOut, signIn } from "./_site-stats.js";
 
 const api = createAPIClient({ apiKey: process.env.WARERA_API_KEY, timeoutMs: 15000 });
 const UNIT_IDS = ["69ed6134628029d73e5a3cc4", "69960a20e855fe967a7e1a99"];
@@ -13,21 +13,30 @@ function send(res,status,body) {
   return res.status(status).json(body);
 }
 // The site's own visits and errors. They live in this route because the Vercel plan allows 12 routes.
-async function siteStats(req,res) {
+async function saveEvent(req,res) {
   res.setHeader("Cache-Control","private, no-store");
-  if(req.method==="POST"){
-    if(refuse(req,res,{params:["view"]}))return;
-    try{await recordEvent(req);}catch(error){console.warn("Site event not saved:",error?.message??error);}
-    return res.status(204).end();
-  }
-  // The high cost allows few password guesses a minute.
-  if(refuse(req,res,{params:["view","days"],cost:10}))return;
-  if(!isAdmin(req))return send(res,401,{error:"Unauthorized."});
-  try{return res.status(200).json(await readSiteStats(req.query.days));}
-  catch(error){console.error("Site statistics failed:",error?.message??error);return send(res,502,{error:"Site statistics are unavailable."});}
+  if(refuse(req,res,{params:["view"]}))return;
+  try{await recordEvent(req);}catch(error){console.warn("Site event not saved:",error?.message??error);}
+  return res.status(204).end();
+}
+// The private /admin page: POST signs in, DELETE signs out, GET reads.
+async function adminPage(req,res) {
+  res.setHeader("Cache-Control","private, no-store");
+  if(refuse(req,res,{params:["view","days"],cost:req.method==="POST"?10:3}))return;
+  try{
+    if(req.method==="DELETE"){res.setHeader("Set-Cookie",signedOut);return res.status(204).end();}
+    if(req.method==="POST"){
+      const result=await signIn(req);
+      if(result.status!==200)return send(res,result.status,{error:"Not signed in."});
+      res.setHeader("Set-Cookie",result.cookie);return res.status(204).end();
+    }
+    if(!isAdmin(req))return send(res,401,{error:"Unauthorized."});
+    return res.status(200).json(await readSiteStats(req.query.days));
+  }catch(error){console.error("Site statistics failed:",error?.message??error);return send(res,502,{error:"Site statistics are unavailable."});}
 }
 export default async function handler(req,res) {
-  if(req.query?.view==="site"&&["GET","POST"].includes(req.method))return siteStats(req,res);
+  if(req.query?.view==="site"&&req.method==="POST")return saveEvent(req,res);
+  if(req.query?.view==="admin"&&["GET","POST","DELETE"].includes(req.method))return adminPage(req,res);
   if(req.method!=="GET"){res.setHeader("Allow","GET");return send(res,405,{error:"Method not allowed."});}
   if (refuse(req, res, { params: [] })) return;
   try {

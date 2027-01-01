@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import handler from "../api/sheikhdom-stats.js";
+import { isAdmin, signIn as trySignIn } from "../api/_site-stats.js";
 
 // A small Redis behind the REST address that the route calls.
 const data = new Map();
@@ -12,6 +13,8 @@ const run = ([name, key, ...rest]) => {
   if (name === "HGETALL") return [...(data.get(key) ?? [])].flat();
   if (name === "PFADD") { open(key, () => new Set()).add(rest[0]); return 1; }
   if (name === "PFCOUNT") return new Set([key, ...rest].flatMap(item => [...(data.get(item) ?? [])])).size;
+  if (name === "INCR") { data.set(key, (data.get(key) ?? 0) + 1); return data.get(key); }
+  if (name === "DEL") return data.delete(key) ? 1 : 0;
   if (name === "EXPIRE") return 1;
   throw new Error("Unknown command " + name);
 };
@@ -24,17 +27,32 @@ async function call(method, { body, ip = "10.0.0." + ++visitor, query = {}, head
   await handler({ method, query: { view: "site", ...query }, body: typeof body === "object" ? JSON.stringify(body) : body, headers: { "x-forwarded-for": ip, "user-agent": "Mozilla/5.0 (iPhone) Safari", "x-vercel-ip-country": "EG", host: "forge.test", ...headers } }, res);
   return res;
 }
-const read = () => call("GET", { query: { days: "7" }, headers: { authorization: "Bearer " + encodeURIComponent(PASSWORD) } });
+const ADMIN = { view: "admin" };
+const signIn = (body, more = {}) => call("POST", { query: ADMIN, body, ...more });
+const session = res => res.headers["Set-Cookie"].split(";")[0];
+const openPage = cookie => call("GET", { query: { ...ADMIN, days: "7" }, headers: { cookie } });
+const read = async () => openPage(session(await signIn(PASSWORD)));
 
-test("nobody gets in without the password, or when none is set", async () => {
+test("only an admin's password opens a session, and no password means nobody", async () => {
   delete process.env.ADMIN_KEY;
-  assert.equal((await call("GET", { headers: { authorization: "Bearer " } })).code, 401);
-  process.env.ADMIN_KEY = PASSWORD;
-  assert.equal((await call("GET")).code, 401);
-  assert.equal((await call("GET", { headers: { authorization: "Bearer wrong" } })).code, 401);
-  const guesses = [];
-  for (let i = 0; i < 13; i++) guesses.push((await call("GET", { ip: "10.9.9.9" })).code);
-  assert.equal(guesses.at(-1), 429);
+  assert.equal((await signIn("")).code, 401);
+  process.env.ADMIN_KEY = "short:abc";
+  assert.equal((await signIn("abc")).code, 401);
+  process.env.ADMIN_KEY = "tony:" + PASSWORD + ", ali:another-password";
+  assert.equal((await call("GET", { query: ADMIN })).code, 401);
+  assert.equal((await signIn("wrong")).headers["Set-Cookie"], undefined);
+  assert.equal((await signIn(PASSWORD, { headers: { "sec-fetch-site": "cross-site" } })).code, 401);
+  const signed = await signIn(PASSWORD), ali = session(await signIn("another-password"));
+  assert.match(signed.headers["Set-Cookie"], /HttpOnly; Secure; SameSite=Strict$/);
+  assert.equal((await openPage(session(signed))).code, 200);
+  assert.equal((await openPage(ali)).code, 200);
+  // A longer end date needs a new signature, and an old session ends by itself.
+  assert.equal((await openPage(ali.replace(/=\d/, "=9"))).code, 401);
+  assert.equal(isAdmin({ headers: { cookie: ali } }, Date.now() + 8 * 86400000), false);
+  // Removing one admin ends only that admin's session.
+  process.env.ADMIN_KEY = "tony:" + PASSWORD;
+  assert.equal((await openPage(ali)).code, 401);
+  assert.equal((await openPage(session(signed))).code, 200);
 });
 
 test("without storage the site still answers and the page says so", async () => {
@@ -70,4 +88,11 @@ test("visits, speed and errors are counted; tokens, bots and invented pages are 
   assert.equal(body.errors[0].count, 2);
   assert.equal(body.errors[0].message, "Bad [token] for #");
   assert.equal(body.days.length, 7);
+});
+
+test("ten wrong tries lock the network out, even for the right password", async () => {
+  const from = ip => trySignIn({ headers: { "x-forwarded-for": ip }, body: "wrong" });
+  for (let i = 0; i < 10; i++) assert.equal((await from("2001:db8:1:2::" + i)).status, 401);
+  assert.equal((await trySignIn({ headers: { "x-forwarded-for": "2001:db8:1:2::ff" }, body: PASSWORD })).status, 429);
+  assert.equal((await trySignIn({ headers: { "x-forwarded-for": "2001:db8:1:3::1" }, body: PASSWORD })).status, 200);
 });

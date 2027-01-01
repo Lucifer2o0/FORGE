@@ -102,7 +102,7 @@ const MAX_VISITORS = 5000;
 const visitors = new Map();
 
 // Vercel overwrites x-forwarded-for with the real client address.
-function clientIp(req) {
+export function clientIp(req) {
   const forwarded = req.headers?.["x-forwarded-for"];
   return (typeof forwarded === "string" ? forwarded.split(",")[0].trim() : "") || "unknown";
 }

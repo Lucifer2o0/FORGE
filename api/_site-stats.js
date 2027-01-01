@@ -1,4 +1,5 @@
-import { createHash, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { clientIp } from "./_shared.js";
 
 // Visits, speed and errors of the site itself, for the private /admin page. pulse.js sends them.
 // Kept in Upstash Redis through its REST API, because Vercel Blob allows only 2,000 writes a month on the free plan.
@@ -56,7 +57,7 @@ export function commandsFor(req, event, now = Date.now()) {
 
   if (event.type === "view") {
     const source = sourceOf(event.from, header(req, "host"));
-    const visitor = hash((process.env.ADMIN_KEY ?? "") + header(req, "x-forwarded-for").split(",")[0] + agent);
+    const visitor = hash((process.env.KV_REST_API_TOKEN ?? "") + clientIp(req) + agent);
     return [
       ["HINCRBY", counters, "v|" + page + "|" + country + "|" + device, 1],
       ["PFADD", visitors, visitor],
@@ -91,11 +92,36 @@ export async function recordEvent(req) {
   await redis(commands);
 }
 
-// True for the password in ADMIN_KEY, which the page sends URL-encoded because a header cannot hold Arabic. Without one, or with a short one, nobody gets in.
-export function isAdmin(req) {
-  const key = process.env.ADMIN_KEY ?? "";
-  return key.length >= 12 && timingSafeEqual(Buffer.from(hash(encodeURIComponent(key))), Buffer.from(hash(header(req, "authorization").replace(/^Bearer /, ""))));
+// ---- Who may read it ----
+
+// ADMIN_KEY on Vercel holds one password for each admin: "tony:password, ali:password". The name is only a label.
+// Taking an admin out of it ends their session too, because the session is signed with their password.
+const SESSION_DAYS = 7, MAX_GUESSES = 10, LOCK_SECONDS = 15 * 60, COOKIE = "__Secure-admin";
+const passwords = () => (process.env.ADMIN_KEY ?? "").split(/[,\n]/).map(entry => entry.slice(entry.indexOf(":") + 1).trim()).filter(password => password.length >= 12);
+const same = (a, b) => timingSafeEqual(Buffer.from(hash(a)), Buffer.from(hash(b)));
+const sign = (password, until) => createHmac("sha256", password).update("admin session until " + until).digest("hex");
+const cookie = (value, seconds) => COOKIE + "=" + value + "; Max-Age=" + seconds + "; Path=/api/sheikhdom-stats; HttpOnly; Secure; SameSite=Strict";
+export const signedOut = cookie("", 0);
+
+// Returns { status, cookie }: 200 with the session cookie, 401 for a wrong password, 429 after too many tries.
+export async function signIn(req, now = Date.now()) {
+  if (!["", "same-origin"].includes(header(req, "sec-fetch-site"))) return { status: 401 };
+  // One network is one guesser: an IPv6 visitor owns every address that starts with the same four groups.
+  const ip = clientIp(req), tries = "site:f:" + hash(ip.includes(":") ? ip.split(":").slice(0, 4).join(":") : ip);
+  // Counted before the check, so guesses sent at the same moment are counted too.
+  if (redisUrl() && (await redis([["INCR", tries], ["EXPIRE", tries, LOCK_SECONDS, "NX"]]))[0] > MAX_GUESSES) return { status: 429 };
+  const typed = typeof req.body === "string" ? req.body.slice(0, 500).trim() : "", password = passwords().find(known => same(known, typed));
+  if (!password) return { status: 401 };
+  if (redisUrl()) await redis([["DEL", tries]]);
+  const until = now + SESSION_DAYS * 86400000;
+  return { status: 200, cookie: cookie(until + "." + sign(password, until), SESSION_DAYS * 86400) };
 }
+export function isAdmin(req, now = Date.now()) {
+  const [, until, signature] = header(req, "cookie").match(/(?:^|; )__Secure-admin=(\d+)\.([0-9a-f]{64})(?:;|$)/) ?? [];
+  return Number(until) > now && passwords().some(password => same(sign(password, until), signature));
+}
+
+// ---- Reading ----
 
 const add = (map, key, count) => map.set(key, (map.get(key) ?? 0) + count);
 const sorted = map => [...map].sort((a, b) => b[1] - a[1]).map(([name, count]) => ({ name, count }));

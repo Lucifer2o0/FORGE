@@ -9,21 +9,24 @@ const CR_SHOWN=10;
 
 // Every craft the game offers: 36 chosen pieces and a random one for each rarity. null without scraps and steel prices.
 // A new piece gives all its scraps back when dismantled, so no result is worth less than them and a craft never loses more than its steel.
-// shortcut: every stat value, and every slot of a random craft, counts as equally likely; change it if the real odds are measured.
+// A random craft is a weapon 30% of the time: 102 of 355 Common and 126 of 427 Epic crafts in the game's log on 2027-01-01.
+// shortcut: every stat value counts as equally likely; change it if the real odds are measured.
 function crPlan(market){
   const {scraps,steel}=market.products??{};if(!(scraps>0&&steel>0))return null;
+  const weight=item=>item.slot==='weapon'?30:14;
   const mean=values=>values.reduce((sum,value)=>sum+value,0)/values.length;
   return Object.entries(CR_COST).flatMap(([rarity,[needScraps,needSteel]])=>{
     const back=needScraps*scraps;
     const entry=(item,steelCount,results)=>{
-      const steelCost=steelCount*steel,cost=back+steelCost,average=mean(results.map(mean));
+      const share=results.reduce((sum,{item})=>sum+weight(item),0),mix=of=>results.reduce((sum,{item,values})=>sum+weight(item)*of(values),0)/share;
+      const steelCost=steelCount*steel,cost=back+steelCost,average=mix(mean);
       return {key:item?.code??'random-'+rarity,rarity,item,scraps:needScraps,steel:steelCount,back,steelCost,cost,average,net:average-cost,
-        chance:mean(results.map(values=>values.filter(value=>value>cost).length/values.length))};
+        chance:mix(values=>values.filter(value=>value>cost).length/values.length)};
     };
     const pieces=market.items.filter(item=>item.rarity===rarity&&item.price>0)
       .map(item=>({item,values:(item.rolls?.length?item.rolls.map(roll=>roll.at(-2)):[item.price]).map(price=>Math.max(price,back))}));
     if(!pieces.length)return [];
-    return [...pieces.map(({item,values})=>entry(item,needSteel*2,[values])),entry(null,needSteel,pieces.map(piece=>piece.values))];
+    return [...pieces.map(piece=>entry(piece.item,needSteel*2,[piece])),entry(null,needSteel,pieces)];
   });
 }
 // The price of one stat roll: {price, sales}; sales 0 is an estimate. null when it is not known.
@@ -166,7 +169,7 @@ function renderCraft(plan){
     });
     list.replaceChildren(trTitle('Best gear to craft now','craft'),ce('p','tr-empty','Average profit of one craft, best first. Press a row to open it above.'),tabs,body);
     if(rows.length>CR_SHOWN)list.append(coButton('build-secondary-button cr-more',all?'Show less':'Show all '+rows.length,()=>{all=!all;drawList();list.querySelector('.cr-more').focus({preventScroll:true});}));
-    list.append(ce('p','co-note','An estimate: the game does not publish its odds, so every stat value, and every slot of a random craft, counts as equally likely. Your country’s market tax on scraps and steel is not counted.'));
+    list.append(ce('p','co-note','An estimate. A random craft counts as 30% a weapon and 14% each other piece, as in the game’s latest crafts. Every stat value counts as equally likely, because the game does not publish those odds. Your country’s market tax on scraps and steel is not counted.'));
   }
 
   picker.append(trTitle('Should I craft it?','craft'),rarities,pieces,result);

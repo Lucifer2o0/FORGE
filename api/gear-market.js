@@ -186,32 +186,25 @@ async function getProductPrices() {
 // What crafts really gave, counted from WarEra's own craft log, to check the odds that craft.js assumes.
 // shortcut: read by hand for now; the page does not use it until the counts have been looked at.
 async function countCrafts() {
-  const gameConfig = await getGameConfig(api);
-  const gear = Object.values(gameConfig?.items ?? {}).filter(item => item.type === "weapon" || item.type === "equipment");
-  const page = (itemCode, cursor) => api.transaction.getPaginatedTransactions({ transactionType: "craftItem", limit: 100, ...(itemCode ? { itemCode } : {}), ...(cursor ? { cursor } : {}) });
-  const [byItem, log] = await Promise.all([
-    Promise.allSettled(gear.map(item => page(item.code))),
-    (async () => {
-      const found = [];
-      for (let i = 0, cursor; i < 10; i++) {
-        const result = await page(null, cursor);
-        found.push(...result.items);
-        cursor = result.nextCursor;
-        if (!cursor) break;
-      }
-      return found;
-    })()
-  ]);
-  const count = values => values.reduce((counts, value) => ({ ...counts, [value]: (counts[value] ?? 0) + 1 }), {});
-  return {
-    // No player ids: only what the log holds for each craft.
-    fields: [...new Set(log.flatMap(Object.keys))], itemFields: [...new Set(log.flatMap(entry => Object.keys(entry.item ?? {})))],
-    log: { crafts: log.length, from: log.at(-1)?.createdAt, to: log[0]?.createdAt, items: count(log.map(entry => entry.item?.code ?? entry.itemCode)), quantity: count(log.map(entry => entry.quantity)), money: count(log.map(entry => entry.money)) },
-    stats: Object.fromEntries(gear.map((item, i) => {
-      const crafts = byItem[i].value?.items ?? [];
-      return [item.code, { crafts: crafts.length, ...Object.fromEntries(Object.keys(item.dynamicStats).map(key => [key, count(crafts.map(entry => entry.item?.skills?.[key]))])) }];
-    }))
-  };
+  const log = [];
+  for (let page = 0, cursor; page < 20; page++) {
+    const result = await api.transaction.getPaginatedTransactions({ transactionType: "craftItem", limit: 100, ...(cursor ? { cursor } : {}) });
+    log.push(...result.items);
+    cursor = result.nextCursor;
+    if (!cursor) break;
+  }
+  // Only the piece and its stats: no player ids.
+  const items = {};
+  for (const { item } of log) {
+    if (!item?.code) continue;
+    const entry = items[item.code] ??= { crafts: 0, stats: {} };
+    entry.crafts++;
+    for (const [stat, value] of Object.entries(item.skills ?? {})) {
+      const counts = entry.stats[stat] ??= {};
+      counts[value] = (counts[value] ?? 0) + 1;
+    }
+  }
+  return { crafts: log.length, from: log.at(-1)?.createdAt, to: log[0]?.createdAt, items };
 }
 
 const STORE_PATH = "gear/market-v1.json";

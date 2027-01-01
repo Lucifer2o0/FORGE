@@ -23,8 +23,8 @@ test("a bad result is worth its scraps, so no craft loses more than its steel", 
   assert.equal(chosen.average, (13.5 + 17 + 20 + 35) / 4);
   assert.equal(chosen.chance, 0.25);
   assert.equal(other.net, -other.steelCost);
-  assert.equal(random.average, (chosen.average + other.average) / 2);
-  assert.equal(random.chance, 0.125);   // only the 35 sale of the rifle beats 21.5
+  assert.ok(Math.abs(random.average - (30 * chosen.average + 14 * other.average) / 44) < 1e-9);   // a weapon comes out more often
+  assert.ok(Math.abs(random.chance - 0.25 * 30 / 44) < 1e-9);   // only the 35 sale of the rifle beats 21.5
 });
 
 test("one stat roll has its own price", () => {

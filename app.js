@@ -1727,8 +1727,16 @@ function renderBuildProfile(){
     const label=document.createElement('label');label.className='build-mode-option';
     const radio=document.createElement('input');radio.type='radio';radio.name='build-mode';radio.value=value;radio.checked=value==='war';
     const body=document.createElement('span');body.className='build-mode-copy';const strong=document.createElement('b');strong.textContent=labelText;const small=document.createElement('small');small.textContent=desc;body.append(strong,small);label.append(radio,body);modes.append(label);
-    radio.addEventListener('change',()=>{if(radio.checked){buildDirection=value;buildLastPlan=null;note.textContent=buildModeNote(value);tokens.node.hidden=value!=='eco';summary();}});
+    radio.addEventListener('change',()=>{if(radio.checked){buildDirection=value;buildLastPlan=null;note.textContent=buildModeNote(value);tokens.node.hidden=value!=='eco';extras.hidden=value==='eco';rewardsOption.hidden=value!=='war';summary();}});
   });
+  // Extras for the day; both start off, so the plan is the same as without them.
+  const extras=document.createElement('div');extras.className='build-mode-options build-extra-options';
+  const extra=(labelText,desc)=>{
+    const label=ce('label','build-mode-option'),box=document.createElement('input'),body=ce('span','build-mode-copy');box.type='checkbox';
+    body.append(ce('b','',labelText),ce('small','',desc));label.append(box,body);extras.append(label);
+    box.addEventListener('change',()=>{buildLastPlan=null;summary();});return [label,box];
+  };
+  const [,pillBox]=extra('PILL DAY','+60% damage for 8 hours, and the pill’s price is counted'),[rewardsOption,rewardsBox]=extra('DAILY REWARDS','Spend your login and mission rewards on the war');
   // Workers and their wages are only known with the player's own token.
   const tokens=tokenBox({title:'Add your API token to count workers',player:()=>p});
   tokens.fill(p.id);tokens.node.hidden=true;
@@ -1744,7 +1752,7 @@ function renderBuildProfile(){
   const reset=document.createElement('button');reset.type='button';reset.className='build-secondary-button';reset.textContent='RESET LOCKS';
   const unlock=document.createElement('button');unlock.type='button';unlock.className='build-secondary-button';unlock.textContent='UNLOCK ALL';
   summaryBox.append(summaryHead,lockedCount,changedCount,freeCount,changes);
-  actions.append(reset,unlock);plan.append(planTitle,modes,tokens.node,analyze,note,summaryBox,actions);
+  actions.append(reset,unlock);plan.append(planTitle,modes,extras,tokens.node,analyze,note,summaryBox,actions);
   workspace.append(skillArea,plan);moduleContent.append(workspace);
   const groups=[{id:'war',title:'COMBAT ATTRIBUTES',desc:'Damage, precision and survivability'},{id:'eco',title:'ECONOMY ATTRIBUTES',desc:'Production, energy and economic growth'},{id:'both',title:'SUPPORT ATTRIBUTES',desc:'Useful across both strategies'}];
   groups.forEach(group=>{
@@ -1796,7 +1804,7 @@ function renderBuildProfile(){
     const [market,factories]=await Promise.all([mode==='eco'?null:GearEngine.loadMarket(),loadFactories().catch(error=>{if(mode==='eco')throw error;return {factories:[],products:{}};})]);
     // The cards may show an earlier plan: compare with the levels the player really has.
     const skills=Object.fromEntries(Object.entries(p.skills).map(([key,skill])=>[key,{...skill,level:buildOriginalLevels[key]??skill.level,mastery:buildOriginalMastery[key]??skill.mastery}]));
-    const result=await bpPlan(mode,{...p,skills},{market,factories},currentBudget,locked);
+    const result=await bpPlan(mode,{...p,skills},{market,factories},currentBudget,locked,{pill:pillBox.checked,rewards:rewardsBox.checked});
     const target=result.levels,spent=available.reduce((sum,[key])=>sum+buildSkillPoints(target[key]??0,key),0);
     return {...result,target,unspent:currentBudget-spent,workersKnown:factories.workers==='ok',hasFactories:factories.factories.length>0};
   }
@@ -1849,8 +1857,10 @@ function renderBuildRecommendation(mode,result){
   const foot=document.createElement('p');foot.className='build-note';
 foot.textContent=mode==='eco'
     ?'An estimate for one day in gold: your skills now → this build. Factories count at the average price of the last 7 days, and only the ones you own. Energy is spent on your own work.'
+    :result.pill?'An estimate for a day with one pill, in gold: your skills now → this build, each with its best gear at today’s prices. It counts the 8 hours of the pill, started with full health and hunger. Hits after the pill, bounties and country bonuses are not counted.'
     :'An estimate for a normal day without a pill, in gold: your skills now → this build, each with its best gear at today’s prices. It counts what 24 hours give back, not full health at the start. Bounties and country bonuses are not counted, so you may earn more.';
   section.append(foot);
+  if(result.rewards)section.append(ce('p','build-note','Daily rewards count the login calendar and every daily, weekly and monthly mission. If you skip some, this build costs more than your day brings in.'));
   if(mode==='eco'&&result.hasFactories&&!result.workersKnown)section.append(ce('p','build-note','Your workers are not counted. Add your API token above to count them and their wages.'));
   if(mode!=='eco'&&!result.fight.plan.spoilsKnown)section.append(ce('p','build-note','War spoils did not load, so they are not counted.'));
   moduleContent.append(section);
@@ -1858,13 +1868,13 @@ foot.textContent=mode==='eco'
 // A level with the mastery levels on top of it, like "8 +1".
 function buildLevelText(level,mastery){return level+(mastery?' +'+mastery:'');}
 // What the build brings in a day: [label, with the skills now, with the build, main line].
-function buildResultLines(mode,{fight,eco}){
+function buildResultLines(mode,{fight,eco,rewards,pill}){
   if(mode==='eco'){
     const line=(label,key,main)=>[label,eco.now[key],eco.plan[key],main];
     return [line('Profit per day','total',true),line('Your own work','work'),line('Factory engines','engines'),...(eco.now.workers||eco.plan.workers?[line('Workers and managers, after wages','workers')]:[]),line('Factories running','running')];
   }
-  const line=(label,key,main)=>[label,fight.now[key],fight.plan[key],main],damage=line('Damage per day','damage',mode==='war'),profit=line('Profit from wars per day','profit');
-  return [...(mode==='war'?[damage,profit]:[['Profit per day',fight.now.profit+eco.now.total,fight.plan.profit+eco.plan.total,true],profit,damage]),line('Cases and war spoils','income'),line('Gear, ammo and food','cost'),...(eco.plan.total?[['Factories and your own work',eco.now.total,eco.plan.total]]:[])];
+  const line=(label,key,main)=>[label,fight.now[key],fight.plan[key],main],damage=line(pill?'Damage in the 8 hours of the pill':'Damage per day','damage',mode==='war'),profit=line('Profit from wars per day','profit');
+  return [...(mode==='war'?[damage,profit]:[['Profit per day',fight.now.profit+eco.now.total,fight.plan.profit+eco.plan.total,true],profit,damage]),line('Cases and war spoils','income'),line(pill?'Gear, ammo, food and pill':'Gear, ammo and food','cost'),...(eco.plan.total?[['Factories and your own work',eco.now.total,eco.plan.total]]:[]),...(rewards?[['Daily rewards',rewards,rewards]]:[])];
 }
 function buildGearList({sel,ammo,food}){
   const box=ce('div','build-gear'),add=(code,name,stat,price)=>{

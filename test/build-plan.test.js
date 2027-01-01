@@ -130,3 +130,15 @@ test("War and Looter: as good as every split of a small budget with every gear",
   assert.ok(best.damage > 0 && fight.plan.damage >= best.damage * 0.995, `${fight.plan.damage} of ${best.damage}`);
   assert.ok(looter.plan.profit >= best.profit - Math.abs(best.profit) * 0.0101, `${looter.plan.profit} of ${best.profit}`);
 });
+
+test("pill day and daily rewards: off by default, rewards buy War damage, a pill day is paid for", async () => {
+  const pill = { ...market, pill: 30 }, run = (mode, options) => page.bpPlan(mode, profile, { market: pill, factories }, 80, {}, options);
+  const day = build => build.fight.plan.profit + build.eco.plan.total + build.rewards;
+  const plain = await run("war"), off = await run("war", { pill: false, rewards: false }), rewarded = await run("war", { rewards: true }), pilled = await run("war", { pill: true });
+  assert.deepEqual(off.levels, plain.levels);assert.equal(off.fight.plan.damage, plain.fight.plan.damage);assert.equal(plain.rewards, 0);
+  assert.ok(rewarded.rewards > 60 && rewarded.rewards < 80, String(rewarded.rewards));
+  assert.ok(rewarded.fight.plan.damage > plain.fight.plan.damage && pilled.fight.plan.damage > plain.fight.plan.damage);
+  assert.ok(day(rewarded) > -1 && day(pilled) > -1);
+  assert.equal((await run("looter", { rewards: true })).rewards, 0);
+  await assert.rejects(page.bpPlan("war", profile, { market, factories }, 80, {}, { pill: true }), /no price/);
+});

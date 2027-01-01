@@ -6,6 +6,11 @@ const BP_ECO=['energy','production','companies','management'];
 const BP_SAME_PROFIT=.01;  // Looter: profits this close count as equal, more income from the factories then wins
 const BP_WORKER_BONUS=2;   // each Management point adds 2% to the output of your own workers
 
+// What the game gives for logging in and finishing the missions, a day: the 7 day calendar of the game client, and
+// mission.reward of gameConfig for the daily, weekly and monthly sets (read 2027-01-01).
+const BP_REWARDS={money:155/7+25+80/7+50*12/365,cases:12/7+1+3/7+5*12/365};
+function bpRewards(market){return BP_REWARDS.money+BP_REWARDS.cases*(market.case1||0);}
+
 function bpLevels(profile,key){
   const config=profile.skillConfig?.[key];if(!config)return [];
   const levels=[];
@@ -95,7 +100,7 @@ const bpPause=()=>new Promise(done=>setTimeout(done,0));   // lets the page draw
 // ecos: what points left for the factories bring in, [{cost,income}]. worth(result,profit,income) scores a build,
 // heat is how much worth a walk may lose at first.
 const BP_WALKS=10,BP_STEPS=2e5;
-async function bpWalk(setup,c,masteryPoints,ecos,worth,heat,from){
+async function bpWalk(setup,c,masteryPoints,ecos,worth,heat,from,walks=BP_WALKS){
   let seed=1;const rnd=n=>{seed=Math.imul(seed^seed>>>15,1|seed)+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>7,61|seed)^seed;return ((t^t>>>14)>>>0)/4294967296*n;},int=n=>Math.floor(rnd(n));
   const skills=setup.skills;
   const lists=['weapon','helmet','gloves','chest','pants','boots'].map(slot=>c.market.gear[slot].length?[...c.market.gear[slot]].sort((a,b)=>a.price-b.price):[null]);
@@ -116,8 +121,8 @@ async function bpWalk(setup,c,masteryPoints,ecos,worth,heat,from){
     value(top);const result=GearEngine.evalSel(...selection(top),cc,true);
     return {state:top,pick,mastery,result,c:cc};
   };
-  for(let walk=from?BP_WALKS-2:0;walk<BP_WALKS;walk++){
-    const again=walk>=BP_WALKS-2,hot=again?heat/10:heat;
+  for(let walk=from?walks-2:0;walk<walks;walk++){
+    const again=walk>=walks-2,hot=again?heat/10:heat;
     let now=again?top:nothing;
     for(let i=0;i<BP_STEPS;i++){
       if(i%2e4===0)await bpPause();
@@ -140,20 +145,22 @@ async function bpWalk(setup,c,masteryPoints,ecos,worth,heat,from){
 
 // Best fight skills and gear together. Looter: the most profit over the day, factories and own work included. War: the most damage of the builds that do not make the
 // day lose money, with the factories and own work counted (ecos for the plan, ecoNow for the skills now).
-async function bpFight(mode,profile,market,pool,locked,masteryPoints,ecos,ecoNow){
+// pill: the 8 hours of a pill, started with full bars. rewards: gold a day from outside the build that War may spend.
+async function bpFight(mode,profile,market,pool,locked,masteryPoints,ecos,ecoNow,{pill=false,rewards=0}={}){
+  if(pill&&!(market.pill>0))throw new Error('The pill has no price right now. Try again without it.');
   const player=GearEngine.normPlayer(profile),setup=bpFightSetup(profile,player,pool,locked);
   const every=list=>Object.fromEntries(list.map(id=>[id,true]));
   const base=GearEngine.dayPlan({
-    p:player.s,rank:(player.rankBonus||0)/100,country:0,bounty:0,pill:false,food:'auto',market,hitStep:.03,
-    use:every(GearEngine.SLOTS.map(slot=>slot.id)),rar:every(GearEngine.RARITY.map(rarity=>rarity.id)),scale:0,ecoNet:0,daily:true
+    p:player.s,rank:(player.rankBonus||0)/100,country:0,bounty:0,pill,food:'auto',market,hitStep:.03,
+    use:every(GearEngine.SLOTS.map(slot=>slot.id)),rar:every(GearEngine.RARITY.map(rarity=>rarity.id)),scale:0,ecoNet:0,daily:!pill
   });
   await bpPause();
-  const c={...base,...(mode==='war'?{objective:'dmgprofit',scaleRef:{floor:-ecoNow}}:{objective:'profit'})},now={c,result:GearEngine.optimize(c)};
+  const c={...base,...(mode==='war'?{objective:'dmgprofit',scaleRef:{floor:-ecoNow-rewards}}:{objective:'profit'})},now={c,result:GearEngine.optimize(c)};
   base.spoilsCurve=now.c.spoilsCurve;
-  const walk=(worth,heat,from)=>bpWalk(setup,base,masteryPoints,ecos,worth,heat,from);
+  const walk=(worth,heat,from)=>bpWalk(setup,base,masteryPoints,ecos,worth,heat,from,pill||rewards?BP_WALKS*3:BP_WALKS);   // a richer day has more builds that come close, so it searches longer
   let plan;
   // A gold the day cannot pay weighs far more than the damage it buys, so only a player who loses in any case ends below 0.
-  if(mode==='war')plan=await walk((r,profit,income)=>r.dmg-5e3*Math.max(0,-income-profit),4e4);
+  if(mode==='war')plan=await walk((r,profit,income)=>r.dmg-5e3*Math.max(0,-income-profit-rewards),4e4);
   else{
     plan=await walk((r,profit,income)=>profit+income,50);
     // Looter: of the builds that earn about the same, the one that gets the most from factories and own work: it is
@@ -225,7 +232,8 @@ function bpEco(profile,data,pool,locked,masteryPoints){
 }
 
 // The whole build: {levels, mastery, fight or eco}. locked: {skill: {level, mastery}}; total: every skill point of the player.
-async function bpPlan(mode,profile,{market,factories},total,locked){
+// options: {pill, rewards}, both off unless the player ticks them. Rewards are the same for every build, so only War uses them.
+async function bpPlan(mode,profile,{market,factories},total,locked,options={}){
   const price=(keys,cost)=>keys.filter(key=>key in locked).reduce((sum,key)=>sum+cost(key),0);
   const points=key=>bpCost(profile,key,locked[key].level),masteryOf=key=>bpMasteryCost(locked[key].mastery||0);
   const every=Object.keys(locked),mastery=bpMasteryPoints(profile);
@@ -246,8 +254,9 @@ async function bpPlan(mode,profile,{market,factories},total,locked){
     const income=bpEco(profile,factories,cost,locked,0);
     if(!ecos.length||income.plan.total>ecos.at(-1).income)ecos.push({cost:income.spent,income:income.plan.total});
   }
-  const fight=await bpFight(mode,profile,market,pool,locked,masteryPool,ecos,bpEco(profile,factories,0,locked,0).now.total);
+  const rewards=mode==='war'&&options.rewards?bpRewards(market):0;
+  const fight=await bpFight(mode,profile,market,pool,locked,masteryPool,ecos,bpEco(profile,factories,0,locked,0).now.total,{pill:!!options.pill,rewards});
   // Points that would not help the fight go to the factories.
   const eco=bpEco(profile,factories,pool-fight.spent,locked,masteryPool-bpMasterySpent(fight.mastery));
-  return {levels:{...fight.levels,...eco.levels},mastery:{...fight.mastery,...eco.mastery},fight,eco:{now:eco.now,plan:eco.plan}};
+  return {levels:{...fight.levels,...eco.levels},mastery:{...fight.mastery,...eco.mastery},fight,rewards,pill:!!options.pill,eco:{now:eco.now,plan:eco.plan}};
 }

@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
 const page = vm.createContext({});
-for (const file of ["../i18n-ar.js", "../i18n.js"]) vm.runInContext(readFileSync(new URL(file, import.meta.url), "utf8"), page);
+for (const file of ["../i18n-ar.js", "../admin-ar.js", "../i18n.js"]) vm.runInContext(readFileSync(new URL(file, import.meta.url), "utf8"), page);
 const arabic = page.makeTranslator(page.FORGE_AR);
 
 test("a text is found whatever its case and spaces", () => {

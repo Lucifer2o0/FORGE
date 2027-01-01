@@ -1,39 +1,45 @@
 <!doctype html>
-<html lang="ar" dir="rtl">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark">
 <meta name="darkreader-lock">
 <meta name="robots" content="noindex,nofollow">
-<title>متابعة الموقع — Sheikhdom</title>
+<title>Site stats | Sheikhdom</title>
+<script src="/i18n-ar.js"></script><script src="/admin-ar.js"></script><script src="/i18n.js"></script>
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="stylesheet" href="/fonts/fonts.css">
 <link rel="stylesheet" href="/admin.css">
+<link rel="stylesheet" href="/i18n.css">
 </head>
 <body>
-<header><a href="/"><img src="/img/logo-160.webp" alt="" width="40" height="40"><span>Sheikhdom</span></a><button id="logout" type="button" hidden>تسجيل الخروج</button></header>
+<header><a class="logo" href="/"><img src="/img/logo-160.webp" alt="" width="40" height="40"><span>Sheikhdom</span></a><button id="logout" type="button" hidden>Sign out</button></header>
 <main>
-  <h1>متابعة الموقع</h1>
+  <h1>Site stats</h1>
   <form id="login" hidden>
-    <label for="key">كلمة سر الأدمن</label>
+    <label for="key">Admin password</label>
     <input id="key" type="password" autocomplete="current-password" required>
-    <button type="submit">دخول</button>
+    <button type="submit">Sign in</button>
   </form>
   <p id="state" role="status"></p>
   <div id="board" hidden>
-    <div id="periods" role="group" aria-label="الفترة"><button type="button" data-days="1">النهارده</button><button type="button" data-days="7">7 أيام</button><button type="button" data-days="30">30 يوم</button><button type="button" data-days="90">90 يوم</button></div>
-    <section id="tiles" aria-label="الملخص"></section>
-    <section class="card" id="chart-card"><h2>الزوار كل يوم</h2><div id="chart"></div></section>
-    <section class="card"><h2>الأخطاء اللي ظهرت للزوار</h2><div id="errors"></div></section>
-    <section class="card"><h2>اللاعبين اللي اتبحث عنهم <small id="players-total"></small></h2><div id="players"></div></section>
+    <div id="periods" role="group" aria-label="Period"><button type="button" data-days="1">Today</button><button type="button" data-days="7">7 days</button><button type="button" data-days="30">30 days</button><button type="button" data-days="90">90 days</button></div>
+    <section id="tiles" aria-label="Totals"></section>
+    <section class="card" id="chart-card"><h2>Visitors per day</h2><div id="chart"></div></section>
+    <section class="card"><h2>Errors visitors saw</h2><div id="errors"></div></section>
+    <section class="card"><h2>Players searched for <small id="players-total"></small></h2><div id="players"></div></section>
     <div class="grid">
-      <section class="card"><h2>الصفحات</h2><div id="pages"></div></section>
-      <section class="card"><h2>البلاد</h2><div id="countries"></div></section>
-      <section class="card"><h2>جايين منين</h2><div id="sources"></div></section>
-      <section class="card"><h2>الأجهزة</h2><div id="devices"></div></section>
+      <section class="card"><h2>Pages</h2><div id="pages"></div></section>
+      <section class="card"><h2>Countries</h2><div id="countries"></div></section>
+      <section class="card"><h2>Came from</h2><div id="sources"></div></section>
+      <section class="card"><h2>Devices</h2><div id="devices"></div></section>
     </div>
-    <p class="note">الأيام بتوقيت القاهرة. أرقام البلاد والأجهزة هي عدد الصفحات المفتوحة. عدد الزوار تقريبي: اللي يفتح من جهازين أو يغيّر الشبكة بيتحسب مرتين. البحث عن نفس اللاعب في نفس الصفحة بيتحسب مرة واحدة لكل زائر طول ما التاب مفتوح.</p>
+    <div class="note">
+      <p>Days follow Cairo time. Countries and devices count opened pages.</p>
+      <p>The number of visitors is approximate: someone with two devices, or who changes network, counts twice.</p>
+      <p>Searching for the same player again on the same page counts once until the tab is closed.</p>
+    </div>
   </div>
 </main>
 <script src="/admin.js"></script>

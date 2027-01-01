@@ -5,8 +5,8 @@ body{margin:0;background:radial-gradient(ellipse at 50% -10%,#3a1c10 0,transpare
 header,main{max-width:1080px;margin:auto;padding:16px 20px}
 header{display:flex;justify-content:space-between;align-items:center}
 header a{display:flex;align-items:center;gap:10px;color:#F3DDB0;font:700 18px Cinzel,serif;text-decoration:none}
-h1{font:700 32px 'Reem Kufi',sans-serif;margin:8px 0 16px;color:#F3DDB0}
-h2{font:500 20px 'Reem Kufi',sans-serif;margin:0 0 14px}
+h1{font:700 30px Cinzel,serif;margin:8px 0 16px;color:#F3DDB0}
+h2{font:700 18px Cinzel,serif;margin:0 0 14px}
 p{margin:0}
 button,input{font:inherit;color:var(--text);background:var(--card);border:1px solid var(--line);padding:10px 16px;min-height:44px}
 button{cursor:pointer}
@@ -28,8 +28,9 @@ button:hover{border-color:var(--gold)}
 .column{flex:1;min-width:0;position:relative;display:flex;align-items:flex-end;justify-content:center;padding:0 1px}
 .column i{width:100%;max-width:44px;background:var(--gold);border-radius:4px 4px 0 0}
 .column:hover i,.column:focus i{background:#FF9C52}
-.day{position:absolute;top:calc(100% + 6px);white-space:nowrap;color:var(--muted);font-size:12px;direction:rtl}
-.tip{display:none;position:absolute;bottom:calc(100% + 4px);z-index:1;white-space:nowrap;background:#000;border:1px solid var(--gold);padding:4px 10px;font-size:13px;direction:rtl}
+.day{position:absolute;top:calc(100% + 6px);white-space:nowrap;color:var(--muted);font-size:12px}
+.tip{display:none;position:absolute;bottom:calc(100% + 4px);z-index:1;white-space:nowrap;background:#000;border:1px solid var(--gold);padding:4px 10px;font-size:13px}
+[dir=rtl] :is(.day,.tip){direction:rtl}
 .column:hover .tip,.column:focus .tip{display:block}
 .at-start .tip{left:0}
 .at-end .tip{right:0}

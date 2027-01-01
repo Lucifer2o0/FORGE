@@ -1223,3 +1223,6 @@ footer{flex-wrap:wrap}
 .build-lock[aria-pressed=true]{background:#c8a57a;border-color:#c8a57a;color:#17110b}
 .build-skill-card:hover{border-color:#8c6a3f}
 .build-skill-card.is-locked{border-color:#c8a57a!important;box-shadow:inset 0 0 0 1px rgba(200,165,122,.25)}
+
+/* Another page than home is opening (early.js): only the header shows until app.js fills it. */
+.route-wait .main>:not(.topbar){display:none!important}

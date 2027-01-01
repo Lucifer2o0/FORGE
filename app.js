@@ -1967,6 +1967,7 @@ form.addEventListener('submit',async e=>{
 
 const initialRoute=window.location.pathname.split('/').filter(Boolean)[0]||'home';
 if(initialRoute==='analyzer')window.history.replaceState({tab:'war'},'','/war#analyzer');
+document.documentElement.classList.remove('route-wait');   // set by early.js
 selectTab(modules[initialRoute]?initialRoute:'home',false);
 
 async function loadPlayerProfile(userId){

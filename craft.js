@@ -32,6 +32,16 @@ function crRoll(item,stats){
   return roll?{price:roll.at(-2),sales:roll.at(-1)}:null;
 }
 
+// The best use of `owned` scraps: {sell, best}. An entry's net already counts its scraps at market price, so it is what one craft adds to selling them.
+function crUse(plan,owned){
+  const unit=plan[0].back/plan[0].scraps,sell=owned*unit;
+  const options=plan.filter(entry=>entry.scraps<=owned).map(entry=>{
+    const crafts=Math.floor(owned/entry.scraps);
+    return {entry,crafts,steel:crafts*entry.steel,steelCost:crafts*entry.steelCost,left:owned-crafts*entry.scraps,total:sell+crafts*entry.net};
+  });
+  return {sell,best:options.sort((a,b)=>b.total-a.total)[0]??null};
+}
+
 /* ---------- Page ---------- */
 const crMoney=value=>(Math.abs(value)<0.005?0:value).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
 const crSigned=value=>(value>=0.005?'+':'')+crMoney(value);
@@ -65,7 +75,7 @@ function renderCraft(plan){
   const ranked=[...plan].sort((a,b)=>b.net-a.net);
   let chosen=ranked[0],filter=null,all=false;
   const picker=ce('section','co-panel co-card'),rarities=ce('div','tr-tabs cr-rarities'),pieces=ce('div','cr-pieces'),result=ce('div');
-  const made=ce('section','co-panel co-card'),list=ce('section','co-panel co-card');
+  const made=ce('section','co-panel co-card'),stock=ce('section','co-panel co-card'),list=ce('section','co-panel co-card');
   rarities.setAttribute('role','group');rarities.setAttribute('aria-label','Rarity');pieces.setAttribute('role','group');pieces.setAttribute('aria-label','Piece');
   const choose=entry=>{chosen=entry;drawPicker();drawResult();drawMade();};
   const press=(button,on)=>{button.setAttribute('aria-pressed',String(on));return button;};
@@ -121,6 +131,28 @@ function renderCraft(plan){
     draw();made.append(ce('p','tr-empty',item.name),row,answer);
   }
 
+  function drawStock(){
+    const field=ce('label','cr-field'),input=ce('input'),answer=ce('div');
+    input.type='number';input.min='0';input.step='1';input.inputMode='numeric';input.placeholder='500';
+    field.append(ce('span','','Your scraps'),input);
+    const draw=()=>{
+      const owned=Math.floor(Number(input.value));
+      if(!(owned>0)){answer.replaceChildren(ce('p','tr-empty','Type how many scraps you have: sell them, or craft with them?'));return;}
+      const {sell,best}=crUse(plan,owned);
+      if(!best){answer.replaceChildren(ce('p','tr-empty','Too few scraps for any craft. They sell for '+crMoney(sell)+'.'));return;}
+      const craft=best.total>sell,box=ce('div','tr-report co-card '+(craft?'is-gain-card':'is-loss-card')),left=ce('div'),lines=ce('div','tr-lines'),number=ce('strong','tr-net',crMoney(Math.max(best.total,sell)));
+      number.dir='ltr';left.append(ce('p','tr-word',craft?'Craft with them: you end up with about':'Sell them as they are for'),number);
+      const choice=ce('p','cr-choice');choice.append(crArt(best.entry),ce('b','',crName(best.entry)),ce('span','','× '+cfmt(best.crafts)));
+      left.append(ce('p','tr-empty',craft?'Best craft':'The best craft would be'),choice);
+      lines.append(crTable([['Selling the scraps',crMoney(sell)],['Crafting, after the steel','≈'+crMoney(best.total)],['Difference',crSigned(best.total-sell),true]]),
+        crTable([['Steel to buy',cfmt(best.steel)],['Price of the steel',crMoney(best.steelCost)],['Scraps left',cfmt(best.left)]]));
+      box.append(left,lines,ce('p','co-note','Crafting is luck: at worst you lose the price of the steel.'));
+      answer.replaceChildren(box);
+    };
+    input.addEventListener('input',draw);draw();
+    stock.replaceChildren(trTitle('I have scraps','craft'),field,answer);
+  }
+
   function drawList(){
     const rows=ranked.filter(entry=>!filter||entry.rarity===filter),tabs=ce('div','tr-tabs cr-rarities'),body=ce('div','cr-list');
     tabs.setAttribute('role','group');tabs.setAttribute('aria-label','Show');
@@ -138,6 +170,6 @@ function renderCraft(plan){
   }
 
   picker.append(trTitle('Should I craft it?','craft'),rarities,pieces,result);
-  drawPicker();drawResult();drawMade();drawList();
-  moduleContent.replaceChildren(picker,made,list);
+  drawPicker();drawResult();drawMade();drawStock();drawList();
+  moduleContent.replaceChildren(picker,made,stock,list);
 }

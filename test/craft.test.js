@@ -35,3 +35,14 @@ test("one stat roll has its own price", () => {
 test("without scraps or steel prices there is no answer", () => {
   assert.equal(page.crPlan({ products: { scraps: 0.25 }, items: [rifle] }), null);
 });
+
+test("scraps are crafted only when that beats selling them", () => {
+  const use = (market, owned) => JSON.parse(JSON.stringify(page.crUse(page.crPlan(market), owned)));
+  const poor = use({ products, items: [rifle, helmet] }, 120);
+  assert.equal(poor.sell, 30);
+  assert.ok(poor.best.total < poor.sell);
+  const rich = use({ products, items: [{ ...rifle, rolls: [[71, 11, 40, 4]] }] }, 120);
+  assert.deepEqual([rich.best.entry.key, rich.best.crafts, rich.best.left, rich.best.steel], ["random-Rare", 2, 12, 8]);
+  assert.equal(rich.best.total, 2 * (40 - 8) + 12 * 0.25);   // two sales, less the steel, plus the scraps left
+  assert.equal(use({ products, items: [rifle] }, 5).best, null);
+});

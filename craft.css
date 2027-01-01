@@ -12,6 +12,7 @@
 .cr-field small{color:var(--text-muted);font-size:13px;font-weight:400}
 .cr-field :is(input,select){width:100%;max-width:240px;min-height:44px;padding:0 12px;border:1px solid rgba(240,150,70,.4);border-radius:10px;background:#0d0b09;color:var(--text);font:600 17px 'IBM Plex Sans Arabic',sans-serif}
 .cr-field :is(input,select):focus-visible{outline:2px solid var(--ember-light);outline-offset:2px}
+.co-title+.cr-field{margin-top:14px}
 .cr-stats{display:flex;flex-wrap:wrap;gap:0 16px;margin-top:14px}
 .cr-stats .cr-field{flex:0 1 200px}
 .tr-report>.co-note{grid-column:1/-1}
@@ -23,6 +24,8 @@
 .cr-row>strong{font:700 20px/1.1 'Cinzel',Georgia,serif;font-variant-numeric:tabular-nums;text-align:end;justify-self:end}
 .cr-row .is-up{color:#5FD3A0}.cr-row .is-down{color:#FF8A75}
 .cr-more{margin-bottom:14px}
+.cr-choice{display:flex;align-items:center;gap:10px;margin:8px 0 0;font-size:16px;color:var(--gold-hi)}
+.cr-choice span:last-child{color:#CDBFA8}
 @media(max-width:760px){
   .cr-rarities{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
   .cr-rarities .tr-tab{padding:0 4px}
